@@ -272,6 +272,7 @@ function wireInput() {
   addEventListener('contextmenu', e => { if (G.mode === 'game') e.preventDefault(); });
   document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; $('pause').classList.toggle('hide', G.locked || G.mode !== 'game' || !G.wasLocked); if (G.locked) G.wasLocked = true; });
   $('sens').value = CFG.sens || 1; $('sens2').value = CFG.sens || 1;
+  for (const [a, b, k, d] of [['vol', 'vol2', 'vol', 1], ['mus', 'mus2', 'music', 0.6]]) { $(a).value = $(b).value = CFG[k] ?? d; for (const id of [a, b]) $(id).addEventListener('input', e => { CFG[k] = +e.target.value; $(a).value = $(b).value = CFG[k]; saveCfg(); }); }
   for (const id of ['sens', 'sens2']) $(id).addEventListener('input', e => { CFG.sens = +e.target.value; $('sens').value = $('sens2').value = CFG.sens; saveCfg(); });
   $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
   $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
@@ -288,6 +289,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (G.mode === 'game' && G.t > 3) autoQuality(dt);
+  MUS.on = G.mode === 'game'; musicTick(); if (AU.master) AU.master.gain.value = 0.55 * (CFG.vol ?? 1);
   if (G.mode === 'game' || G.mode === 'over') {
     G.t += dt;
     if (G.me && G.mode === 'game') updateMe(dt);

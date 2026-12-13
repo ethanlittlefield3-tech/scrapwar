@@ -62,3 +62,22 @@ function sfx(name, v = 1) {
 }
 // play at a world position, scaled by distance from the listener
 function sfxAt(name, x, z, v = 1) { if (!G.me) return sfx(name, v); const d = Math.hypot(x - G.me.x, z - G.me.z); sfx(name, v / (1 + d / 18)); }
+
+// ---------- a simple industrial beat while the yard is hot ----------
+const MUS = { next: 0, step: 0, on: false };
+function musicTick() {
+  if (!AU.ctx || !MUS.on) return;
+  const C = AU.ctx, spb = 60 / 112 / 2; // eighth notes at 112 bpm
+  if (MUS.next < C.currentTime) MUS.next = C.currentTime + 0.05;
+  while (MUS.next < C.currentTime + 0.2) {
+    const t = MUS.next, st = MUS.step % 16, inten = clamp((G.wave || 1) / WAVES, 0.1, 1), fight = G.wstate === 'fight' || G.vs;
+    const v = (CFG.music ?? 0.6) * (fight ? 1 : 0.45);
+    if (v > 0.01) {
+      if (st % 4 === 0 || (st === 10 && inten > 0.3)) { tone(t, 0.25, 'sine', 120, 38, 0.5 * v); }
+      if (st % 8 === 4) nz(t, 0.18, 'bandpass', 1800, 0.8, 0.28 * v);
+      if (st % 2 === 1 && fight) nz(t, 0.04, 'highpass', 7000, 1, 0.07 * v);
+      if (fight && st % 4 === 2) { const notes = [55, 55, 65.4, 49]; tone(t, 0.22, 'sawtooth', notes[Math.floor(MUS.step / 16) % 4], notes[Math.floor(MUS.step / 16) % 4] * 0.98, 0.07 * v * (0.5 + inten)); }
+    }
+    MUS.next += spb; MUS.step++;
+  }
+}

@@ -66,6 +66,11 @@ function buildMech(cfg) {
   if (core === 'overclock') { for (let i = 0; i < 4; i++) { const f = box(0.1, 0.8, 1, mid, -0.45 + i * 0.3, 1.4, 0.4); C.add(f); } C.add(box(1.2, 0.1, 0.1, glow(0x7dff6a), 0, 0.9, 1.02)); }
   if (core === 'magnet') { const r = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.16, 8, 20), mat(0xb03030, { metalness: 0.8 })); r.position.set(0, 0.5, 1.15); C.add(r); C.add(box(0.5, 0.5, 0.3, glow(0x9fd0ff), 0, 0.5, 1.15)); }
   tagMesh(C, 'core');
+  // visor slit and hazard trim
+  C.add(box(1.0, 0.1, 0.05, glow(cfg.enemy ? 0xff2a1a : 0x6ff6ff), 0, 0.72, -1.08));
+  C.add(box(cw + 0.04, 0.12, 2.04, cfg.enemy ? mat(0x8a2a1a) : mat(0x222428), 0, -0.25, 0));
+  if (cfg.enemy && cfg.scale > 2) { for (const sx of [-1, 1]) { const sp = box(0.3, 1.6, 0.3, mat(0x1a1a1a), sx * 0.9, 1.9, 0.5); sp.rotation.z = sx * 0.3; C.add(sp); C.add(box(0.2, 0.2, 0.2, glow(0xff2a1a), sx * 1.15, 2.7, 0.5)); } C.add(box(cw + 0.6, 0.5, 0.6, mat(0x2a2a2a), 0, 1.3, -0.9)); }
+  if (cfg.enemy && cfg.core === 'bulwark' && cfg.scale <= 2) { for (let i = 0; i < 3; i++) C.add(box(0.15, 0.5, 0.15, mat(0x1a1a1a), -0.6 + i * 0.6, 1.35, -0.6)); }
   // weak point vent: glowing chest grille
   const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; C.add(vent); M.vent = vent;
   // antenna / head lamp
@@ -75,7 +80,7 @@ function buildMech(cfg) {
   for (const side of ['la', 'ra']) {
     const id = cfg[side]; const A = new THREE.Group(); const sx = side === 'la' ? -1 : 1;
     A.position.set(sx * (cw / 2 + 0.55), 0.4, 0); C.add(A);
-    if (id) { A.add(box(0.7, 0.7, 0.9, mid, 0, 0.35, 0)); const w = weaponModel(id, paint); w.position.set(0, -0.2, -0.3); A.add(w); M.arms[side] = A; tagMesh(A, side); A.userData.wpn = w; }
+    if (id) { A.add(box(0.7, 0.7, 0.9, mid, 0, 0.35, 0)); const pad = box(0.95, 0.35, 1.15, pt, sx * 0.08, 0.82, 0); pad.rotation.z = -sx * 0.22; A.add(pad); A.add(box(0.98, 0.08, 1.18, dk, sx * 0.08, 0.66, 0)); const w = weaponModel(id, paint); w.position.set(0, -0.2, -0.3); A.add(w); M.arms[side] = A; tagMesh(A, side); A.userData.wpn = w; }
   }
   root.scale.setScalar(s); M.scale = s;
   root.traverse(m => { if (m.isMesh) { m.castShadow = true; } });

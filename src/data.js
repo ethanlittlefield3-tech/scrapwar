@@ -19,7 +19,7 @@ const PARTS = {
     magnet: { name: 'Magnet Core', armor: 125, heatCap: 100, cool: 33, ult: 1, grab: 1.9, desc: 'Grab from far, throw harder' },
   },
 };
-const SLOTS = [['la', 'arm', 'Left arm J'], ['ra', 'arm', 'Right arm K'], ['legs', 'legs', 'Legs'], ['core', 'core', 'Core']];
+const SLOTS = [['la', 'arm', 'Left arm'], ['ra', 'arm', 'Right arm'], ['legs', 'legs', 'Legs'], ['core', 'core', 'Core']];
 const SLOTKIND = { la: 'arm', ra: 'arm', legs: 'legs', core: 'core' };
 const PAINTS = [0xffc21a, 0x2f8cff, 0xe8452c, 0x35c96b, 0xb05cff, 0xf2f2f2];
 const PAINTCSS = PAINTS.map(c => '#' + c.toString(16).padStart(6, '0'));
