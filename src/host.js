@@ -71,7 +71,7 @@ function lobbyBroadcast() { const players = [...H.pl.values()].map(p => ({ id: p
 function hostSpawnProps(seed) {
   const r = mulberry(seed * 3 + 1); let id = 1;
   const add = (type, x, z, ry) => { const P = { id: id++, type, x, y: 0, z, rx: 0, ry, rz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, hp: PROPS[type].hp, held: 0, rest: true, dirty: true }; H.pr.set(P.id, P); return P; };
-  const free = (x, z, rad) => { for (const c of COL) if (x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad) return false; for (const P of H.pr.values()) if (Math.hypot(P.x - x, P.z - z) < rad + PROPS[P.type].r + 1) return false; return Math.abs(x) < ARENA - 6 && Math.abs(z) < ARENA - 6 && !hazardZone(x, z, rad); };
+  const free = (x, z, rad) => { for (const c of COL) if (x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad) return false; for (const P of H.pr.values()) if (Math.hypot(P.x - x, P.z - z) < rad + PROPS[P.type].r + 1) return false; for (const rp of RAMPS) if (x > rp.x0 - rad && x < rp.x1 + rad && z > rp.z0 - rad && z < rp.z1 + rad) return false; return Math.abs(x) < ARENA - 6 && Math.abs(z) < ARENA - 6 && !hazardZone(x, z, rad); };
   const place = (type, n, cx = 0, cz = 0, r0 = 0, r1 = 0) => { let k = 0; for (let tries = 0; tries < 400 && k < n; tries++) { let x = (r() * 2 - 1) * (ARENA - 8), z = (r() * 2 - 1) * (ARENA - 8); if (r1) { const a = r() * 6.283, d = r0 + r() * (r1 - r0); x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; } if (Math.hypot(x, z - 22) < 10) continue; if (free(x, z, PROPS[type].r + 1)) { add(type, x, z, r() * Math.PI * 2); k++; } } };
   H.dropWave = 2; H.dropIn = 0; H.dropT = 90; H.supT = 0; H.brk = null;
   // stacked blocks in the clean district: a wall facing the middle gate, two pylons, climbable steps by each tower. Break a low one and the rest come down
@@ -268,6 +268,8 @@ function spawnEnemy(type) {
   // drop in on a ring around one pilot, on their side of the district wall, clear of walls and hazards
   const pl = [...H.pl.values()].filter(p => !p.down), A = pl.length ? pick(pl) : { x: 0, z: 20 }, side = A.x < DISTRICT_X + 1;
   do { const a = Math.random() * 6.283, d = rnd(38, 80); x = clamp(A.x + Math.cos(a) * d, -ARENA + 10, ARENA - 10); z = clamp(A.z + Math.sin(a) * d, -ARENA + 10, ARENA - 10); tries++; } while (tries < 50 && (pl.some(p => Math.hypot(p.x - x, p.z - z) < 34) || pushOut(x, z, 2, 0, 5)[2] || hazardZone(x, z, 3) || (x < DISTRICT_X + 1) !== side || groundAt(x, z, 60) > 0.5));
+  // no clear spot on the ring: fall back to the open ground on that side farthest from the crew
+  if (tries >= 50) { const pts = side ? [[-60, 62], [-34, -62], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]] : [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [74, -46]]; let bd = -1; for (const [px, pz] of pts) { const dm = pl.length ? Math.min(...pl.map(p => Math.hypot(p.x - px, p.z - pz))) : 99; if (dm > bd && !pushOut(px, pz, 2, 0, 5)[2]) { bd = dm; x = px; z = pz; } } }
   const mult = (1 + 0.32 * (np - 1)) * (1 + 0.07 * (w - 1));
   const hp = {}; for (const k in D.hp) hp[k] = D.hp[k] * mult;
   const E = { id: uid(), type, def: D, s: D.scale, x, y: 45, z, vy: -30, yaw: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp, max: Object.assign({}, hp), arms: { la: !!D.la, ra: !!D.ra }, cd: { la: rnd(1, 2.5), ra: rnd(1.5, 3) }, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(2, 4), charge: 0, throwCd: rnd(3, 6), carry: 0, landed: false, last: null };
@@ -360,44 +362,107 @@ function enemyFire(E, side, tgt) {
   const n = id === 'scatter' ? 4 : 1;
   for (let i = 0; i < n; i++) { const j = id === 'scatter' ? 0.09 : 0; spawnProj(id, ox, oy, oz, (dx / L + rnd(-j, j)) * sp, (dy / L + rnd(-j, j) * 0.5) * sp, (dz / L + rnd(-j, j)) * sp, 'e', dmg, id === 'rockets' ? 5 : 0); }
 }
-function gateWay(E) { const g = [-56, 0, 56].reduce((a, b) => Math.abs(b - E.z) < Math.abs(a - E.z) ? b : a), wx = DISTRICT_X + 1, s = E.x < wx ? -1 : 1; return Math.abs(E.z - g) > 3.5 ? [wx + s * 5, g] : [wx - s * 8, g]; }
+// ----- enemy pathing: gate waypoints, cheap feeler steering, hops over low cover, ramps up to the deck, hazards avoided unless knocked in -----
+// the gate to cross the district wall by: the one that is the least detour for this enemy and its target
+function gateWay(E, T) {
+  const wx = DISTRICT_X + 1, s = E.xing !== undefined ? (E.xing ? -1 : 1) : E.x < wx ? -1 : 1, cost = g => Math.abs(g - E.z) + Math.abs(g - T.z) * 0.6, g = E.xing !== undefined ? E.gate : [-56, 0, 56].reduce((a, b) => cost(b) < cost(a) - 4 ? b : a, E.gate !== undefined ? E.gate : 0); E.gate = g;
+  if (E.xing === undefined && Math.abs(E.z - g) > 3.5 && Math.abs(E.x - wx) > 2) return [wx + s * 6, g];
+  E.xing = s < 0; return [wx - s * 8, g];
+}
+// a pilot up on the central deck is reached by its ramps
+function onDeck(T) { return Math.abs(T.x) < 13.5 && Math.abs(T.z) < 6.5 && T.y > 3.5; }
+function rampWay(E) { const sx = E.x < 0 ? -1 : 1, ax = Math.abs(E.x), az = Math.abs(E.z), rh = clamp(1 - (ax - 13) / 14, 0, 1) * 5.5; E.rup = E.rup ? az < 3.6 && ax < 34 && E.y > rh - 1.5 : az < 2.2 && ax < 32 && E.y > rh - 1; return E.rup ? [sx * 8, 0] : [sx * 31, 0]; }
+// sight from an enemy's eye to a point, through the static boxes (props are ignored: shooting at a car someone hides behind is fair)
+function losClear(ax, ay, az, bx, by, bz) {
+  const dx = bx - ax, dy = by - ay, dz = bz - az, ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
+  for (const c of COL) {
+    let u = (c.x0 - ax) * ix, v = (c.x1 - ax) * ix, t0 = Math.min(u, v), t1 = Math.max(u, v); if (t1 <= 0 || t0 >= 1) continue;
+    u = (c.y0 - ay) * iy; v = (c.y1 - ay) * iy; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); if (t0 >= t1 || t1 <= 0 || t0 >= 1) continue;
+    u = (c.z0 - az) * iz; v = (c.z1 - az) * iz; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); if (t0 < t1 && t1 > 0 && t0 < 1) return false;
+  }
+  return true;
+}
+// what a feeler finds at x,z: 0 clear, 1 a low box it can hop onto, 2 blocked (wall, parked car, hazard, map edge)
+function feel(E, x, z) {
+  const r = 1.4 * E.s, y = E.y, ht = 4.5 * E.s, L = ARENA - 1 - r; let f = 0;
+  if (x < -L || x > L || z < -L || z > L) return 2;
+  if (!E.inHz && hazardZone(x, z, 0.5 + r)) return 2;
+  for (const c of COL) { if (c.y1 <= y + 0.9 || c.y0 >= y + ht || x < c.x0 - r || x > c.x1 + r || z < c.z0 - r || z > c.z1 + r) continue; if (c.y1 - y > 3.1 || !E.hop) return 2; f = 1; }
+  if (E.edge && !E.hv && y > 1.5 && groundAt(x, z, y + 0.5) < y - 2) return 2;
+  if (E.unst < 2) for (const P of H.pr.values()) { if (P.held || P.type === 'pillar' || P.type === 'block') continue; const q = PROPS[P.type].r + r; if (q > 2.4 && (P.x - x) * (P.x - x) + (P.z - z) * (P.z - z) < q * q) return 2; }
+  return f;
+}
+const STEER_A = [0, 0.5, 1, 1.5, 2.1, 2.7, -0.5, -1, -1.5, -2.1, -2.7];
+// feel ahead along the wanted heading; when something is in the way swing to its preferred side first (so it follows a wall round its end), then the other, or hop a low box
+function steer(E, ux, uz, dt, climb) {
+  const a0 = Math.atan2(ux, uz);
+  E.stT -= dt; if (E.stT > 0 && Math.abs(angDiff(E.sa0, a0)) < 0.5) { const a = a0 + E.sw; return [Math.sin(a), Math.cos(a)]; }
+  E.stT = 0.2 + Math.random() * 0.08; E.sa0 = a0; const L = 2.2 + 2 * E.s; let hopO = null, freeO = null;
+  for (const o of STEER_A) {
+    const a = a0 + o * E.side, sx = Math.sin(a), sz = Math.cos(a), f1 = feel(E, E.x + sx * L * 0.5, E.z + sz * L * 0.5), f = f1 === 2 ? 2 : Math.max(f1, feel(E, E.x + sx * L, E.z + sz * L));
+    if (f === 0) { freeO = o; break; } if (f === 1 && hopO === null) hopO = o;
+  }
+  let o = freeO;
+  if (hopO !== null && (freeO === null || (climb && Math.abs(hopO) <= Math.abs(freeO)) || Math.abs(freeO) > 1.2)) { o = hopO; if (!E.hv && E.y - groundAt(E.x, E.z, E.y) < 0.2) { E.hv = 12.5; E.stT = 0.5; } }
+  if (o === null) { o = Math.PI; E.side = -E.side; }
+  E.sw = o * E.side; const a = a0 + E.sw; return [Math.sin(a), Math.cos(a)];
+}
 function enemiesStep(dt) {
   const pl = [...H.pl.values()].filter(p => !p.down);
   const list = [...H.en.values()];
   for (const E of list) {
     const D = E.def, s = E.s;
     if (!E.landed) { E.vy -= 40 * dt; E.y += E.vy * dt; const gy = groundAt(E.x, E.z, E.y); if (E.y <= gy) { E.y = gy; E.landed = true; emitAll({ t: 'dust', x: E.x, z: E.z, n: 14 * s, s: 3 * s, shake: 0.5 * s, snd: 1 }); } continue; }
-    let tgt = null, td = 1e9; for (const p of pl) { const d = Math.hypot(p.x - E.x, p.z - E.z); if (d < td) { td = d; tgt = p; } }
-    let mx = 0, mz = 0;
+    if (E.side === undefined) { E.side = Math.random() < 0.5 ? 1 : -1; E.stT = 0; E.hv = 0; E.hop = D.legs !== 'tread' && s < 2; E.see = false; E.blind = 0; E.losT = 0; E.pgT = 0; E.lostT = 0; E.relocT = 0; E.unst = 0; E.wantT = 0; }
+    let tgt = null, td = 1e9; for (const p of pl) { const d = Math.hypot(p.x - E.x, p.z - E.z) + (p === E.tgt ? -6 : 0); if (d < td) { td = d; tgt = p; } } E.tgt = tgt;
+    let mx = 0, mz = 0, go = false, climb = false, gx = 0, gz = 0;
     const noArms = !E.arms.la && !E.arms.ra;
+    E.inHz = hazardZone(E.x, E.z, 0.3);
     if (tgt) {
-      const dx = tgt.x - E.x, dz = tgt.z - E.z, d = td || 1; let ux = dx / d, uz = dz / d;
-      // the district wall: head for the nearest gate first
-      const wayG = (E.x < DISTRICT_X + 1) !== (tgt.x < DISTRICT_X + 1) ? gateWay(E) : null; if (wayG) { const wl = Math.hypot(wayG[0] - E.x, wayG[1] - E.z) || 1; ux = (wayG[0] - E.x) / wl; uz = (wayG[1] - E.z) / wl; }
+      const dx = tgt.x - E.x, dz = tgt.z - E.z, d = Math.hypot(dx, dz) || 1;
+      // line of sight to the target, a few times a second
+      E.losT -= dt; if (E.losT <= 0) { E.losT = 0.25 + Math.random() * 0.15; E.see = losClear(E.x, E.y + 3.2 * s, E.z, tgt.x, tgt.y + 2.6, tgt.z); }
+      E.blind = E.see ? 0 : E.blind + dt;
+      // where it walks to: the target, a gate through the district wall, a ramp up to the deck, or a car to pick up
+      gx = tgt.x; gz = tgt.z;
+      // crossing the district wall goes through a gate, and once in the gate it walks on through before turning
+      if (E.xing !== undefined && (E.xing ? E.x > DISTRICT_X + 6 : E.x < DISTRICT_X - 4)) E.xing = undefined;
+      const wayG = E.xing !== undefined || (E.x < DISTRICT_X + 1) !== (tgt.x < DISTRICT_X + 1) ? gateWay(E, tgt) : null;
+      if (wayG) { gx = wayG[0]; gz = wayG[1]; }
+      else if ((E.ramp = tgt.y - E.y > 2.5 && onDeck(tgt) && (E.ramp || (d < 26 && (noArms || E.blind > 1))))) { [gx, gz] = rampWay(E); }
+      else if (tgt.y - E.y > 2) climb = true;
+      if (!wayG && D.thrower && !E.carry && E.throwCd <= 0 && d < 50) { const C = E.want && H.pr.get(E.want); if (C && !C.held && Math.hypot(C.x - E.x, C.z - E.z) < 18 && (E.wantT += dt) < 7) { gx = C.x; gz = C.z; } else { E.badWant = E.want; E.want = 0; E.wantT = 0; E.throwCd = Math.max(E.throwCd, 3); } }
+      const gl = Math.hypot(gx - E.x, gz - E.z) || 1, ux = (gx - E.x) / gl, uz = (gz - E.z) / gl;
       E.yaw += angDiff(E.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 4);
-      if (noArms) { mx = ux * 1.4; mz = uz * 1.4; if (d < 3.2 * s) { killEnemy(E); explodeAt(E.x, E.y + 2, E.z, 6 * s, 30, 'e', 0.8); continue; } }
-      else if (d > D.range * 0.8 || wayG) { mx = ux; mz = uz; }
-      else if (d < D.range * 0.35) { mx = -ux * 0.7; mz = -uz * 0.7; }
-      else { E.strafeT -= dt; if (E.strafeT <= 0) { E.strafe *= -1; E.strafeT = rnd(1.5, 4); } mx = -uz * E.strafe * 0.7 + ux * 0.2; mz = ux * E.strafe * 0.7 + uz * 0.2; }
-      // fire
-      if (!noArms && d < D.range * 1.3) for (const side of ['la', 'ra']) {
+      const hurt = E.hp.core < E.max.core * 0.4;
+      if (noArms) { mx = ux * 1.4; mz = uz * 1.4; go = true; if (d < 3.2 * s && Math.abs(tgt.y - E.y) < 4) { killEnemy(E); explodeAt(E.x, E.y + 2, E.z, 6 * s, 30, 'e', 0.8); continue; } }
+      else if (wayG || gx !== tgt.x || d > D.range * (hurt ? 0.95 : 0.8) || E.blind > 1.2) { mx = ux; mz = uz; go = true; }
+      else if (d < D.range * (hurt ? 0.6 : 0.35)) { mx = -ux * 0.75; mz = -uz * 0.75; }
+      else { E.strafeT -= dt; if (E.strafeT <= 0) { E.strafe *= -1; E.strafeT = rnd(1.5, 4); } const k = E.relocT > 0 ? 1.1 : 0.7; mx = -uz * E.strafe * k + ux * 0.2; mz = ux * E.strafe * k + uz * 0.2; }
+      E.relocT -= dt;
+      // fire: only with the target in sight, or just after losing it (suppressing the cover it ducked behind)
+      if (!noArms && d < D.range * 1.3 && E.blind < 1.5) for (const side of ['la', 'ra']) {
         if (!E.arms[side] || !D[side]) continue;
         E.cd[side] -= dt;
         if (E.cd[side] <= 0) {
-          if (D[side] === 'rail' && !E.charge) { E.charge = 1.1; E.chSide = side; emitAll({ t: 'charge', id: E.id, d: 1.1 }); E.cd[side] = 99; }
+          if (D[side] === 'rail' && !E.charge) { if (E.see) { E.charge = 1.1; E.chSide = side; emitAll({ t: 'charge', id: E.id, d: 1.1 }); E.cd[side] = 99; } }
           else if (D[side] !== 'rail') { enemyFire(E, side, tgt); E.cd[side] = EREST[D[side]] * rnd(0.8, 1.3) * (E.type === 'boss' ? 0.6 : 1); }
         }
       }
-      if (E.charge > 0) { E.charge -= dt; mx *= 0.2; mz *= 0.2; if (E.charge <= 0) { E.charge = 0; if (E.arms[E.chSide]) enemyFire(E, E.chSide, tgt); E.cd[E.chSide] = EREST.rail * rnd(0.9, 1.3); } }
-      // throwers grab nearby cars and hurl them
+      // a charging rail fires where it was aimed: a target that ducks behind cover makes it hit the cover. Then the sniper relocates
+      if (E.charge > 0) { E.charge -= dt; mx *= 0.2; mz *= 0.2; if (E.charge <= 0) { E.charge = 0; if (E.arms[E.chSide]) enemyFire(E, E.chSide, tgt); E.cd[E.chSide] = EREST.rail * rnd(0.9, 1.3); E.relocT = 1.6; E.strafe *= -1; } }
+      // throwers walk to a nearby car, carry it in front as a shield while they close in, then hurl it
       if (D.thrower) {
         E.throwCd -= dt;
-        if (!E.carry && E.throwCd <= 0 && d < 40) { for (const P of H.pr.values()) { if (P.held || !PROPS[P.type].grab || P.type === 'barrel') continue; if (Math.hypot(P.x - E.x, P.z - E.z) < 6 * s) { P.held = 'e' + E.id; P.rest = false; E.carry = P.id; E.carryT = 1.1; break; } } if (!E.carry) E.throwCd = 2; }
+        if (!E.carry && E.throwCd <= 0 && d < 50) {
+          for (const P of H.pr.values()) { if (P.held || !PROPS[P.type].grab || P.type === 'barrel' || P.type === 'crate') continue; const pd = Math.hypot(P.x - E.x, P.z - E.z); if (pd < 6 * s) { P.held = 'e' + E.id; P.rest = false; E.carry = P.id; E.carryT = d > 30 ? rnd(2.5, 4) : 1.1; E.want = 0; break; } if (!E.want && pd < 16 && P.id !== E.badWant && !hazardZone(P.x, P.z, 3)) E.want = P.id; }
+          if (!E.carry && !E.want) E.throwCd = 2;
+        }
         if (E.carry) {
-          E.carryT -= dt; mx *= 0.3; mz *= 0.3;
+          E.carryT -= dt; mx *= 0.55; mz *= 0.55;
           const P = H.pr.get(E.carry);
           if (!P || P.held !== 'e' + E.id) { E.carry = 0; E.throwCd = rnd(4, 7); }
-          else if (E.carryT <= 0) {
+          else if ((E.carryT <= 0 && d < 36 && E.see) || E.carryT < -5) {
             const T = clamp(d / 26, 0.5, 1.6), dy = tgt.y + 2 - P.y;
             P.held = 0; P.by = 'e'; P.hitP = null; P.vx = (tgt.x - P.x) / T; P.vz = (tgt.z - P.z) / T; P.vy = (dy + 14 * T * T) / T; P.wx = rnd(-3, 3); P.wz = rnd(-3, 3);
             E.carry = 0; E.throwCd = rnd(5, 9); emitAll({ t: 'snd', n: 'throw', from: 'e' });
@@ -405,18 +470,32 @@ function enemiesStep(dt) {
         }
       }
     }
+    // steer round walls, cars and hazards; no progress toward where it is going flips the side it goes round by
+    E.edge = !go; const mm = Math.hypot(mx, mz); if (mm > 0.05) { const [sx, sz] = steer(E, mx / mm, mz / mm, dt, climb); mx = sx * mm; mz = sz * mm; }
+    if (go) {
+      const gd = Math.hypot(gx - E.x, gz - E.z);
+      if (E.pgD === undefined || gd < E.pgD - 1.5) { if (E.pgD !== undefined) { E.lostT = 0; E.unst = 0; E.pgT = 0; } E.pgD = gd; E.pgx = gx; E.pgz = gz; } else if (Math.hypot(gx - E.pgx, gz - E.pgz) > 8) { E.pgD = gd; E.pgx = gx; E.pgz = gz; E.pgT += dt; } else E.pgT += dt;
+      if (E.pgT > 3.5) { E.side = -E.side; E.stT = 0; E.pgT = 0; E.pgD = undefined; E.unst = (E.unst || 0) + 1; if (E.unst % 3 === 0) { E.detT = 2.2; E.detA = rnd(6.283); } }
+    } else { E.pgD = undefined; E.pgT = 0; }
+    if (E.detT > 0) { E.detT -= dt; const a = E.detA; if (feel(E, E.x + Math.sin(a) * 3, E.z + Math.cos(a) * 3) === 2) E.detA += 1.3; mx = Math.sin(E.detA); mz = Math.cos(E.detA); }
+    // lost for good (no sight, no progress for half a minute): it drops back in fresh, out of everyone's view
+    E.lostT = E.see ? 0 : E.lostT + dt;
+    if (E.lostT > 30 && !pl.some(p => losClear(E.x, E.y + 3, E.z, p.x, p.y + 2.6, p.z))) { H.en.delete(E.id); for (const P of H.pr.values()) if (P.held === 'e' + E.id) { P.held = 0; P.rest = false; } H.q.unshift(E.type); continue; }
     const sp = D.speed * (E.hp.legs > 0 ? 1 : 0.4) * (noArms ? 1.3 : 1);
     E.vx += (mx * sp - E.vx) * Math.min(1, dt * 3); E.vz += (mz * sp - E.vz) * Math.min(1, dt * 3);
+    const px = E.x, pz = E.z, knocked = Math.hypot(E.kx, E.kz) > 3;
     E.x += (E.vx + E.kx) * dt; E.z += (E.vz + E.kz) * dt; E.kx *= Math.pow(0.04, dt); E.kz *= Math.pow(0.04, dt);
+    // never walks into the pit or the compactor on its own: only a knock (a hit, a blast, a thrown car) puts it in
+    if (!E.inHz && !knocked && hazardZone(E.x, E.z, 0.3)) { E.x = px; E.z = pz; E.vx *= 0.3; E.vz *= 0.3; E.stT = 0; }
     // separation
     for (const O of list) { if (O === E || !H.en.has(O.id)) continue; const dx = E.x - O.x, dz = E.z - O.z, d = Math.hypot(dx, dz), r = 1.6 * (E.s + O.s); if (d < r && d > 0.01) { E.x += dx / d * (r - d) * 0.5; E.z += dz / d * (r - d) * 0.5; } }
-    for (const P of H.pr.values()) { if (P.held || P.type === 'pillar') continue; const dx = E.x - P.x, dz = E.z - P.z, d = Math.hypot(dx, dz), r = PROPS[P.type].r + 1.4 * s; if (d < r && d > 0.01) { if (s > 2 && P.rest) { damageProp(P.id, 200, 'e'); continue; } E.x = P.x + dx / d * r; E.z = P.z + dz / d * r; } }
-    const ox = E.x, oz = E.z;
+    for (const P of H.pr.values()) { if (P.held || P.type === 'pillar' || (P.type === 'block' && P.rest)) continue; const dx = E.x - P.x, dz = E.z - P.z, d = Math.hypot(dx, dz), r = PROPS[P.type].r + 1.4 * s; if (d < r && d > 0.01 && P.y < E.y + 3 * s) { if (s > 2 && P.rest) { damageProp(P.id, 200, 'e'); continue; } const M = PROPS[P.type].mass, k = P.type === 'block' || M > 3 ? 0 : s / (s + M), o = r - d; E.x += dx / d * o * (1 - k); E.z += dz / d * o * (1 - k); if (k) { [P.x, P.z] = pushOut(P.x - dx / d * o * k, P.z - dz / d * o * k, PROPS[P.type].r * 0.8, P.y, PROPS[P.type].h); P.y = Math.max(P.y, groundAt(P.x, P.z, P.y + 1)); P.dirty = true; } } }
     [E.x, E.z] = pushOut(E.x, E.z, 1.5 * s, E.y, 4.5 * s);
-    if (Math.hypot(E.x - ox, E.z - oz) > 0.001) { E.stuck = (E.stuck || 0) + dt; if (E.stuck > 0.6) { E.strafe *= -1; E.stuck = 0; E.kx += -E.vz * 0.8; E.kz += E.vx * 0.8; } }
     // the boss crushes pillars in its path
     if (s > 2) for (const P of H.pr.values()) if (P.type === 'pillar' && Math.hypot(P.x - E.x, P.z - E.z) < 5) damageProp(P.id, 400, 'e');
-    const gy = groundAt(E.x, E.z, E.y); E.y = gy > E.y ? gy : Math.max(gy, E.y - 20 * dt);
+    const gy = groundAt(E.x, E.z, E.y);
+    if (E.hv) { E.hv -= 32 * dt; E.y += E.hv * dt; if (E.y <= gy && E.hv < 0) { E.y = gy; E.hv = 0; } }
+    else E.y = gy > E.y ? gy : Math.max(gy, E.y - 20 * dt);
   }
 }
 
