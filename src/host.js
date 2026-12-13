@@ -106,7 +106,7 @@ function explodeAt(x, y, z, rad, dmg, by, size = 1) {
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
   for (const p of H.pl.values()) { if (p.down) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = 'Explosion'; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.5 : 0.7), 'core', x, z); } }
 }
-function hurtPlayer(p, a, zone, sx, sz) { if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
+function hurtPlayer(p, a, zone, sx, sz) { if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
 function propsStep(dt) {
   const chk = (H.supT = (H.supT || 0) - dt) <= 0; if (chk) H.supT = 0.2;
   for (const P of H.pr.values()) {
@@ -371,7 +371,7 @@ function gateWay(E, T) {
 }
 // a pilot up on the central deck is reached by its ramps
 function onDeck(T) { return Math.abs(T.x) < 13.5 && Math.abs(T.z) < 6.5 && T.y > 3.5; }
-function rampWay(E) { const sx = E.x < 0 ? -1 : 1, ax = Math.abs(E.x), az = Math.abs(E.z), rh = clamp(1 - (ax - 13) / 14, 0, 1) * 5.5; E.rup = E.rup ? az < 3.6 && ax < 34 && E.y > rh - 1.5 : az < 2.2 && ax < 32 && E.y > rh - 1; return E.rup ? [sx * 8, 0] : [sx * 31, 0]; }
+function rampWay(E) { const sx = E.x < 0 ? -1 : 1, ax = Math.abs(E.x), az = Math.abs(E.z), rh = clamp(1 - (ax - 13) / 14, 0, 1) * 5.5; if (E.rup && (az > 3.8 || ax > 35 || E.y < rh - 1.5)) E.rup = false; else if (!E.rup && (Math.hypot(ax - 30, az) < 3 || (az < 2.2 && ax < 32 && E.y > rh - 1))) E.rup = true; return E.rup ? [sx * 8, 0] : [sx * 30, 0]; }
 // sight from an enemy's eye to a point, through the static boxes (props are ignored: shooting at a car someone hides behind is fair)
 function losClear(ax, ay, az, bx, by, bz) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
@@ -404,7 +404,7 @@ function steer(E, ux, uz, dt, climb) {
   }
   let o = freeO;
   if (hopO !== null && (freeO === null || (climb && Math.abs(hopO) <= Math.abs(freeO)) || Math.abs(freeO) > 1.2)) { o = hopO; if (!E.hv && E.y - groundAt(E.x, E.z, E.y) < 0.2) { E.hv = 12.5; E.stT = 0.5; } }
-  if (o === null) { o = Math.PI; E.side = -E.side; }
+  if (o === null) { if (!E.edge) { o = Math.PI; E.side = -E.side; } else { E.sw = 0; return [0, 0]; } }
   E.sw = o * E.side; const a = a0 + E.sw; return [Math.sin(a), Math.cos(a)];
 }
 function enemiesStep(dt) {
@@ -446,11 +446,11 @@ function enemiesStep(dt) {
         E.cd[side] -= dt;
         if (E.cd[side] <= 0) {
           if (D[side] === 'rail' && !E.charge) { if (E.see) { E.charge = 1.1; E.chSide = side; emitAll({ t: 'charge', id: E.id, d: 1.1 }); E.cd[side] = 99; } }
-          else if (D[side] !== 'rail') { enemyFire(E, side, tgt); E.cd[side] = EREST[D[side]] * rnd(0.8, 1.3) * (D.rof || 1); }
+          else if (D[side] !== 'rail') { enemyFire(E, side, tgt); E.atkT = 0; E.cd[side] = EREST[D[side]] * rnd(0.8, 1.3) * (D.rof || 1); }
         }
       }
       // a charging rail fires where it was aimed: a target that ducks behind cover makes it hit the cover. Then the sniper relocates
-      if (E.charge > 0) { E.charge -= dt; mx *= 0.2; mz *= 0.2; if (E.charge <= 0) { E.charge = 0; if (E.arms[E.chSide]) enemyFire(E, E.chSide, tgt); E.cd[E.chSide] = EREST.rail * rnd(0.9, 1.3); E.relocT = 1.6; E.strafe *= -1; } }
+      if (E.charge > 0) { E.charge -= dt; mx *= 0.2; mz *= 0.2; if (E.charge <= 0) { E.charge = 0; E.atkT = 0; if (E.arms[E.chSide]) enemyFire(E, E.chSide, tgt); E.cd[E.chSide] = EREST.rail * rnd(0.9, 1.3); E.relocT = 1.6; E.strafe *= -1; } }
       // throwers walk to a nearby car, carry it in front as a shield while they close in, then hurl it
       if (D.thrower) {
         E.throwCd -= dt;
@@ -474,13 +474,14 @@ function enemiesStep(dt) {
     E.edge = !go; const mm = Math.hypot(mx, mz); if (mm > 0.05) { const [sx, sz] = steer(E, mx / mm, mz / mm, dt, climb); mx = sx * mm; mz = sz * mm; }
     if (go) {
       const gd = Math.hypot(gx - E.x, gz - E.z);
-      if (E.pgD === undefined || gd < E.pgD - 1.5) { if (E.pgD !== undefined) { E.lostT = 0; E.unst = 0; E.pgT = 0; } E.pgD = gd; E.pgx = gx; E.pgz = gz; } else if (Math.hypot(gx - E.pgx, gz - E.pgz) > 8) { E.pgD = gd; E.pgx = gx; E.pgz = gz; E.pgT += dt; } else E.pgT += dt;
+      if (E.pgD === undefined || gd < E.pgD - 1.5) { if (E.pgD !== undefined) { E.unst = 0; E.pgT = 0; E.noPg = 0; } E.pgD = gd; E.pgx = gx; E.pgz = gz; } else if (Math.hypot(gx - E.pgx, gz - E.pgz) > 8) { E.pgD = gd; E.pgx = gx; E.pgz = gz; E.pgT += dt; } else E.pgT += dt;
       if (E.pgT > 3.5) { E.side = -E.side; E.stT = 0; E.pgT = 0; E.pgD = undefined; E.unst = (E.unst || 0) + 1; if (E.unst % 3 === 0) { E.detT = 2.2; E.detA = rnd(6.283); } }
-    } else { E.pgD = undefined; E.pgT = 0; }
+      E.noPg = (E.noPg || 0) + dt;
+    } else { E.pgD = undefined; E.pgT = 0; if (E.see) E.noPg = 0; }
     if (E.detT > 0) { E.detT -= dt; const a = E.detA; if (feel(E, E.x + Math.sin(a) * 3, E.z + Math.cos(a) * 3) === 2) E.detA += 1.3; mx = Math.sin(E.detA); mz = Math.cos(E.detA); }
-    // lost for good (no sight, no progress for half a minute): it drops back in fresh, out of everyone's view
-    E.lostT = E.see ? 0 : E.lostT + dt;
-    if (E.lostT > 30 && !pl.some(p => losClear(E.x, E.y + 3, E.z, p.x, p.y + 2.6, p.z))) { H.en.delete(E.id); for (const P of H.pr.values()) if (P.held === 'e' + E.id) { P.held = 0; P.rest = false; } H.q.unshift(E.type); continue; }
+    // lost for good (target out of sight for 40 s, 50 s walking without getting closer, or a minute without a shot): it drops back in fresh, out of every pilot's view (after 70 s even in view, so a wave never stalls)
+    E.lostT = E.see ? 0 : E.lostT + dt; E.atkT = (E.atkT || 0) + dt; const lost = Math.max(E.lostT, (E.noPg || 0) - 10, E.atkT - 20);
+    if (lost > 40 && (lost > 70 || !pl.some(p => losClear(E.x, E.y + 3.2 * s, E.z, p.x, p.y + 2.6, p.z)))) { H.en.delete(E.id); for (const P of H.pr.values()) if (P.held === 'e' + E.id) { P.held = 0; P.rest = false; } H.q.unshift(E.type); continue; }
     const sp = D.speed * (E.hp.legs > 0 ? 1 : 0.4) * (noArms ? 1.3 : 1);
     E.vx += (mx * sp - E.vx) * Math.min(1, dt * 3); E.vz += (mz * sp - E.vz) * Math.min(1, dt * 3);
     const px = E.x, pz = E.z, knocked = Math.hypot(E.kx, E.kz) > 3;

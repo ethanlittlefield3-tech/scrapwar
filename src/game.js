@@ -247,7 +247,7 @@ function flame(P, mz, o) {
 }
 // close-range smash in front of the cockpit: hammer swings and the shoulder bash
 function meleeHit(dmg, reach, wname, kbF, big) {
-  if (G.me.cls === 'brawler') dmg *= 1.25;
+  if (G.me.cls === 'brawler') dmg *= 1.2;
   const me = G.me, fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), ox = me.x, oz = me.z, ey = me.y + eyeY(me);
   const h = [], kbs = []; let any = false;
   const d = camFwd(new THREE.Vector3()); RAY.set(R.cam.position, d); RAY.far = reach + 2;
@@ -398,7 +398,7 @@ function takeDamage(a, zone, sx, sz) {
   if (me.cls === 'tank') a *= 0.9;
   // a raised Riot Shield soaks most of a hit from the front; the shield arm takes a share and can be broken off
   const sa = me.shieldUp;
-  if (sa && sx !== undefined && me.hp[sa] > 0) { const dx = sx - me.x, dz = sz - me.z, L = Math.hypot(dx, dz) || 1; if ((dx * -Math.sin(me.yaw) + dz * -Math.cos(me.yaw)) / L > 0.4) { const bl = a * PARTS.arm[me[sa]].block; a -= bl; me.hp[sa] -= bl * 0.35; sfx('block', 0.8); const m = muzzle(sa); sparks(m.x, m.y + 1, m.z, 6, 6, [0.7, 0.9, 1]); if (me.hp[sa] <= 0) { me.hp[sa] = 0.01; zone = sa; a += 0.02; } } }
+  if (sa && sx !== undefined && me.hp[sa] > 0) { const dx = sx - me.x, dz = sz - me.z, L = Math.hypot(dx, dz) || 1; if ((dx * -Math.sin(me.yaw) + dz * -Math.cos(me.yaw)) / L > 0.4) { const bl = a * PARTS.arm[me[sa]].block; a -= bl; me.hp[sa] -= bl * (PARTS.arm[me[sa]].wear || 0.35); sfx('block', 0.8); const m = muzzle(sa); sparks(m.x, m.y + 1, m.z, 6, 6, [0.7, 0.9, 1]); if (me.hp[sa] <= 0) { me.hp[sa] = 0.01; zone = sa; a += 0.02; } } }
   if (!me.max[zone] || me.hp[zone] <= 0) zone = 'core';
   me.hp[zone] -= a;
   if (zone !== 'core' && me.hp[zone] <= 0) {
