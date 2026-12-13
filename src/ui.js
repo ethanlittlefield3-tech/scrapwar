@@ -133,7 +133,7 @@ function menuRender(dt) {
   MENU.cam.position.set(Math.sin(a) * dist + off, 5.5 + span * 0.4, Math.cos(a) * dist);
   MENU.cam.lookAt(off, 3.2, 0);
   MENU.peds.forEach((p, i) => { p.M.root.rotation.y = MENU.t * 0.4 + i; animMech(p.M, dt, 0, MENU.t); });
-  R.r.render(MENU.scene, MENU.cam);
+  post(MENU.scene, MENU.cam);
 }
 // stat bars: a short label, a bar filled to f (0..1) and an optional value. 'hot' bars are costs, drawn warm
 function statBar(label, f, val, hot) { return `<span class="st${hot ? ' hot' : ''}"><em>${label}</em><i><b style="width:${Math.round(clamp(f, 0.04, 1) * 100)}%"></b></i>${val !== undefined ? `<u>${val}</u>` : ''}</span>`; }
@@ -250,9 +250,18 @@ function startMatch(m, already) {
   for (const p of m.roster) if (p.id !== NET.myId) updateRemoteInfo(p);
   buildFpArms();
   G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
-  seedCracks(); R.fit(); bootSequence();
+  seedCracks(); R.fit(); warmShaders(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
   setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner('SCRAPYARD', '20 minutes. Most scraps wins. Kills drop parts', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
+}
+function warmShaders() {
+  try {
+    const W = new THREE.Group(), ms = []; W.position.set(0, -60, 0);
+    for (const k in ENEMIES) { const D = ENEMIES[k]; const M = buildMech({ la: D.la, ra: D.ra, legs: D.legs, core: D.core, color: D.col, scale: D.scale || 1, enemy: true }); W.add(M.root); ms.push(M); }
+    for (const k of ['autocannon', 'scatter', 'rockets', 'rail', 'prock']) W.add(projMesh(k));
+    W.add(pickupModel('arm', 'rail'));
+    R.scene.add(W); R.r.compile(R.scene, R.cam); R.scene.remove(W); ms.forEach(disposeMech);
+  } catch (e) { }
 }
 function backToLobby() {
   cleanupMatch(); G.mode = 'lobby'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
@@ -262,8 +271,8 @@ function gameOver(m) {
   $('bAgain').textContent = !NET.online ? 'Back to garage' : NET.host ? 'Back to lobby with this crew' : 'Leave room';
   $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
-  $('otitle').textContent = m.vs ? (m.winner || 'NOBODY').toUpperCase() + ' WINS' : m.win ? 'YARD HELD' : 'SCRAPPED';
-  $('osub').textContent = m.vs ? 'Most scraps when the 20 minutes ran out.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew held out until wave ${m.wave}.`;
+  $('otitle').textContent = m.vs ? (m.winner ? m.winner.toUpperCase() + ' WINS' : 'DRAW') : m.win ? 'YARD HELD' : 'SCRAPPED';
+  $('osub').textContent = m.vs ? (m.winner ? 'Most scraps when the 20 minutes ran out.' : 'Tied on scraps when the 20 minutes ran out.') : `${NET.online ? 'Your crew' : 'You'} held out until wave ${m.wave}.`;
   $('awards').innerHTML = m.aw.map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   $('ostats').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--hz)"><th align="left">Pilot</th><th>Kills</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${m.rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(v => `<td align="center">${v}</td>`).join('')}</tr>`).join('')}</table>`;
   $('over').classList.remove('hide');
@@ -281,6 +290,7 @@ function wireInput() {
       if (e.code === 'KeyE') interactPress();
       if (e.code === 'KeyF') toggleFull();
       if (e.code === 'KeyV') bash();
+      if (e.code === 'KeyC') fcToggle();
       if (e.code === 'KeyQ') overdrive();
       if (e.code === 'KeyR') vent();
       if (e.code === 'KeyH') { sfx('horn'); toHost({ t: 'snd', n: 'horn' }); }
@@ -294,7 +304,7 @@ function wireInput() {
   cv.addEventListener('mousedown', e => {
     if (G.mode !== 'game') return; audioInit();
     if (!G.locked) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } }
-    if (G.me && G.me.dead) { specNext(); return; }
+    if (G.me && G.me.dead) { if (FC.on) fcExit(); else specNext(); return; }
     if (e.button === 0) G.mouse.l = true; if (e.button === 2) G.mouse.r = true;
   });
   addEventListener('mouseup', e => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
@@ -311,7 +321,7 @@ function wireInput() {
   for (const id of ['qual', 'qual2']) { $(id).value = CFG.q || 'auto'; $(id).addEventListener('change', e => { CFG.q = e.target.value; $('qual').value = $('qual2').value = CFG.q; saveCfg(); applyQuality(CFG.q === 'auto' ? 'high' : CFG.q); }); }
   $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
   $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
-  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s * (CFG.inv ? -1 : 1), -1.1, 1.1); });
+  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); if (FC.on) { FC.yaw -= e.movementX * s; FC.pitch = clamp(FC.pitch - e.movementY * s, -1.45, 1.45); return; } G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s * (CFG.inv ? -1 : 1), -1.1, 1.1); });
 }
 
 // ---------- main loop ----------
@@ -321,10 +331,10 @@ function autoQuality(dt) {
   if (qT > 4) { const fps = qN / qT; qT = 0; qN = 0; if ((CFG.q || 'auto') === 'auto' && fps < 42 && QCUR !== 'low') applyQuality(QCUR === 'high' ? 'med' : 'low'); }
 }
 function applyQuality(level) {
-  const q = QL[level]; QCUR = level; if (!R.r) return;
+  const q = QL[level]; QCUR = level; if (!R.r) return; const shChanged = R.r.shadowMap.enabled !== q.sh;
   R.r.setPixelRatio(Math.min(devicePixelRatio, q.pr)); R.r.shadowMap.enabled = q.sh;
   if (R.sun) { R.sun.castShadow = q.sh; R.sun.shadow.mapSize.set(q.map, q.map); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; } }
-  for (const S of [R.scene, MENU.scene]) if (S) S.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  if (shChanged) for (const S of [R.scene, MENU.scene]) if (S) S.traverse(o => { if (o.material) o.material.needsUpdate = true; });
   R.fit();
 }
 function toggleFull() {
@@ -344,7 +354,7 @@ function frame(now) {
     if (NET.host) hostStep(dt);
     viewsUpdate(dt); fxUpdate(dt);
     if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); }
-    R.r.render(R.scene, R.cam);
+    post(R.scene, R.cam);
   } else menuRender(dt);
 }
 function splash() {

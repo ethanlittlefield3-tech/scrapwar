@@ -1,6 +1,6 @@
 # SCRAPWAR
 
-A first-person co-op mech shooter for up to six friends. You pilot a junkyard mech from its cockpit, hold out against ten waves of enemy mechs and a boss, rip parts off the wrecks to bolt onto your own machine, and pick up cars to hide behind or hurl.
+A first-person co-op mech shooter for up to six friends. You pilot a junkyard mech from its cockpit, hold out against endless, ever harder waves of enemy mechs and bosses, rip parts off the wrecks to bolt onto your own machine, and pick up cars to hide behind or hurl.
 
 **Play:** https://ethanlittlefield3-tech.github.io/scrapwar/
 
@@ -16,8 +16,9 @@ The host's browser runs the match, so pick the person with the best connection. 
 
 ## Modes
 
-- **Co-op Siege** (default): hold out together against 10 waves, ending with the Juggernaut. Downed pilots can be rebooted by a crewmate holding E next to them, and everyone is patched up between waves.
+- **Waves** (default): hold out together against endless waves that keep getting harder, with a Juggernaut every fifth wave. Each pilot can be rebooted once by a crewmate holding E next to them (a second down scraps you, and you watch your crew), and everyone is patched up between waves.
 - **Versus Scrapyard**: the host switches the mode in the lobby. Free-for-all, 20-minute match, most scraps wins (ties are a draw), and every kill drops one of the victim's parts.
+- **Versus Titan**: one pilot is a giant Titan with five times the armor. Scrap the Titan for 3 points and you become it.
 
 ## Garage
 
@@ -57,7 +58,7 @@ One big map: the gritty junkyard in the west and middle, and a clean district of
 | Space | Jump |
 | Shift | Leg boost: sprint (Strider), dash and ram (Sprinter), stomp (Tread Walker), jump jets (Hopper), boost (Hover Skids) |
 | E | Pick up a car, van, barrel, crate or wreck. You hold it in front of you as a shield |
-| Click or E | Throw what you hold. F drops it |
+| Click or E | Throw what you hold. Right-click drops it |
 | Hold E | Bolt on a glowing part (it also fully repairs that limb), reboot a downed crewmate, or open an airdrop |
 | Q | Overdrive when the meter is full: no heat, faster fire, half damage taken |
 | R | Emergency heat vent |

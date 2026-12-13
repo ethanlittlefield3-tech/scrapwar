@@ -4,8 +4,11 @@ const COL = []; // static boxes {x0,x1,z0,z1,y0,y1,pid?}
 const RAMPS = []; // {x0,x1,z0,z1,axis,h0,h1}
 const STATIC_MESHES = []; // for hitscan blocking
 const MAT = {};
-function mat(c, o = {}) { const k = c + JSON.stringify(o); return MAT[k] || (MAT[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.75, metalness: 0.35 }, o))); }
-function glow(c) { const k = 'g' + c; return MAT[k] || (MAT[k] = new THREE.MeshBasicMaterial({ color: c })); }
+// hex colors are authored as sRGB: convert to linear so they render as picked (three r128 takes hex as linear)
+function lin(c) { return new THREE.Color(c).convertSRGBToLinear(); }
+function mat(c, o = {}) { const k = c + JSON.stringify(o); if (MAT[k]) return MAT[k]; const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.75, metalness: 0.35 }, o)); m.color = lin(c); if (o.emissive !== undefined) m.emissive = lin(o.emissive); return MAT[k] = m; }
+// glowing parts are HDR so the bloom (post.js) picks them out and nothing else
+function glow(c) { const k = 'g' + c; return MAT[k] || (MAT[k] = new THREE.MeshBasicMaterial({ color: lin(c).multiplyScalar(HDR_GLOW) })); }
 function box(w, h, d, m, x = 0, y = 0, z = 0) { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; return me; }
 function cyl(rt, rb, h, m, seg = 10) { const me = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); me.castShadow = true; return me; }
 
@@ -33,7 +36,7 @@ function groundTexture() {
   x.fillStyle = '#4a3a2c'; x.fillRect(0, 0, 512, 512);
   const r = mulberry(7);
   for (let i = 0; i < 2600; i++) { const v = 40 + r() * 50 | 0; x.fillStyle = `rgba(${v + 30},${v + 10},${v - 8},${0.25 + r() * 0.4})`; const s = 1 + r() * 6; x.fillRect(r() * 512, r() * 512, s, s); }
-  for (let i = 0; i < 40; i++) { x.strokeStyle = 'rgba(20,14,10,.35)'; x.lineWidth = 2 + r() * 5; x.beginPath(); x.moveTo(r() * 512, r() * 512); x.lineTo(r() * 512, r() * 512); x.stroke(); }
+  for (let i = 0; i < 14; i++) { x.strokeStyle = 'rgba(30,22,16,.16)'; x.lineWidth = 3 + r() * 6; x.beginPath(); x.moveTo(r() * 512, r() * 512); x.lineTo(r() * 512, r() * 512); x.stroke(); }
   for (let i = 0; i < 30; i++) { x.fillStyle = 'rgba(15,12,10,.4)'; x.beginPath(); x.ellipse(r() * 512, r() * 512, 10 + r() * 40, 6 + r() * 25, r() * 3, 0, 7); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
 }
@@ -103,15 +106,22 @@ function inCompactor(x, z, pad = 0) { const c = HZ.comp; return inRect(x, z, c.x
 function inPit(x, z, pad = 0) { const p = HZ.pit; return inRect(x, z, p.x, p.z, p.w, p.d, pad); }
 function hazardZone(x, z, pad = 0) { return inCompactor(x, z, pad + 1) || inPit(x, z, pad + 1); }
 
+// free the GPU memory of the last match's scene. Cached materials (MAT) stay, so their shaders don't recompile
+function disposeScene(S) {
+  if (!S) return; if (S.background && S.background.isTexture) S.background.dispose(); if (S.environment) S.environment.dispose(); const keep = new Set([...Object.values(MAT), ...(typeof HALO !== 'undefined' ? Object.values(HALO) : [])]);
+  S.traverse(o => { if (o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); if (!keep.has(m)) m.dispose(); } });
+}
 function buildArena(seed) {
+  disposeScene(R.scene);
   const S = new THREE.Scene(); R.scene = S; COL.length = 0; RAMPS.length = 0; STATIC_MESHES.length = 0; SBATCH.length = 0;
   S.background = skyTexture();
   S.fog = new THREE.Fog(0x8a4630, 50, 250);
-  S.add(new THREE.HemisphereLight(0xffb27a, 0x2a1d18, 0.75));
-  const sun = new THREE.DirectionalLight(0xffa060, 1.5); sun.position.set(-60, 45, -40); sun.castShadow = true;
-  sun.shadow.mapSize.set(QL[QCUR].map, QL[QCUR].map); sun.castShadow = QL[QCUR].sh; const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.far = 240; sun.shadow.bias = -0.0008;
+  // warm low sun for the key, a dusky violet sky fill so shade reads cool, warm bounce off the dirt
+  S.add(new THREE.HemisphereLight(0xc8b4c8, 0x4a2c1c, 0.85));
+  const sun = new THREE.DirectionalLight(0xffa060, 1.8); sun.position.set(-60, 45, -40); sun.castShadow = true;
+  sun.shadow.mapSize.set(QL[QCUR].map, QL[QCUR].map); sun.castShadow = QL[QCUR].sh; const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.far = 240; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   S.add(sun); S.add(sun.target); R.sun = sun;
-  const rim = new THREE.DirectionalLight(0x6a7cff, 0.35); rim.position.set(50, 30, 60); S.add(rim);
+  const rim = new THREE.DirectionalLight(0x6a8cff, 0.55); rim.position.set(50, 30, 60); S.add(rim);
   // ground
   const gnd = new THREE.Mesh(new THREE.PlaneGeometry(440, 440), new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.95, metalness: 0.05 }));
   gnd.material.map.repeat.set(18, 18); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; S.add(gnd); STATIC_MESHES.push(gnd);
@@ -170,7 +180,8 @@ function buildArena(seed) {
   for (const [x, z] of [[-36, -36], [36, -36], [-36, 36], [36, 36]]) {
     sadd(cyl(0.2, 0.25, 10, dark).translateX(x).translateY(5).translateZ(z));
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), glow(0xffd28a)); b.position.set(x, 10, z); sadd(b);
-    const l = new THREE.PointLight(0xffb060, 1.1, 30, 2); l.position.set(x, 9.5, z); S.add(l);
+    if (QCUR === 'high') { const l = new THREE.PointLight(0xffb060, 1.1, 30, 2); l.position.set(x, 9.5, z); S.add(l); }
+    else { const pool = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: lin(0x6a4020), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.06, z); S.add(pool); }
     const h = halo(0xffc070, 7, 0.5); h.position.set(x, 10, z); S.add(h);
   }
   buildDistrict(S, r);
@@ -259,13 +270,13 @@ function buildHazards(S) {
   // molten pit: a low broken rim, glowing slag that eats anything that stands or lands in it
   const lt = lavaTexture(); lt.repeat.set(P.w / 10, P.d / 10);
   const lava = new THREE.Mesh(new THREE.PlaneGeometry(P.w, P.d), new THREE.MeshBasicMaterial({ map: lt, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); lava.rotation.x = -Math.PI / 2; lava.position.set(P.x, 0.04, P.z); S.add(lava); V.lava = lava;
-  const crust = new THREE.Mesh(new THREE.PlaneGeometry(P.w + 3, P.d + 3), new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); crust.rotation.x = -Math.PI / 2; crust.position.set(P.x, 0.02, P.z); crust.receiveShadow = true; S.add(crust);
+  const crust = new THREE.Mesh(new THREE.PlaneGeometry(P.w + 3, P.d + 3), new THREE.MeshStandardMaterial({ color: lin(0x1c1410), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); crust.rotation.x = -Math.PI / 2; crust.position.set(P.x, 0.02, P.z); crust.receiveShadow = true; S.add(crust);
   const rimM = mat(0x3a3430, { roughness: 0.9 });
   for (const [x0, x1, z0, z1] of [[-P.w / 2 - 1.5, -3, -P.d / 2 - 1.5, -P.d / 2], [3, P.w / 2 + 1.5, -P.d / 2 - 1.5, -P.d / 2], [-P.w / 2 - 1.5, -2, P.d / 2, P.d / 2 + 1.5], [4, P.w / 2 + 1.5, P.d / 2, P.d / 2 + 1.5], [-P.w / 2 - 1.5, -P.w / 2, -P.d / 2, -2], [P.w / 2, P.w / 2 + 1.5, 2, P.d / 2]]) {
     const w = x1 - x0, d = z1 - z0, x = P.x + (x0 + x1) / 2, z = P.z + (z0 + z1) / 2; sadd(box(w, 0.7, d, rimM, x, 0.35, z), 1); addCol(x, z, w, d, 0, 0.7);
   }
   for (const [x, z] of [[-1, -1], [1, 1], [-1, 1]]) { const h = halo(0xff7a20, 16, 0.35); h.position.set(P.x + x * P.w / 4, 1.2, P.z + z * P.d / 5); S.add(h); }
-  V.pitLight = null; if (QCUR !== 'low') { const l = new THREE.PointLight(0xff6a20, 1.8, 34, 2); l.position.set(P.x, 3, P.z); S.add(l); V.pitLight = l; }
+  V.pitLight = null; if (QCUR === 'high') { const l = new THREE.PointLight(0xff6a20, 1.8, 34, 2); l.position.set(P.x, 3, P.z); S.add(l); V.pitLight = l; }
 }
 
 // ground height under x,z for something whose feet are at y
@@ -316,7 +327,7 @@ const WORLD_PROPS = {
     g.add(box(2.4, 1.9, 2.4, w, 0, 0.95, 0)); for (const y of [0.15, 1.75]) g.add(box(2.5, 0.25, 2.5, d, 0, y, 0)); for (const s of [-1, 1]) { g.add(box(2.46, 0.14, 0.14, t, 0, 0.95, s * 1.2)); g.add(box(0.14, 0.14, 2.46, t, s * 1.2, 0.95, 0)); }
     const hl = halo(0x5ff3e6, 4, 0.8); hl.raycast = () => { }; hl.position.y = 2.4; g.add(hl);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 220, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x5ff3e6, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); beam.position.y = 110; beam.castShadow = false; g.add(beam);
-    const chute = new THREE.Group(); const can = new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshStandardMaterial({ color: 0xf0f2f2, roughness: 0.8, side: THREE.DoubleSide })); can.position.y = 6; chute.add(can);
+    const chute = new THREE.Group(); const can = new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshStandardMaterial({ color: lin(0xf0f2f2), roughness: 0.8, side: THREE.DoubleSide })); can.position.y = 6; chute.add(can);
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 6.3, 3), d); l.position.set(x * 1.4, 4.4, z * 1.4); l.rotation.set(z * 0.28, 0, -x * 0.28); chute.add(l); }
     beam.raycast = () => { }; chute.traverse(o => o.raycast = () => { }); g.add(chute); g.userData.beam = beam; g.userData.chute = chute; return g;
   },

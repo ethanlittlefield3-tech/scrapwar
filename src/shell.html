@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SCRAPWAR</title>
-<meta name="claude:search" content="SCRAPWAR is a first-person co-op mech shooter for up to six friends. You pilot a junkyard mech from its cockpit, survive ten waves of enemy mechs and a boss, rip parts off wrecks to bolt onto your own mech, and pick up cars to use as shields or throw. Keyboard only, with room codes for peer-to-peer multiplayer.">
+<meta name="claude:search" content="SCRAPWAR is a first-person co-op mech shooter for up to six friends. You pilot a junkyard mech from its cockpit, survive endless waves of enemy mechs and a boss, rip parts off wrecks to bolt onto your own mech, and pick up cars to use as shields or throw. Keyboard only, with room codes for peer-to-peer multiplayer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Oxanium:wght@700&family=Russo+One&display=swap" rel="stylesheet">
 <style>
@@ -137,6 +137,8 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
 #boot{position:absolute;inset:0;display:grid;place-items:center;background:#000;font-size:16px;color:var(--cy);white-space:pre;text-align:left;transition:opacity .6s}
 #downed{position:absolute;inset:0;display:grid;place-items:center;background:#300a;font-family:"Russo One";font-size:clamp(24px,4vw,40px);text-align:center;color:#fff;backdrop-filter:grayscale(1)}
 #downed small{display:block;font-family:"Chakra Petch";font-size:17px;color:var(--hz)}
+#downed.fc{background:none;backdrop-filter:none;align-content:start;padding-top:92px;font-size:22px}
+#fchint{margin:10px 0 0;font:600 15px "Chakra Petch",system-ui,sans-serif;letter-spacing:.04em;color:#d8f6f2;text-shadow:0 1px 3px #000}
 #tab{position:absolute;left:50%;top:18%;transform:translateX(-50%);background:#000d;border:2px solid var(--hz);border-radius:10px;padding:12px 18px;min-width:min(520px,92vw)}
 #tab table{width:100%;border-collapse:collapse;font-size:15px}
 #tab td,#tab th{padding:4px 8px;text-align:right}
@@ -173,7 +175,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   <div id="brand">
     <div id="studio"><svg viewBox="0 0 100 100" class="nsi" role="img" aria-label="Nunchuck Studios"><g fill="none" stroke="#EDF3EA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" class="nsc"><path d="M8 30V18Q8 8 18 8H30"/><path d="M70 8H82Q92 8 92 18V30"/><path d="M92 70V82Q92 92 82 92H70"/><path d="M30 92H18Q8 92 8 82V70"/></g><g stroke="#EDF3EA" stroke-width="8" stroke-linecap="round" class="nsr"><line x1="38" y1="46" x2="38" y2="70"/><line x1="62" y1="46" x2="62" y2="70"/></g><path class="nsa" d="M38 46A12 12 0 0 1 62 46" stroke="#FF6A2B" stroke-width="4" stroke-dasharray="2 4" stroke-linecap="round" fill="none"/></svg><span>A NUNCHUCK STUDIOS GAME</span></div>
     <h1>SCRAPWAR</h1>
-    <p>Pilot a junkyard mech with your crew. Survive ten waves, rip parts off the wrecks and bolt them onto your own machine, and pick up cars to hide behind or hurl.</p>
+    <p>Pilot a junkyard mech with your crew. Survive endless waves, rip parts off the wrecks and bolt them onto your own machine, and pick up cars to hide behind or hurl.</p>
   </div>
   <div id="panel">
     <div id="garage">
@@ -206,7 +208,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
       <ul id="plist"></ul>
       <div id="lmsg" style="color:var(--dim);font-size:14px"></div>
       <p id="lmode" style="font-size:14px;margin:10px 0 0"></p>
-      <button class="big alt" id="bMode">Mode: Co-op Siege</button>
+      <button class="big alt" id="bMode">Mode: Waves</button>
       <button class="big" id="bStart">Start match</button>
       <button class="big alt" id="bLeave">Leave</button>
       <h2>CLASS</h2>
@@ -256,7 +258,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   <div id="hdir"></div>
   <div id="boss" class="hide"><b>JUGGERNAUT</b><div class="bar"><i id="bossbar"></i></div></div>
   <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p>The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Field of view <small id="fovv2"></small><input type="range" id="fov2" min="60" max="100" step="1"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="inv2" style="width:20px;height:20px;margin:0"> Invert mouse Y</label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
-  <div id="downed" class="hide"><div>SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small></div></div>
+  <div id="downed" class="hide"><div>SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small></div><p id="fchint" class="hide"></p></div>
   <div id="tab" class="hide"></div>
   <div id="boot"></div>
 </div>
@@ -271,6 +273,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
 </div></div>
 
 <script>/*THREE*/</script>
+<script>/*POST*/</script>
 <script>/*PEER*/</script>
 <script>
 /*GAME*/

@@ -11,13 +11,14 @@ function dotTex() {
 }
 const HALO = {};
 function halo(col, size, op = 0.8) {
-  const k = col + '|' + op; const m = HALO[k] || (HALO[k] = new THREE.SpriteMaterial({ map: dotTex(), color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const k = col + '|' + op; const m = HALO[k] || (HALO[k] = new THREE.SpriteMaterial({ map: dotTex(), color: lin(col).multiplyScalar(1.15), transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
   const sp = new THREE.Sprite(m); sp.scale.set(size, size, 1); return sp;
 }
 function makePsys(n, blending, size) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const m = new THREE.PointsMaterial({ size, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending, sizeAttenuation: true, opacity: blending === THREE.NormalBlending ? 0.55 : 0.95 });
+  if (blending === THREE.AdditiveBlending) m.color.setScalar(2.4); // hot sparks bloom
   const p = new THREE.Points(g, m); p.frustumCulled = false;
   const P = { pts: p, n, pos, col, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), base: new Float32Array(n * 3), grav: new Float32Array(n), i: 0 };
   for (let i = 0; i < n; i++) pos[i * 3 + 1] = -999;
@@ -27,7 +28,7 @@ function fxInit() {
   FX.sys = [makePsys(1600, THREE.AdditiveBlending, 0.45), makePsys(700, THREE.NormalBlending, 3.2)];
   FX.sys.forEach(s => R.scene.add(s.pts));
   FX.debris = []; FX.tracers = []; FX.lights = []; FX.projs = new Map(); BALLS.length = 0;
-  for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9040, 0, 26, 2); l.position.y = -50; R.scene.add(l); FX.lights.push({ l, t: 0, max: 0 }); }
+  for (let i = 0; i < (QCUR === 'high' ? 3 : 2); i++) { const l = new THREE.PointLight(0xff9040, 0, 26, 2); l.position.y = -50; R.scene.add(l); FX.lights.push({ l, t: 0, max: 0 }); }
   const tg = new THREE.BoxGeometry(1, 1, 1); tg.translate(0, 0, -0.5);
   for (let i = 0; i < 50; i++) { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; R.scene.add(m); FX.tracers.push({ m, t: 0 }); }
 }
@@ -61,14 +62,14 @@ function explosion(x, y, z, size = 1) {
 const DEB_G = new THREE.BoxGeometry(1, 1, 1);
 function debris(x, y, z, col, s, vx, vy, vz, mesh) {
   if (FX.debris.length > QL[QCUR].deb) { const o = FX.debris.shift(); R.scene.remove(o.m); }
-  const m = mesh || new THREE.Mesh(DEB_G, mat(col)); if (!mesh) m.scale.set(s, s * rnd(0.4, 1), s * rnd(0.5, 1.4)); m.castShadow = true;
+  const m = mesh || new THREE.Mesh(DEB_G, mat(col)); if (!mesh) m.scale.set(s, s * rnd(0.4, 1), s * rnd(0.5, 1.4)); m.castShadow = false;
   m.position.set(x, y, z); R.scene.add(m);
   FX.debris.push({ m, vx: vx ?? rnd(-9, 9), vy: vy ?? rnd(5, 14), vz: vz ?? rnd(-9, 9), rx: rnd(-8, 8), rz: rnd(-8, 8), t: 6, smoke: mesh ? 1.5 : 0 });
 }
 function tracer(x, y, z, x2, y2, z2, col = 0xffc24a, w = 0.08, t = 0.07) {
   const T = FX.tracers.find(o => o.t <= 0) || FX.tracers[0];
   const d = Math.hypot(x2 - x, y2 - y, z2 - z); T.m.position.set(x, y, z); T.m.lookAt(x2, y2, z2); T.m.scale.set(w, w, d);
-  T.m.material.color.setHex(col); T.m.material.opacity = 1; T.m.visible = true; T.t = t; T.max = t;
+  T.m.material.color.setHex(col).convertSRGBToLinear().multiplyScalar(3); T.m.material.opacity = 1; T.m.visible = true; T.t = t; T.max = t;
 }
 function fxUpdate(dt) {
   for (const s of FX.sys) {
@@ -91,7 +92,7 @@ function fxUpdate(dt) {
     if (d.smoke > 0) { d.smoke -= dt; if (Math.random() < 0.4) smoke(m.position.x, m.position.y, m.position.z, 1, 0.5, 0.15, 1.2); if (Math.random() < 0.3) sparks(m.position.x, m.position.y, m.position.z, 2, 4); }
     if (d.t <= 0) { R.scene.remove(m); FX.debris.splice(i, 1); }
   }
-  for (const b of BALLS) if (b.t > 0) { b.t -= dt; const f = 1 - b.t / b.max; b.s.scale.setScalar(b.size * (0.4 + f * 0.9)); b.s.material.opacity = Math.max(0, 1 - f * f); b.s.material.color.setRGB(1, 0.75 - f * 0.4, 0.35 - f * 0.3); if (b.t <= 0) b.s.visible = false; }
+  for (const b of BALLS) if (b.t > 0) { b.t -= dt; const f = 1 - b.t / b.max; b.s.scale.setScalar(b.size * (0.4 + f * 0.9)); b.s.material.opacity = Math.max(0, 1 - f * f); b.s.material.color.setRGB(1, 0.75 - f * 0.4, 0.35 - f * 0.3).multiplyScalar(2.2 - f * 1.2); if (b.t <= 0) b.s.visible = false; }
   for (const T of FX.tracers) if (T.t > 0) { T.t -= dt; T.m.material.opacity = Math.max(0, T.t / T.max); if (T.t <= 0) T.m.visible = false; }
   for (const L of FX.lights) if (L.t > 0) { L.t -= dt; L.l.intensity = Math.max(0, L.t / L.max) * L.int; if (L.t <= 0) L.l.intensity = 0; }
 }

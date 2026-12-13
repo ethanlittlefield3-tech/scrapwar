@@ -434,7 +434,7 @@ function wavesStep(dt) {
   if (G.vs) {
     G.wstate = 'vs'; G.wtimer -= dt;
     if (G.titanMode && (!G.titan || !H.pl.has(G.titan))) setTitan(pick([...H.pl.keys()]));
-    if (G.wtimer <= 0) { let best = null; for (const id of H.pl.keys()) if (!best || stat(id).kills > stat(best).kills) best = id; finish(true, best); }
+    if (G.wtimer <= 0) { let best = null, tie = false; for (const id of H.pl.keys()) { const k = stat(id).kills; if (!best || k > stat(best).kills) { best = id; tie = false; } else if (k === stat(best).kills) tie = true; } finish(true, tie ? null : best); }
     return;
   }
   if (G.wstate === 'pre' || G.wstate === 'break' || G.wstate === 'clear') {
@@ -478,6 +478,7 @@ function buildSnap(full) {
   return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length], full, ti: G.titan };
 }
 function hostStep(dt) {
+  if (H.over) return;
   wavesStep(dt); enemiesStep(dt); projStep(dt); propsStep(dt); hazardsStep(dt);
   for (const K of [...H.pk.values()]) { K.t -= dt; if (K.t <= 0) { H.pk.delete(K.id); emitAll({ t: 'pk-', id: K.id }); } }
   H.snapT -= dt; H.fullT -= dt;

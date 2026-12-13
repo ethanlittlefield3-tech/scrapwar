@@ -110,7 +110,7 @@ function buildMech(cfg) {
     if (id) { A.add(box(0.7, 0.7, 0.9, mid, 0, 0.35, 0)); const pad = box(0.95, 0.35, 1.15, pt, sx * 0.08, 0.82, 0); pad.rotation.z = -sx * 0.22; A.add(pad); A.add(box(0.98, 0.08, 1.18, dk, sx * 0.08, 0.66, 0)); const w = weaponModel(id, paint); w.position.set(0, -0.2, -0.3); A.add(w); M.arms[side] = A; tagMesh(A, side); A.userData.wpn = w; }
   }
   root.scale.setScalar(s); M.scale = s;
-  root.traverse(m => { if (m.isMesh) { m.castShadow = true; } });
+  root.traverse(m => { if (m.isMesh) m.castShadow = bigCaster(m, s); });
   return M;
 }
 // legs shot off: they tumble away as wreckage and the body drops onto its stumps
@@ -139,6 +139,10 @@ function animMech(M, dt, speed, t) {
   }
   if (M.core) M.core.rotation.z = Math.sin(ph) * 0.03 * Math.min(speed / 6, 1);
 }
+function bigCaster(m, s) {
+  if (m.material && m.material.isMeshBasicMaterial) return false; const g = m.geometry; if (!g) return false; if (!g.boundingSphere) g.computeBoundingSphere();
+  const k = Math.max(m.scale.x, m.scale.y, m.scale.z) * s; return g.boundingSphere.radius * k > (QCUR === 'high' ? 0.5 : 0.85);
+}
 function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); }
 
 // first-person arm on the camera rig
@@ -158,7 +162,7 @@ function pickupModel(slot, part) {
   else if (kind === 'legs') { const T = buildMech({ legs: part, core: 'reactor', color: 0x8a8f96 }); m = T.legG; m.scale.setScalar(0.5); m.position.y = -0.6; }
   else { const T = buildMech({ legs: 'strider', core: part, color: 0x8a8f96 }); m = T.core; m.position.y = 0; m.scale.setScalar(0.55); }
   inner.add(m); inner.position.y = 1.4;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: lin(0xffc21a), transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   beam.position.y = 7; g.add(beam);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 24), glow(0xffc21a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
   g.userData.inner = inner;
@@ -190,6 +194,6 @@ function propModel(type, seed) {
     const c = mat(0x2a2522, { roughness: 0.9 }); g.add(box(2.4, 1.6, 2, c, 0, 0.9, 0)); g.add(box(0.7, 0.7, 2.2, mat(0x1a1a1a), 1.4, 0.5, 0.2)); const f = box(0.5, 0.3, 0.1, glow(0x662200), 0, 1.0, -1.02); g.add(f);
     g.rotation.z = rnd(-0.3, 0.3);
   }
-  g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  g.traverse(m => { if (m.isMesh) { m.castShadow = bigCaster(m, 1); m.receiveShadow = true; } });
   return g;
 }
