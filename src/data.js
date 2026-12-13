@@ -50,13 +50,15 @@ const ENEMIES = {
   gunner: { name: 'Gunner', scale: 1, hp: { core: 95, la: 36, ra: 36, legs: 55 }, speed: 6.8, range: 38, la: 'autocannon', ra: 'autocannon', legs: 'strider', core: 'reactor', col: 0x5d6660, wreck: true },
   bruiser: { name: 'Bruiser', scale: 1.25, hp: { core: 230, la: 70, ra: 70, legs: 110 }, speed: 4.8, range: 30, la: 'rockets', ra: 'scatter', legs: 'tread', core: 'bulwark', col: 0x6e4a3a, wreck: true, thrower: true },
   lancer: { name: 'Lancer', scale: 1, hp: { core: 75, la: 30, ra: 30, legs: 40 }, speed: 6.2, range: 80, la: 'rail', ra: null, legs: 'hopper', core: 'overclock', col: 0x4d4f63, wreck: true },
-  boss: { name: 'Juggernaut', scale: 2.7, hp: { core: 2600, la: 520, ra: 520, legs: 900 }, speed: 3.4, range: 70, la: 'rockets', ra: 'rail', legs: 'tread', core: 'bulwark', col: 0x3d2b25, wreck: true, thrower: true },
+  boss: { name: 'Juggernaut', scale: 2.7, hp: { core: 1150, la: 300, ra: 300, legs: 500 }, speed: 3.4, range: 70, dmgM: 1.3, rof: 0.75, la: 'rockets', ra: 'rail', legs: 'tread', core: 'bulwark', col: 0x3d2b25, wreck: true, thrower: true },
 };
 // damage enemy weapons deal to players, per projectile
 // flamer, arc and shield are player-only parts: no enemy carries them
 const EDMG = { hammer: 0, grapple: 0, flamer: 0, arc: 0, shield: 0, autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
 const ESPEED = { autocannon: 58, scatter: 52, rockets: 30, rail: 190 };
 const EREST = { autocannon: 0.55, scatter: 1.9, rockets: 2.8, rail: 4.2 };
+// how waves grow, per wave (W) and per extra pilot (P). Counts and toughness scale with the crew; enemy damage only with the wave
+const WAVE = { cnt0: 4, cntW: 1.2, cntP: 0.5, hpW: 0.06, hpP: 0.12, bossP: 1, dmg0: 0.65, dmgW: 0.05, cap0: 4, capP: 2, capLate: 2 };
 
 const PROPS = {
   car: { hp: 130, r: 2.0, mass: 2, grab: true, boom: 7, bdmg: 55, h: 1.5 },

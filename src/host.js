@@ -270,7 +270,7 @@ function spawnEnemy(type) {
   do { const a = Math.random() * 6.283, d = rnd(38, 80); x = clamp(A.x + Math.cos(a) * d, -ARENA + 10, ARENA - 10); z = clamp(A.z + Math.sin(a) * d, -ARENA + 10, ARENA - 10); tries++; } while (tries < 50 && (pl.some(p => Math.hypot(p.x - x, p.z - z) < 34) || pushOut(x, z, 2, 0, 5)[2] || hazardZone(x, z, 3) || (x < DISTRICT_X + 1) !== side || groundAt(x, z, 60) > 0.5));
   // no clear spot on the ring: fall back to the open ground on that side farthest from the crew
   if (tries >= 50) { const pts = side ? [[-60, 62], [-34, -62], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]] : [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [74, -46]]; let bd = -1; for (const [px, pz] of pts) { const dm = pl.length ? Math.min(...pl.map(p => Math.hypot(p.x - px, p.z - pz))) : 99; if (dm > bd && !pushOut(px, pz, 2, 0, 5)[2]) { bd = dm; x = px; z = pz; } } }
-  const mult = (1 + 0.32 * (np - 1)) * (1 + 0.07 * (w - 1));
+  const mult = (1 + (type === 'boss' ? WAVE.bossP : WAVE.hpP) * (np - 1)) * (1 + WAVE.hpW * (w - 1));
   const hp = {}; for (const k in D.hp) hp[k] = D.hp[k] * mult;
   const E = { id: uid(), type, def: D, s: D.scale, x, y: 45, z, vy: -30, yaw: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp, max: Object.assign({}, hp), arms: { la: !!D.la, ra: !!D.ra }, cd: { la: rnd(1, 2.5), ra: rnd(1.5, 3) }, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(2, 4), charge: 0, throwCd: rnd(3, 6), carry: 0, landed: false, last: null };
   H.en.set(E.id, E); return E;
@@ -358,7 +358,7 @@ function enemyFire(E, side, tgt) {
   const d = Math.hypot(tgt.x - ox, tgt.z - oz), inac = id === 'rail' ? 0.3 : clamp(d / 25, 0.6, 2.4);
   const tx = tgt.x + rnd(-inac, inac), ty = tgt.y + 2.6 + rnd(-inac, inac) * 0.6, tz = tgt.z + rnd(-inac, inac);
   const sp = ESPEED[id], dx = tx - ox, dy = ty - oy, dz = tz - oz, L = Math.hypot(dx, dy, dz);
-  const bossM = E.type === 'boss' ? 1.6 : 1, dmg = EDMG[id] * bossM * (0.72 + 0.06 * (G.wave - 1));
+  const bossM = E.def.dmgM || 1, dmg = EDMG[id] * bossM * (WAVE.dmg0 + WAVE.dmgW * (G.wave - 1));
   const n = id === 'scatter' ? 4 : 1;
   for (let i = 0; i < n; i++) { const j = id === 'scatter' ? 0.09 : 0; spawnProj(id, ox, oy, oz, (dx / L + rnd(-j, j)) * sp, (dy / L + rnd(-j, j) * 0.5) * sp, (dz / L + rnd(-j, j)) * sp, 'e', dmg, id === 'rockets' ? 5 : 0); }
 }
@@ -446,7 +446,7 @@ function enemiesStep(dt) {
         E.cd[side] -= dt;
         if (E.cd[side] <= 0) {
           if (D[side] === 'rail' && !E.charge) { if (E.see) { E.charge = 1.1; E.chSide = side; emitAll({ t: 'charge', id: E.id, d: 1.1 }); E.cd[side] = 99; } }
-          else if (D[side] !== 'rail') { enemyFire(E, side, tgt); E.cd[side] = EREST[D[side]] * rnd(0.8, 1.3) * (E.type === 'boss' ? 0.6 : 1); }
+          else if (D[side] !== 'rail') { enemyFire(E, side, tgt); E.cd[side] = EREST[D[side]] * rnd(0.8, 1.3) * (D.rof || 1); }
         }
       }
       // a charging rail fires where it was aimed: a target that ducks behind cover makes it hit the cover. Then the sniper relocates
@@ -501,10 +501,12 @@ function enemiesStep(dt) {
 
 // ----- waves -----
 function waveList(n, np) {
-  const boss = n % 5 === 0, L = [], cnt = Math.round((3 + n * 1.6) * (1 + 0.45 * (np - 1)) * (boss ? 0.5 : 1));
-  for (let i = 0; i < cnt; i++) { const r = Math.random(); L.push(n >= 4 && r < 0.16 ? 'lancer' : n >= 3 && r < 0.32 ? 'bruiser' : r < (n < 3 ? 0.55 : 0.6) ? 'scrapper' : 'gunner'); }
-  if (n === 5 || n === 8) L.splice(2, 0, 'bruiser', 'bruiser');
-  if (boss) for (let i = 0; i < Math.max(1, Math.floor(n / 10) + (np > 3 && n >= 10 ? 1 : 0)); i++) L.splice(3 + i * 4, 0, 'boss');
+  const boss = n % 5 === 0, L = [], cnt = Math.round((WAVE.cnt0 + n * WAVE.cntW) * (1 + WAVE.cntP * (np - 1)) * (boss ? 0.4 : 1));
+  // the mix grows heavier with the wave: lancers from wave 4 and bruisers from 3 (more of them for a bigger crew) get more common, scrappers fewer
+  const lan = n >= 4 ? Math.min(0.18, 0.08 + 0.008 * n) : 0, bru = n >= 3 ? Math.min(0.24, 0.1 + 0.01 * n + 0.01 * (np - 1)) : 0, scr = n < 3 ? 0.55 : Math.max(0.2, 0.36 - 0.01 * n);
+  for (let i = 0; i < cnt; i++) { const r = Math.random(); L.push(r < lan ? 'lancer' : r < lan + bru ? 'bruiser' : r < lan + bru + scr ? 'scrapper' : 'gunner'); }
+  if (n === 5 || n === 8) L.splice(2, 0, ...(np > 1 || n === 8 ? ['bruiser', 'bruiser'] : ['bruiser']));
+  if (boss) for (let i = 0; i < Math.max(1, Math.floor(n / 10)) + (np >= 5 && n >= 15 ? 1 : 0); i++) L.splice(3 + i * 4, 0, 'boss');
   return L;
 }
 function wavesStep(dt) {
@@ -521,7 +523,7 @@ function wavesStep(dt) {
     if (G.wtimer <= 0) { G.wave++; G.wstate = 'fight'; H.q = waveList(G.wave, H.np); H.spawnT = 0.5; emitAll({ t: 'wave', n: G.wave, st: 'fight' }); }
   } else if (G.wstate === 'fight') {
     H.spawnT -= dt;
-    const cap = 5 + H.np * 2 + (G.wave > 6 ? 2 : 0);
+    const cap = WAVE.cap0 + H.np * WAVE.capP + (G.wave > 6 ? WAVE.capLate : 0);
     if (H.q.length && H.spawnT <= 0 && H.en.size < cap) { spawnEnemy(H.q.shift()); H.spawnT = G.wave % 5 === 0 ? 2.2 : Math.max(0.5, 1.1 - G.wave * 0.03); }
     if (!H.q.length && !H.en.size) {
       G.wstate = 'clear'; G.wtimer = 14; emitAll({ t: 'wave', n: G.wave, st: 'clear' });
