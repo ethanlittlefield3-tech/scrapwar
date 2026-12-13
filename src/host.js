@@ -17,6 +17,7 @@ function hostMsg(from, m) {
     case 'hit': {
       const st = stat(from);
       for (const [id, zone, dmg] of m.h) {
+        if (id === 'pcrane') { craneShot(from); continue; }
         if (typeof id === 'string' && id[0] === 'p') { damageProp(+id.slice(1), dmg, from); continue; }
         if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (G.titan === from ? 1.7 : 1) * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
         const E = H.en.get(id); if (!E) continue; st.dmg += dmg; damageEnemy(E, zone, dmg, from, m.w);
@@ -29,7 +30,7 @@ function hostMsg(from, m) {
     case 'rocket': spawnProj('prock', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, PARTS.arm.rockets.dmg, PARTS.arm.rockets.splash); break;
     case 'grab': { const P = H.pr.get(m.id); if (P && !P.held && PROPS[P.type].grab) { P.held = from; P.rest = false; P.dirty = true; } break; }
     case 'throw': { const P = H.pr.get(m.id); if (P && P.held === from) { const p = H.pl.get(from); P.held = 0; P.vx = m.vx; P.vy = m.vy; P.vz = m.vz; P.wx = rnd(-3, 3); P.wz = rnd(-3, 3); P.by = from; P.rest = false; P.dirty = true; if (p) { const [x, y, z] = heldPose(p.x, p.y, p.z, p.yaw, P.type); P.x = x; P.y = y; P.z = z; } if (Math.hypot(m.vx, m.vz) > 5) stat(from).throws++; } break; }
-    case 'kick': { const P = H.pr.get(m.id); if (P && !P.held && P.type !== 'pillar') { P.vx = m.vx / PROPS[P.type].mass; P.vy = m.vy; P.vz = m.vz / PROPS[P.type].mass; P.by = from; P.rest = false; P.wx = rnd(-4, 4); } else if (P && P.type === 'pillar') damageProp(P.id, 60, from); break; }
+    case 'kick': { const P = H.pr.get(m.id); if (P && P.type === 'block') damageProp(P.id, 40, from); if (P && H.pr.has(P.id) && !P.held && P.type !== 'pillar') { P.vx = m.vx / PROPS[P.type].mass; P.vy = m.vy; P.vz = m.vz / PROPS[P.type].mass; P.by = from; P.rest = false; P.wx = rnd(-4, 4); } else if (P && P.type === 'pillar') damageProp(P.id, 60, from); break; }
     case 'stomp': {
       for (const E of H.en.values()) { const d = Math.hypot(E.x - m.x, E.z - m.z); if (d < 10 + E.s) { damageEnemy(E, 'legs', 45 * (1 - d / 14), from, 'Stomp'); const a = Math.atan2(E.x - m.x, E.z - m.z); E.kx += Math.sin(a) * 18 / E.s; E.kz += Math.cos(a) * 18 / E.s; } }
       for (const P of H.pr.values()) { const d = Math.hypot(P.x - m.x, P.z - m.z); if (d < 11 && !P.held && P.type !== 'pillar') { P.vy = 9 / PROPS[P.type].mass + 3; P.wx = rnd(-3, 3); P.rest = false; P.by = from; } }
@@ -43,6 +44,7 @@ function hostMsg(from, m) {
       const p = H.pl.get(from); if (p) feed2(`<b>${esc(p.name)}</b> bolted on a ${esc(partName(K.slot, K.part))}`);
       break;
     }
+    case 'open': { const P = H.pr.get(m.id), p = H.pl.get(from); if (P && P.type === 'drop' && P.rest && p && !p.down && Math.hypot(p.x - P.x, p.z - P.z) < 7) openDrop(P, from, false); break; }
     case 'dead': { const p = H.pl.get(from); if (p) { p.down = 2; feed2(`<b>${esc(p.name)}</b> is scrapped for good`); } break; }
     case 'rev': { const p = H.pl.get(m.id); if (p && p.down === 1) { stat(from).revives++; p.down = 0; emitAll({ t: 'rev', to: m.id }); const r = H.pl.get(from); feed2(`<b>${esc(r ? r.name : '?')}</b> rebooted <b>${esc(p.name)}</b>`); } break; }
     case 'down': { const p = H.pl.get(from); if (p && p.down === 2) break; if (p && G.vs) { vsKill(p); p.down = 1; setTimeout(() => { p.down = 0; }, 3800); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } break; } if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down. Reboot them!`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
@@ -69,33 +71,47 @@ function lobbyBroadcast() { const players = [...H.pl.values()].map(p => ({ id: p
 function hostSpawnProps(seed) {
   const r = mulberry(seed * 3 + 1); let id = 1;
   const add = (type, x, z, ry) => { const P = { id: id++, type, x, y: 0, z, rx: 0, ry, rz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, hp: PROPS[type].hp, held: 0, rest: true, dirty: true }; H.pr.set(P.id, P); return P; };
-  const free = (x, z, rad) => { for (const c of COL) if (x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad) return false; for (const P of H.pr.values()) if (Math.hypot(P.x - x, P.z - z) < rad + PROPS[P.type].r + 1) return false; return Math.abs(x) < ARENA - 6 && Math.abs(z) < ARENA - 6; };
-  const place = (type, n) => { let k = 0; for (let tries = 0; tries < 400 && k < n; tries++) { const x = (r() * 2 - 1) * (ARENA - 8), z = (r() * 2 - 1) * (ARENA - 8); if (Math.hypot(x, z - 22) < 10) continue; if (free(x, z, PROPS[type].r + 1)) { add(type, x, z, r() * Math.PI * 2); k++; } } };
+  const free = (x, z, rad) => { for (const c of COL) if (x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad) return false; for (const P of H.pr.values()) if (Math.hypot(P.x - x, P.z - z) < rad + PROPS[P.type].r + 1) return false; return Math.abs(x) < ARENA - 6 && Math.abs(z) < ARENA - 6 && !hazardZone(x, z, rad); };
+  const place = (type, n, cx = 0, cz = 0, r0 = 0, r1 = 0) => { let k = 0; for (let tries = 0; tries < 400 && k < n; tries++) { let x = (r() * 2 - 1) * (ARENA - 8), z = (r() * 2 - 1) * (ARENA - 8); if (r1) { const a = r() * 6.283, d = r0 + r() * (r1 - r0); x = cx + Math.cos(a) * d; z = cz + Math.sin(a) * d; } if (Math.hypot(x, z - 22) < 10) continue; if (free(x, z, PROPS[type].r + 1)) { add(type, x, z, r() * Math.PI * 2); k++; } } };
+  H.dropWave = 2; H.dropIn = 0; H.dropT = 90; H.supT = 0; H.brk = null;
+  // stacked blocks in the clean district: a wall facing the middle gate, two pylons, climbable steps by each tower. Break a low one and the rest come down
+  const block = (x, z, lvl) => { const P = add('block', x, z, 0); P.y = lvl * 2.8; P.col = addCol(x, z, 2.8, 2.8, P.y, P.y + 2.8, { pid: P.id }); };
+  for (let i = 0; i < 5; i++) for (let l = 0; l < 3; l++) block(68, -5.6 + i * 2.8, l);
+  for (const s of [-1, 1]) for (let l = 0; l < 4; l++) block(92, s * 16, l);
+  for (const s of [-1, 1]) for (let c = 0; c < 3; c++) for (let l = 0; l < 3 - c; l++) block(72, s * (70 - c * 2.8), l);
+  // metal for the magnet crane to pick up, and cars by the pit and the compactor to throw in
+  const K = HZ.crane; place('car', 3, K.x, K.z, 10, 26); place('wreck', 2, K.x, K.z, 10, 26); place('barrel', 2, K.x, K.z, 10, 26);
+  place('car', 2, HZ.pit.x, HZ.pit.z, 12, 22); place('barrel', 2, HZ.pit.x, HZ.pit.z, 10, 20); place('car', 1, HZ.comp.x, HZ.comp.z, 12, 20);
   // pillars: rows of destructible cover
   for (const [x, z] of [[-14, -14], [14, -14], [-14, 14], [14, 14], [-40, 0], [40, 0], [0, -48], [0, 50], [-30, -46], [30, 46]]) if (free(x, z, 2)) { const P = add('pillar', x, z, 0); P.col = addCol(x, z, 2.6, 2.6, 0, 9, { pid: P.id }); }
-  place('car', 12); place('van', 4); place('barrel', 12); place('crate', 10);
+  place('car', 9); place('van', 5); place('barrel', 10); place('crate', 12); place('car', 3, 80, 0, 16, 40);
   // a parking row of cars right in front of the crew
   for (let i = 0; i < 3; i++) { const x = -9 + i * 9, z = 8; if (free(x, z, 2.2)) add(i === 1 ? 'van' : 'car', x, z, Math.PI / 2 + rnd(-0.2, 0.2)); }
-  for (const P of H.pr.values()) P.y = P.type === 'pillar' ? 0 : groundAt(P.x, P.z, 3);
+  for (const P of H.pr.values()) if (P.type !== 'block') P.y = P.type === 'pillar' ? 0 : groundAt(P.x, P.z, 3);
   H.nextProp = id;
 }
 function propList() { return [...H.pr.values()].map(P => [P.id, P.type, +P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2), +P.ry.toFixed(2)]); }
 function damageProp(id, dmg, by) {
   const P = H.pr.get(id); if (!P) return; P.hp -= dmg; if (P.hp > 0) return;
+  if (P.type === 'drop') return openDrop(P, by, true);
+  if (by && H.pl.has(by)) H.brk = [by, G.t];
   H.pr.delete(id); if (P.col) { const i = COL.indexOf(P.col); if (i >= 0) COL.splice(i, 1); }
   emitAll({ t: 'pd', id });
   const D = PROPS[P.type]; if (D.boom) setTimeout(() => explodeAt(P.x, P.y + 1, P.z, D.boom, D.bdmg, by, P.type === 'barrel' ? 1 : 1.3), 60);
 }
 function explodeAt(x, y, z, rad, dmg, by, size = 1) {
   emitAll({ t: 'boom', x, y, z, s: size });
+  const K = HZ.crane; if (K.carry && Math.hypot(x - K.x - Math.cos(K.ang) * K.r, y - K.hy, z - K.z - Math.sin(K.ang) * K.r) < rad + 2) craneDrop(H.pl.has(by) ? by : null);
   for (const E of [...H.en.values()]) { const d = Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z); if (d < rad + 1.5 * E.s) { const f = 1 - d / (rad + 1.5 * E.s) * 0.6; damageEnemy(E, 'core', dmg * f, by, 'Explosion'); const a = Math.atan2(E.x - x, E.z - z); E.kx += Math.sin(a) * 14 * f / E.s; E.kz += Math.cos(a) * 14 * f / E.s; } }
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
   for (const p of H.pl.values()) { if (p.down) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = 'Explosion'; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.5 : 0.7), 'core', x, z); } }
 }
 function hurtPlayer(p, a, zone, sx, sz) { if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
 function propsStep(dt) {
+  const chk = (H.supT = (H.supT || 0) - dt) <= 0; if (chk) H.supT = 0.2;
   for (const P of H.pr.values()) {
     const D = PROPS[P.type];
+    if (P.held === 'crane') { const K = HZ.crane; P.x = K.x + Math.cos(K.ang) * K.r; P.z = K.z + Math.sin(K.ang) * K.r; P.y = K.hy - 0.45 - D.h; P.rx *= 0.9; P.rz *= 0.9; P.dirty = true; continue; }
     if (P.held) {
       const h = typeof P.held === 'string' && P.held[0] === 'e' ? H.en.get(+P.held.slice(1)) : H.pl.get(P.held);
       if (!h) { P.held = 0; P.rest = false; continue; }
@@ -103,17 +119,27 @@ function propsStep(dt) {
       else { const [x, y, z] = heldPose(h.x, h.y, h.z, h.yaw, P.type); P.x = x; P.y = y - 0.3; P.z = z; P.ry = h.yaw; P.rx = P.rz = 0; }
       P.dirty = true; continue;
     }
-    if (P.rest) continue;
-    P.vy -= 28 * dt; P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt; P.rx += P.wx * dt; P.rz += P.wz * dt; P.dirty = true;
+    if (P.rest) {
+      // anything left hanging when what held it up is gone comes down (stacked blocks topple)
+      if (!chk || P.y < 0.3 || P.type === 'pillar' || groundAt(P.x, P.z, P.y + 0.1, 0.3) > P.y - 0.3) continue;
+      P.rest = false; P.fall = 1; P.by = H.brk && G.t - H.brk[1] < 3 ? H.brk[0] : null;
+      if (P.type === 'block') { P.vx = rnd(-1.6, 1.6); P.vz = rnd(-1.6, 1.6); P.wx = rnd(-1.4, 1.4); P.wz = rnd(-1.4, 1.4); }
+    }
+    if (P.col && P.type === 'block') { const i = COL.indexOf(P.col); if (i >= 0) COL.splice(i, 1); P.col = null; }
+    P.vy -= 28 * dt; if (P.type === 'drop') { if (P.vy < -14) P.vy = -14; P.ry += 0.4 * dt; } P.x += P.vx * dt; P.y += P.vy * dt; P.z += P.vz * dt; P.rx += P.wx * dt; P.rz += P.wz * dt; P.dirty = true;
     const sp = Math.hypot(P.vx, P.vy, P.vz);
-    const [nx, nz, hitW] = pushOut(P.x, P.z, D.r * 0.8, P.y, D.h);
+    const [nx, nz, hitW, hc] = pushOut(P.x, P.z, D.r * 0.8, P.y, D.h);
+    // a car thrown into a stack of blocks (or a pillar) hits it hard and shoves it
+    if (hitW && hc && hc.pid && sp > 8) { const B = H.pr.get(hc.pid); if (B && B !== P) { damageProp(B.id, sp * D.mass * 1.5, P.by); if (H.pr.has(B.id) && B.type === 'block') { B.rest = false; B.fall = 1; B.by = P.by; B.vx += P.vx * 0.4; B.vz += P.vz * 0.4; B.wx = rnd(-2, 2); B.wz = rnd(-2, 2); } } }
     if (hitW) { if (sp > 14) { damageProp(P.id, sp * 1.2, P.by); if (!H.pr.has(P.id)) continue; } P.vx *= -0.3; P.vz *= -0.3; }
     P.x = nx; P.z = nz;
+    if (P.fall && P.vy < -6) { crushCheck(P, D); if (!H.pr.has(P.id)) continue; }
     const gy = groundAt(P.x, P.z, P.y, 1.5);
     if (P.y <= gy) {
       if (P.vy < -10) { emitAll({ t: 'dust', x: P.x, z: P.z, n: 8, s: D.r, snd: 1 }); if (sp > 16) { damageProp(P.id, sp * 0.8, P.by); if (!H.pr.has(P.id)) continue; } }
       P.y = gy; P.vy = Math.abs(P.vy) > 6 ? -P.vy * 0.25 : 0; P.vx *= 0.82; P.vz *= 0.82; P.wx *= 0.8; P.wz *= 0.8;
-      if (Math.hypot(P.vx, P.vz) < 0.6 && Math.abs(P.vy) < 0.5) { P.rest = true; P.vx = P.vz = P.vy = 0; P.rx = Math.round(P.rx / Math.PI) * Math.PI; P.rz = Math.round(P.rz / Math.PI) * Math.PI; P.by = null; }
+      if (P.type === 'drop' && !P.landed) { P.landed = 1; emitAll({ t: 'dust', x: P.x, z: P.z, n: 30, s: 4, shake: 0.7, snd: 1 }); }
+      if (Math.hypot(P.vx, P.vz) < 0.6 && Math.abs(P.vy) < 0.5) { const q = P.type === 'block' ? Math.PI / 2 : Math.PI; P.rest = true; P.vx = P.vz = P.vy = 0; P.rx = Math.round(P.rx / q) * q; P.rz = Math.round(P.rz / q) * q; P.by = null; P.fall = 0; P.hitE = null; if (P.type === 'block') P.col = addCol(P.x, P.z, 2.8, 2.8, P.y, P.y + 2.8, { pid: P.id }); }
     }
     // thrown props smash into enemies, and enemy-thrown props smash players
     if (sp > 9) {
@@ -131,11 +157,117 @@ function propsStep(dt) {
   }
 }
 
+// something heavy falling on mechs: crane drops, toppling blocks, the airdrop crate
+function crushCheck(P, D) {
+  const hit = P.hitE || (P.hitE = new Set()), byP = H.pl.has(P.by) ? P.by : null;
+  for (const E of [...H.en.values()]) { if (hit.has(E.id) || !E.landed) continue; if (Math.hypot(E.x - P.x, E.z - P.z) < D.r + 1.3 * E.s && P.y < E.y + 5 * E.s && P.y > E.y + 0.5) { hit.add(E.id); damageEnemy(E, 'core', Math.min(260, 45 * D.mass), byP || (E.last && H.pl.has(E.last.by) ? E.last.by : 'hz'), 'falling ' + P.type); emitAll({ t: 'dust', x: E.x, z: E.z, n: 10, s: 2, shake: 0.4, snd: 1 }); } }
+  for (const p of H.pl.values()) { if (p.down || hit.has(p.id) || p.id === byP || (byP && !G.vs)) continue; if (Math.hypot(p.x - P.x, p.z - P.z) < D.r + 1.2 && P.y < p.y + 5 && P.y > p.y + 0.5) { hit.add(p.id); if (byP) p.lastBy = byP; p.lastW = 'falling ' + P.type; hurtPlayer(p, Math.min(70, 22 * D.mass), 'core', P.x, P.z); } }
+}
+
+// ----- hazards: compactor, magnet crane, molten pit (timing lives here, the look in world.js) -----
+function hzBy(E) { return E.last && H.pl.has(E.last.by) ? E.last.by : 'hz'; }
+function hazardsStep(dt) {
+  const t0 = HZ.ct % COMP_CYCLE; HZ.ct += dt; const t1 = HZ.ct % COMP_CYCLE;
+  if (t0 < COMP_DOWN && t1 >= COMP_DOWN) compactorSlam();
+  craneStep(dt);
+  HZ.pitT = (HZ.pitT || 0) - dt; if (HZ.pitT <= 0) { HZ.pitT = 0.25; pitBurn(0.25); }
+  HZ.msgT -= dt; if (HZ.msgT <= 0) { HZ.msgT = 0.1; const K = HZ.crane; if (NET.online && (NET.conns.size || NET.bc)) toAll({ t: 'hz', a: [+HZ.ct.toFixed(2), +K.ang.toFixed(3), +K.r.toFixed(2), +K.hy.toFixed(2), K.mag] }); }
+}
+function compactorSlam() {
+  const C = HZ.comp, inside = (x, z) => inCompactor(x, z, 0.8);
+  emitAll({ t: 'dust', x: C.x, z: C.z, n: 40, s: 7, shake: 1.4, snd: 1 });
+  for (const p of H.pl.values()) if (!p.down && inside(p.x, p.z) && p.y < 4) { p.lastW = 'Compactor'; hurtPlayer(p, 170, 'core', C.x, C.z); }
+  for (const E of [...H.en.values()]) if (E.landed && inside(E.x, E.z) && E.y < 4) { damageEnemy(E, 'legs', 300, hzBy(E), 'Compactor'); damageEnemy(E, 'core', 600, hzBy(E), 'Compactor'); }
+  for (const P of [...H.pr.values()]) if (!P.held && inside(P.x, P.z) && P.y < 4) damageProp(P.id, 9999, H.pl.has(P.by) ? P.by : null);
+}
+function pitBurn(dt) {
+  for (const p of H.pl.values()) if (!p.down && inPit(p.x, p.z) && p.y < 0.8) { p.lastW = 'Molten Pit'; hurtPlayer(p, 20 * dt, 'legs', p.x, p.z); }
+  for (const E of [...H.en.values()]) if (E.landed && inPit(E.x, E.z) && E.y < 0.8) { damageEnemy(E, 'legs', 45 * dt, hzBy(E), 'Molten Pit'); if (H.en.has(E.id)) damageEnemy(E, 'core', 22 * dt, hzBy(E), 'Molten Pit'); }
+  for (const P of [...H.pr.values()]) if (!P.held && P.type !== 'drop' && inPit(P.x, P.z) && P.y < 1) { emitAll({ t: 'dust', x: P.x, z: P.z, n: 6, s: 1.5 }); damageProp(P.id, 9999, H.pl.has(P.by) ? P.by : null); }
+}
+function craneStep(dt) {
+  const K = HZ.crane;
+  const rot = (ta, sp) => { const d = angDiff(K.ang, ta); K.ang += clamp(d, -sp * dt, sp * dt); return Math.abs(d); };
+  const mv = (cur, tgt, sp) => cur + clamp(tgt - cur, -sp * dt, sp * dt);
+  const polar = (x, z) => [Math.atan2(z - K.z, x - K.x), Math.hypot(x - K.x, z - K.z)];
+  const ok = (x, z) => { const d = Math.hypot(x - K.x, z - K.z); return d > K.reach[0] && d < K.reach[1]; };
+  K.timer -= dt;
+  if (K.st === 'idle') {
+    K.mag = 0; K.ang += 0.1 * dt; K.r = mv(K.r, 16 + Math.sin(HZ.ct * 0.2) * 6, 3); K.hy = mv(K.hy, 16, 4);
+    if (K.timer <= 0) { const c = [...H.pr.values()].filter(P => !P.held && P.rest && ['car', 'van', 'wreck', 'barrel'].includes(P.type) && ok(P.x, P.z) && !hazardZone(P.x, P.z)); if (c.length) { K.tgt = pick(c).id; K.st = 'seek'; K.timer = 0; } else K.timer = 4; }
+  } else if (K.st === 'seek' || K.st === 'lower') {
+    const P = H.pr.get(K.tgt); if (!P || P.held || (!P.rest && K.st === 'seek') || K.timer < -25) { K.st = 'idle'; K.timer = 3; return; }
+    const [a, d] = polar(P.x, P.z), da = rot(a, 0.55); K.r = mv(K.r, d, 6);
+    if (K.st === 'seek') { K.hy = mv(K.hy, 16, 4); if (da < 0.02 && Math.abs(K.r - d) < 0.3) K.st = 'lower'; }
+    else { K.mag = 1; const ty = P.y + PROPS[P.type].h + 0.45; K.hy = mv(K.hy, ty, 7); if (K.hy - ty < 0.1) { P.held = 'crane'; P.rest = false; P.dirty = true; K.carry = P.id; K.st = 'lift'; emitAll({ t: 'hzfx', k: 'clamp' }); } }
+  } else if (K.st === 'lift' || K.st === 'carry') {
+    const P = H.pr.get(K.carry); if (!P || P.held !== 'crane') { K.carry = 0; K.st = 'idle'; K.timer = 6; return; }
+    if (K.st === 'lift') { K.hy = mv(K.hy, 17, 5); if (K.hy > 16.9) { craneTarget(); K.st = 'carry'; K.timer = 0; } return; }
+    let [tx, tz] = K.dt; const T = K.dtE && (H.en.get(K.dtE) || H.pl.get(K.dtE)); if (T && ok(T.x, T.z)) { tx = T.x; tz = T.z; }
+    const [a, d] = polar(tx, tz), r = clamp(d, K.reach[0] + 1, K.reach[1] - 1), da = rot(a, 0.42); K.r = mv(K.r, r, 4);
+    if ((da < 0.03 && Math.abs(K.r - r) < 0.5) || K.timer < -20) craneDrop(null);
+  }
+}
+// where the crane drops its load: onto an enemy in co-op, onto a pilot in versus, into the compactor, or anywhere
+function craneTarget() {
+  const K = HZ.crane, ok = (x, z) => { const d = Math.hypot(x - K.x, z - K.z); return d > K.reach[0] && d < K.reach[1]; };
+  const c = G.vs ? [...H.pl.values()].filter(p => !p.down && ok(p.x, p.z)) : [...H.en.values()].filter(E => E.landed && ok(E.x, E.z));
+  K.dtE = 0;
+  if (c.length) { const T = pick(c); K.dtE = T.id; K.dt = [T.x, T.z]; }
+  else if (Math.random() < 0.4 && ok(HZ.comp.x, HZ.comp.z)) K.dt = [HZ.comp.x, HZ.comp.z];
+  else { const a = rnd(6.283), d = rnd(K.reach[0] + 2, K.reach[1] - 2); K.dt = [K.x + Math.cos(a) * d, K.z + Math.sin(a) * d]; }
+}
+function craneDrop(by) {
+  const K = HZ.crane, P = H.pr.get(K.carry);
+  if (P && P.held === 'crane') { P.held = 0; P.rest = false; P.vx = P.vz = 0; P.vy = -2; P.wx = rnd(-1, 1); P.wz = rnd(-1, 1); P.by = by; P.fall = 1; P.hitE = null; P.hitP = null; P.dirty = true; }
+  K.carry = 0; K.mag = 0; K.st = 'idle'; K.timer = rnd(8, 14); emitAll({ t: 'hzfx', k: 'release', by });
+  if (by) { const p = H.pl.get(by); if (p) feed2(`<b>${esc(p.name)}</b> shot the magnet loose`); }
+}
+function craneShot(from) { if (HZ.crane.carry) craneDrop(from); }
+
+// ----- airdrops: a crate of rare parts and a repair kit drops mid-fight -----
+function airdropStep(dt) {
+  if (G.vs) { H.dropT -= dt; if (H.dropT <= 0) { H.dropT = 180; spawnDrop(); } return; }
+  if (G.wstate === 'fight' && G.wave >= H.dropWave) { H.dropWave = G.wave + (Math.random() < 0.5 ? 2 : 3); H.dropIn = rnd(10, 20); }
+  if (H.dropIn > 0) { H.dropIn -= dt; if (H.dropIn <= 0) spawnDrop(); }
+}
+function spawnDrop(x, z) {
+  if (x === undefined) {
+    const pl = [...H.pl.values()].filter(p => !p.down);
+    for (let i = 0; i < 80; i++) {
+      let cx, cz; if (G.vs || !pl.length) { cx = rnd(-ARENA + 14, ARENA - 14); cz = rnd(-ARENA + 14, ARENA - 14); } else { const p = pick(pl), a = rnd(6.283), d = rnd(22, 45); cx = p.x + Math.cos(a) * d; cz = p.z + Math.sin(a) * d; }
+      if (Math.abs(cx) > ARENA - 10 || Math.abs(cz) > ARENA - 10 || hazardZone(cx, cz, 5) || pushOut(cx, cz, 3.5, 0, 6)[2] || groundAt(cx, cz, 60) > 0.5) continue;
+      x = cx; z = cz; break;
+    }
+    if (x === undefined) { x = 0; z = 18; }
+  }
+  const id = H.nextProp++, P = { id, type: 'drop', x, y: 90, z, rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -14, vz: 0, wx: 0, wz: 0, hp: PROPS.drop.hp, held: 0, rest: false, dirty: true, fall: 1, by: null };
+  H.pr.set(id, P); emitAll({ t: 'ps', p: [id, 'drop', x, P.y, z, P.ry] }); emitAll({ t: 'drop', x: Math.round(x), z: Math.round(z), where: whereName(x, z) });
+  return P;
+}
+function rarePart(used) {
+  const pref = { arm: ['rail', 'rockets', 'hammer', 'grapple'], legs: ['hopper', 'sprinter'], core: ['overclock', 'magnet', 'bulwark'] };
+  for (let t = 0; t < 30; t++) {
+    const k = pick(['arm', 'arm', 'legs', 'core']), ids = Object.keys(PARTS[k]), rare = ids.filter(i => PARTS[k][i].rare), def = (pref[k] || []).filter(i => PARTS[k][i]);
+    const id = pick(rare.length ? rare : def.length ? def : ids); if (!used.has(k + id)) { used.add(k + id); return [k, id]; }
+  }
+  return ['arm', Object.keys(PARTS.arm)[0]];
+}
+function openDrop(P, by, broke) {
+  if (!H.pr.has(P.id)) return; H.pr.delete(P.id); emitAll({ t: 'pd', id: P.id, q: 1 });
+  const n = 2 + (Math.random() < 0.5 ? 1 : 0), used = new Set();
+  for (let i = 0; i < n; i++) { const [k, id] = rarePart(used), a = i / n * 6.283 + rnd(0.6); spawnPickup(k, id, P.x + Math.cos(a) * 3.2, P.z + Math.sin(a) * 3.2); }
+  emitAll({ t: 'fix', x: +P.x.toFixed(1), z: +P.z.toFixed(1), r: 14, only: G.vs && H.pl.has(by) ? by : 0 });
+  const p = H.pl.get(by); feed2(p ? `<b>${esc(p.name)}</b> ${broke ? 'smashed' : 'cracked'} the airdrop` : 'The airdrop burst open');
+}
+
 // ----- enemies -----
 function spawnEnemy(type) {
   const D = ENEMIES[type], np = H.np, w = G.wave;
   let x, z, tries = 0;
-  do { x = (Math.random() * 2 - 1) * (ARENA - 10); z = (Math.random() * 2 - 1) * (ARENA - 10); tries++; } while (tries < 40 && ([...H.pl.values()].some(p => Math.hypot(p.x - x, p.z - z) < 34) || pushOut(x, z, 2, 0, 5)[2]));
+  // drop in on a ring around one pilot, on their side of the district wall, clear of walls and hazards
+  const pl = [...H.pl.values()].filter(p => !p.down), A = pl.length ? pick(pl) : { x: 0, z: 20 }, side = A.x < DISTRICT_X + 1;
+  do { const a = Math.random() * 6.283, d = rnd(38, 80); x = clamp(A.x + Math.cos(a) * d, -ARENA + 10, ARENA - 10); z = clamp(A.z + Math.sin(a) * d, -ARENA + 10, ARENA - 10); tries++; } while (tries < 50 && (pl.some(p => Math.hypot(p.x - x, p.z - z) < 34) || pushOut(x, z, 2, 0, 5)[2] || hazardZone(x, z, 3) || (x < DISTRICT_X + 1) !== side || groundAt(x, z, 60) > 0.5));
   const mult = (1 + 0.32 * (np - 1)) * (1 + 0.07 * (w - 1));
   const hp = {}; for (const k in D.hp) hp[k] = D.hp[k] * mult;
   const E = { id: uid(), type, def: D, s: D.scale, x, y: 45, z, vy: -30, yaw: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp, max: Object.assign({}, hp), arms: { la: !!D.la, ra: !!D.ra }, cd: { la: rnd(1, 2.5), ra: rnd(1.5, 3) }, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(2, 4), charge: 0, throwCd: rnd(3, 6), carry: 0, landed: false, last: null };
@@ -162,7 +294,7 @@ function killEnemy(E) {
   const L = E.last || {}; const p = H.pl.get(L.by);
   if (p) stat(L.by).kills++;
   emitAll({ t: 'edie', id: E.id });
-  feed2(p ? `<b>${esc(p.name)}</b>'s ${esc(L.wpn || 'scrap')} scrapped a ${E.def.name}` : `A ${E.def.name} blew itself apart`);
+  feed2(p ? `<b>${esc(p.name)}</b>'s ${esc(L.wpn || 'scrap')} scrapped a ${E.def.name}` : L.by === 'hz' ? `The ${esc(L.wpn || 'yard')} scrapped a ${E.def.name}` : `A ${E.def.name} blew itself apart`);
   // drop parts
   const D = E.def, opts = [];
   if (E.arms.la && D.la) opts.push(['arm', D.la]); if (E.arms.ra && D.ra) opts.push(['arm', D.ra]);
@@ -191,7 +323,6 @@ function projStep(dt) {
     for (let s = 0; s < steps && !done; s++) {
       J.x += J.vx * sdt; J.y += J.vy * sdt; J.z += J.vz * sdt; J.life -= sdt;
       if (J.life <= 0) { projEnd(J, false); done = true; break; }
-      if (pointSolid(J.x, J.y, J.z) || J.y < groundAt(J.x, J.z, J.y)) { projEnd(J, J.splash > 0); done = true; break; }
       // props block everything (that is how car shields work)
       for (const P of H.pr.values()) {
         const D = PROPS[P.type]; if (P.held && P.held === J.owner) continue;
@@ -201,6 +332,7 @@ function projStep(dt) {
         }
       }
       if (done) break;
+      if (pointSolid(J.x, J.y, J.z) || J.y < groundAt(J.x, J.z, J.y)) { projEnd(J, J.splash > 0); done = true; break; }
       if (J.owner === 'e') {
         for (const p of H.pl.values()) {
           if (p.down) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1;
@@ -228,6 +360,7 @@ function enemyFire(E, side, tgt) {
   const n = id === 'scatter' ? 4 : 1;
   for (let i = 0; i < n; i++) { const j = id === 'scatter' ? 0.09 : 0; spawnProj(id, ox, oy, oz, (dx / L + rnd(-j, j)) * sp, (dy / L + rnd(-j, j) * 0.5) * sp, (dz / L + rnd(-j, j)) * sp, 'e', dmg, id === 'rockets' ? 5 : 0); }
 }
+function gateWay(E) { const g = [-56, 0, 56].reduce((a, b) => Math.abs(b - E.z) < Math.abs(a - E.z) ? b : a), wx = DISTRICT_X + 1, s = E.x < wx ? -1 : 1; return Math.abs(E.z - g) > 3.5 ? [wx + s * 5, g] : [wx - s * 8, g]; }
 function enemiesStep(dt) {
   const pl = [...H.pl.values()].filter(p => !p.down);
   const list = [...H.en.values()];
@@ -238,10 +371,12 @@ function enemiesStep(dt) {
     let mx = 0, mz = 0;
     const noArms = !E.arms.la && !E.arms.ra;
     if (tgt) {
-      const dx = tgt.x - E.x, dz = tgt.z - E.z, d = td || 1, ux = dx / d, uz = dz / d;
+      const dx = tgt.x - E.x, dz = tgt.z - E.z, d = td || 1; let ux = dx / d, uz = dz / d;
+      // the district wall: head for the nearest gate first
+      const wayG = (E.x < DISTRICT_X + 1) !== (tgt.x < DISTRICT_X + 1) ? gateWay(E) : null; if (wayG) { const wl = Math.hypot(wayG[0] - E.x, wayG[1] - E.z) || 1; ux = (wayG[0] - E.x) / wl; uz = (wayG[1] - E.z) / wl; }
       E.yaw += angDiff(E.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 4);
       if (noArms) { mx = ux * 1.4; mz = uz * 1.4; if (d < 3.2 * s) { killEnemy(E); explodeAt(E.x, E.y + 2, E.z, 6 * s, 30, 'e', 0.8); continue; } }
-      else if (d > D.range * 0.8) { mx = ux; mz = uz; }
+      else if (d > D.range * 0.8 || wayG) { mx = ux; mz = uz; }
       else if (d < D.range * 0.35) { mx = -ux * 0.7; mz = -uz * 0.7; }
       else { E.strafeT -= dt; if (E.strafeT <= 0) { E.strafe *= -1; E.strafeT = rnd(1.5, 4); } mx = -uz * E.strafe * 0.7 + ux * 0.2; mz = ux * E.strafe * 0.7 + uz * 0.2; }
       // fire
@@ -295,6 +430,7 @@ function waveList(n, np) {
 }
 function wavesStep(dt) {
   if (H.over) return;
+  airdropStep(dt);
   if (G.vs) {
     G.wstate = 'vs'; G.wtimer -= dt;
     if (G.titanMode && (!G.titan || !H.pl.has(G.titan))) setTitan(pick([...H.pl.keys()]));
@@ -342,7 +478,7 @@ function buildSnap(full) {
   return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length], full, ti: G.titan };
 }
 function hostStep(dt) {
-  wavesStep(dt); enemiesStep(dt); projStep(dt); propsStep(dt);
+  wavesStep(dt); enemiesStep(dt); projStep(dt); propsStep(dt); hazardsStep(dt);
   for (const K of [...H.pk.values()]) { K.t -= dt; if (K.t <= 0) { H.pk.delete(K.id); emitAll({ t: 'pk-', id: K.id }); } }
   H.snapT -= dt; H.fullT -= dt;
   const full = H.fullT <= 0;

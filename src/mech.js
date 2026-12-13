@@ -148,6 +148,7 @@ function pickupModel(slot, part) {
 
 // props
 function propModel(type, seed) {
+  if (WORLD_PROPS[type]) return WORLD_PROPS[type](seed);
   const g = new THREE.Group(), r = mulberry(seed);
   if (type === 'car' || type === 'van') {
     const cols = [0x8a2a1e, 0x2a4a7a, 0x6a6a5a, 0x3a5a3a, 0x7a6a2a, 0x4a4a4a]; const c = mat(cols[Math.floor(r() * cols.length)], { roughness: 0.6, metalness: 0.5 });

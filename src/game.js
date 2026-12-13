@@ -229,6 +229,7 @@ function findInteract() {
   let best = null, bd = 5.5;
   if (!G.vs) for (const v of G.rv.values()) if (v.down && !v.dead) { const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < bd) { bd = d; best = { kind: 'rev', id: v.id, name: v.name }; } }
   if (best) return best;
+  const dr = dropNear(me); if (dr) return dr;
   bd = 4;
   for (const K of G.kv.values()) { const d = Math.hypot(K.x - me.x, K.z - me.z); if (d < bd) { bd = d; best = { kind: 'scav', id: K.id, slot: K.slot, part: K.part }; } }
   if (best) return best;
@@ -252,7 +253,7 @@ function updateInteract(dt) {
     else {
       h.t += dt; $('pbar').style.width = Math.min(100, h.t / h.need * 100) + '%';
       if (h.kind === 'scav') { FX.shake = Math.max(FX.shake, 0.12); if ((h.c = (h.c || 0) - dt) <= 0) { h.c = 0.28; sfx('clank', 0.7); const m = muzzle('la'); sparks(m.x, m.y - 0.5, m.z, 6, 5); } }
-      if (h.t >= h.need) { if (h.kind === 'scav') toHost({ t: 'scav', id: h.id, slot: h.slot }); else toHost({ t: 'rev', id: h.id }); G.hold = null; }
+      if (h.t >= h.need) { if (h.kind === 'scav') toHost({ t: 'scav', id: h.id, slot: h.slot }); else if (h.kind === 'open') toHost({ t: 'open', id: h.id }); else toHost({ t: 'rev', id: h.id }); G.hold = null; }
     }
   }
   if (!it) { if (!G.locked) { pr.classList.remove('hide'); const t = 'Click the screen to aim with the mouse'; if ($('ptx')._h !== t) { $('ptx').innerHTML = t; $('ptx')._h = t; } $('prog').style.display = 'none'; } else pr.classList.add('hide'); return; }
@@ -260,6 +261,7 @@ function updateInteract(dt) {
   let txt = '';
   if (it.kind === 'rev') txt = `Hold <kbd>E</kbd> to reboot ${esc(it.name)}`;
   if (it.kind === 'scav') { const slot = SLOTKIND[it.slot] === 'arm' ? armForPart() : it.slot; it.slot2 = slot; txt = `Hold <kbd>E</kbd> to bolt on ${esc(partName(it.slot, it.part))} <small>(${{ la: 'left arm', ra: 'right arm', legs: 'legs', core: 'core' }[slot]}, full repair)</small>`; }
+  if (it.kind === 'open') txt = `Hold <kbd>E</kbd> to crack open the airdrop <small>(rare parts and a repair kit)</small>`;
   if (it.kind === 'throw') txt = `<kbd>Click</kbd> or <kbd>E</kbd> to throw · <kbd>Right-click</kbd> to drop`;
   if (it.kind === 'grab') txt = `<kbd>E</kbd> to pick up the ${it.type} as a shield`;
   if ($('ptx')._h !== txt) { $('ptx').innerHTML = txt; $('ptx')._h = txt; }
@@ -269,6 +271,7 @@ function interactPress() {
   const it = G.hint, me = G.me; if (!it || me.down) return;
   if (it.kind === 'rev') G.hold = { kind: 'rev', id: it.id, t: 0, need: 2.4 };
   else if (it.kind === 'scav') G.hold = { kind: 'scav', id: it.id, slot: it.slot2, t: 0, need: 1.8 };
+  else if (it.kind === 'open') G.hold = { kind: 'open', id: it.id, t: 0, need: 1.6 };
   else if (it.kind === 'throw') throwHeld();
   else if (it.kind === 'grab') { me.held = it.id; toHost({ t: 'grab', id: it.id }); sfx('grab'); FX.shake = 0.3; }
 }
@@ -312,6 +315,7 @@ function onClient(m) {
     case 'tolobby': if (!NET.host) backToLobby(); break;
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': G.score = m.s; break;
+    default: worldMsg(m); break;
     case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
   }
 }
@@ -356,7 +360,7 @@ function spectate(dt) {
   return true;
 }
 function specNext() { const alive = [...G.rv.values()].filter(v => !v.down); if (!alive.length) return; const i = alive.findIndex(v => v.id === G.spec); G.spec = alive[(i + 1) % alive.length].id; }
-const VSPAWN = [[-55, -55], [55, -55], [-55, 55], [55, 55], [0, -60], [0, 60], [-60, 0], [60, 0]];
+const VSPAWN = [[-60, 64], [30, -50], [80, -36], [20, 64], [-90, 6], [80, 40], [-30, -60], [66, 86]];
 function respawnVs() {
   const me = G.me; if (!me || G.mode !== 'game') return;
   let best = VSPAWN[0], bd = -1; for (const sp of VSPAWN) { let d = 1e9; for (const v of G.rv.values()) d = Math.min(d, Math.hypot(v.x - sp[0], v.z - sp[1])); d += rnd(10); if (d > bd) { bd = d; best = sp; } }
@@ -455,5 +459,6 @@ function viewsUpdate(dt) {
     if ((J.life = (J.life || 0) + dt) > 6) { R.scene.remove(J.m); G.jv.delete(id); }
   }
   for (const K of G.kv.values()) { K.m.userData.inner.rotation.y += dt * 1.5; K.m.userData.inner.position.y = 1.4 + Math.sin(G.t * 2 + K.id) * 0.25; }
+  worldUpdate(dt);
 }
 function nearestPlayerView(E) { let best = null, bd = 1e9; const all = [G.me, ...G.rv.values()]; for (const p of all) { if (!p || p.down) continue; const d = Math.hypot(p.x - E.x, p.z - E.z); if (d < bd) { bd = d; best = p; } } return best; }
