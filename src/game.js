@@ -70,6 +70,8 @@ function updateMe(dt) {
   const hs = Math.hypot(me.vx, me.vz);
   if (me.ground && hs > 1) { me.stepD += hs * dt; me.bob += hs * dt * 0.9; if (me.stepD > (me.legs === 'tread' ? 2 : 3.4)) { me.stepD = 0; sfx('step', me.legs === 'tread' ? 0.4 : 0.8); FX.shake = Math.max(FX.shake, me.legs === 'tread' ? 0.05 : 0.14); } }
   if (AU.servoG) { AU.servoG.gain.setTargetAtTime(clamp(hs / 30, 0, 0.12) + (me.held ? 0.04 : 0), AU.ctx.currentTime, 0.1); AU.servo.frequency.setTargetAtTime(70 + hs * 6, AU.ctx.currentTime, 0.1); }
+  // slow self-repair of the core when out of the fight for a while
+  if (!me.down && G.t - G.lastHurt > 6 && me.hp.core < me.max.core * 0.6) me.hp.core = Math.min(me.max.core * 0.6, me.hp.core + 4 * dt);
   // heat
   me.lock -= dt; me.od -= dt;
   const cool = C.cool * (me.lock > 0 ? 1.4 : 1);

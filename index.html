@@ -928,6 +928,8 @@ function updateMe(dt) {
   const hs = Math.hypot(me.vx, me.vz);
   if (me.ground && hs > 1) { me.stepD += hs * dt; me.bob += hs * dt * 0.9; if (me.stepD > (me.legs === 'tread' ? 2 : 3.4)) { me.stepD = 0; sfx('step', me.legs === 'tread' ? 0.4 : 0.8); FX.shake = Math.max(FX.shake, me.legs === 'tread' ? 0.05 : 0.14); } }
   if (AU.servoG) { AU.servoG.gain.setTargetAtTime(clamp(hs / 30, 0, 0.12) + (me.held ? 0.04 : 0), AU.ctx.currentTime, 0.1); AU.servo.frequency.setTargetAtTime(70 + hs * 6, AU.ctx.currentTime, 0.1); }
+  // slow self-repair of the core when out of the fight for a while
+  if (!me.down && G.t - G.lastHurt > 6 && me.hp.core < me.max.core * 0.6) me.hp.core = Math.min(me.max.core * 0.6, me.hp.core + 4 * dt);
   // heat
   me.lock -= dt; me.od -= dt;
   const cool = C.cool * (me.lock > 0 ? 1.4 : 1);
@@ -1893,8 +1895,20 @@ function splash() {
   sp.addEventListener('click', go); addEventListener('keydown', go, { once: true });
   setTimeout(go, QS.get('nosplash') ? 0 : 3400);
 }
+// keep the host's match running when its tab is in the background (browsers pause hidden tabs' animation frames)
+function bgTicker() {
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })));
+    w.onmessage = () => {
+      if (!document.hidden || G.mode !== 'game' || !NET.host || !NET.online) return;
+      const dt = 0.05; G.t += dt;
+      if (G.me) { G.me.vx = G.me.vz = 0; G.sendT = 0; updateMe(dt); }
+      hostStep(dt); viewsUpdate(dt);
+    };
+  } catch (e) { }
+}
 function boot() {
-  splash();
+  splash(); bgTicker();
   NET.onClientMsg = onClient; NET.onMsg = hostMsg;
   wireMenu(); wireInput();
   try { initRenderer(); menuInit(); R.fit(); }

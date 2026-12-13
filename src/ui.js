@@ -303,8 +303,20 @@ function splash() {
   sp.addEventListener('click', go); addEventListener('keydown', go, { once: true });
   setTimeout(go, QS.get('nosplash') ? 0 : 3400);
 }
+// keep the host's match running when its tab is in the background (browsers pause hidden tabs' animation frames)
+function bgTicker() {
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })));
+    w.onmessage = () => {
+      if (!document.hidden || G.mode !== 'game' || !NET.host || !NET.online) return;
+      const dt = 0.05; G.t += dt;
+      if (G.me) { G.me.vx = G.me.vz = 0; G.sendT = 0; updateMe(dt); }
+      hostStep(dt); viewsUpdate(dt);
+    };
+  } catch (e) { }
+}
 function boot() {
-  splash();
+  splash(); bgTicker();
   NET.onClientMsg = onClient; NET.onMsg = hostMsg;
   wireMenu(); wireInput();
   try { initRenderer(); menuInit(); R.fit(); }
