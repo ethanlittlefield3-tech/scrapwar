@@ -57,9 +57,9 @@ function radar() {
   for (const P of G.pv.values()) if (PROPS[P.type].grab && P.type !== 'barrel') dot(P.x, P.z, '#5a6a6a', 2.5);
   for (const K of G.kv.values()) dot(K.x, K.z, '#ffc21a', 4);
   for (const E of G.ev.values()) dot(E.x, E.z, '#ff3b2f', 3 + E.s * 1.5);
-  for (const v of G.rv.values()) dot(v.x, v.z, PAINTCSS[v.color], 4);
+  for (const v of G.rv.values()) dot(v.x, v.z, paintCss(v.color), 4);
   x.restore();
-  x.fillStyle = PAINTCSS[me.color]; x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
+  x.fillStyle = paintCss(me.color); x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
 }
 function tagsUpdate() {
   const v3 = new THREE.Vector3(), w = innerWidth, h = innerHeight;
@@ -87,7 +87,7 @@ let bannerTO;
 function banner(t, sub, dur = 1.6) { const b = $('banner'); b.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.opacity = 1; clearTimeout(bannerTO); bannerTO = setTimeout(() => b.style.opacity = 0, dur * 1000); }
 function crewTable() {
   const rows = [[G.me.name, G.me]].concat([...G.rv.values()].map(v => [v.name, v]));
-  $('tab').innerHTML = `<table><tr><th>Pilot</th><th>Status</th><th>Left</th><th>Right</th><th>Legs</th><th>Core</th></tr>${rows.map(([n, v]) => { const i = v.info || v; return `<tr><td style="color:${PAINTCSS[v.color]}">${esc(n)}</td><td>${v.down ? 'DOWN' : 'OK'}</td><td>${esc(partName('la', i.la))}</td><td>${esc(partName('ra', i.ra))}</td><td>${esc(partName('legs', i.legs))}</td><td>${esc(partName('core', i.core))}</td></tr>`; }).join('')}</table>`;
+  $('tab').innerHTML = `<table><tr><th>Pilot</th><th>Status</th><th>Left</th><th>Right</th><th>Legs</th><th>Core</th></tr>${rows.map(([n, v]) => { const i = v.info || v; return `<tr><td style="color:${paintCss(v.color)}">${esc(n)}</td><td>${v.down ? 'DOWN' : 'OK'}</td><td>${esc(partName('la', i.la))}</td><td>${esc(partName('ra', i.ra))}</td><td>${esc(partName('legs', i.legs))}</td><td>${esc(partName('core', i.core))}</td></tr>`; }).join('')}</table>`;
 }
 function bootSequence() {
   const b = $('boot'); b.style.opacity = 1; b.classList.remove('hide');
@@ -117,10 +117,10 @@ function menuMechs(list) {
   MENU.peds = [];
   const n = list.length, gap = 7;
   list.forEach((c, i) => {
-    const M = buildMech({ la: c.la, ra: c.ra, legs: c.legs, core: c.core, color: PAINTS[c.color], decal: c.decal });
+    const M = buildMech({ la: c.la, ra: c.ra, legs: c.legs, core: c.core, color: paintOf(c.color), decal: c.decal });
     const x = (i - (n - 1) / 2) * gap; M.root.position.set(x, 0.6, 0); MENU.scene.add(M.root);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3, 0.6, 24), mat(0x2a2c30, { metalness: 0.7 })); ped.position.set(x, 0.3, 0); ped.receiveShadow = true; MENU.scene.add(ped);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.08, 6, 40), glow(PAINTS[c.color])); ring.rotation.x = Math.PI / 2; ring.position.y = 0.62; ped.add(ring); ring.position.set(0, 0.31, 0);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.08, 6, 40), glow(paintOf(c.color))); ring.rotation.x = Math.PI / 2; ring.position.y = 0.62; ped.add(ring); ring.position.set(0, 0.31, 0);
     MENU.peds.push({ M, ped });
   });
   MENU.span = Math.max(1, n);
@@ -134,19 +134,38 @@ function menuRender(dt) {
   MENU.peds.forEach((p, i) => { p.M.root.rotation.y = MENU.t * 0.4 + i; animMech(p.M, dt, 0, MENU.t); });
   R.r.render(MENU.scene, MENU.cam);
 }
+// stat bars: a short label, a bar filled to f (0..1) and an optional value. 'hot' bars are costs, drawn warm
+function statBar(label, f, val, hot) { return `<span class="st${hot ? ' hot' : ''}"><em>${label}</em><i><b style="width:${Math.round(clamp(f, 0.04, 1) * 100)}%"></b></i>${val !== undefined ? `<u>${val}</u>` : ''}</span>`; }
+function partBars(kind, id) {
+  if (kind === 'arm') { const a = armStat(id); return [['DMG', a.dps / 110], ['RANGE', Math.sqrt(a.range / 240)], ['HEAT', a.hps / 35, 1], ['ARMOR', a.armor / 190]]; }
+  if (kind === 'legs') { const L = PARTS.legs[id]; return [['SPEED', L.speed / 14.5], ['JUMP', L.jump / 13], ['ARMOR', L.armor / 190], ['GRIP', L.acc / 11]]; }
+  const C = PARTS.core[id]; return [['ARMOR', C.armor / 190], ['SINK', C.heatCap / 150], ['COOL', C.cool / 44], ['CHARGE', C.ult / 1.9]];
+}
 function slotsHtml() {
-  return SLOTS.map(([slot, kind, label]) => { const P = PARTS[kind][CFG[slot]]; return `<div class="slot"><b>${label}</b><button data-s="${slot}" data-d="-1" aria-label="Previous ${label}">‹</button><div class="nm">${esc(P.name)}<small>${esc(P.desc)}</small></div><button data-s="${slot}" data-d="1" aria-label="Next ${label}">›</button></div>`; }).join('');
+  return SLOTS.map(([slot, kind, label]) => { const P = PARTS[kind][CFG[slot]], n = Object.keys(PARTS[kind]), i = n.indexOf(CFG[slot]) + 1; return `<div class="slot"><b>${label}<small>${i}/${n.length}</small></b><button data-s="${slot}" data-d="-1" aria-label="Previous ${label}">‹</button><div class="nm">${esc(P.name)}<small>${esc(P.desc)}</small><div class="mini">${partBars(kind, CFG[slot]).map(b => statBar(b[0], b[1], undefined, b[2])).join('')}</div></div><button data-s="${slot}" data-d="1" aria-label="Next ${label}">›</button></div>`; }).join('');
+}
+function summaryHtml() {
+  const S = loadoutStat(CFG), su = S.sustain;
+  return statBar('Firepower', S.dps / 200, Math.round(S.dps) + ' dps') + statBar('Range', Math.sqrt(S.range / 240), Math.round(S.range) + ' m') + statBar('Armor', S.armor / 650, Math.round(S.armor)) + statBar('Speed', S.speed / 14.5, S.speed + ' m/s') + statBar('Jump', S.jump / 13, S.jump) + statBar('Heat', su === Infinity ? 0.04 : clamp(1 - su / 25, 0.04, 1), su === Infinity ? 'runs cool' : 'hot in ' + Math.max(1, Math.round(su)) + 's', 1);
+}
+function classHtml() {
+  const C = CLASSES[CFG.cls], same = C && SLOTS.every(([slot]) => C[slot] === CFG[slot]);
+  return `<div class="cls">${Object.entries(CLASSES).map(([k, c]) => `<button data-cls="${k}" class="${k === CFG.cls ? 'on' : ''}" aria-pressed="${k === CFG.cls}">${c.name}</button>`).join('')}</div><p class="perk"><b>Perk:</b> ${esc(C ? C.perk : '')}${same ? '' : ' <span>· custom loadout</span>'}</p>`;
 }
 function renderGarage() {
-  $('paints').innerHTML = PAINTCSS.map((c, i) => `<button class="sw${i === CFG.color ? ' on' : ''}" data-c="${i}" style="background:${c}" aria-label="Paint ${i + 1}"></button>`).join('');
+  const custom = typeof CFG.color === 'string';
+  $('paints').innerHTML = PAINTCSS.map((c, i) => `<button class="sw${i === CFG.color ? ' on' : ''}" data-c="${i}" style="background:${c}" aria-label="Paint ${i + 1}"></button>`).join('') + `<label class="sw pick${custom ? ' on' : ''}" title="Any color" style="${custom ? 'background:' + paintCss(CFG.color) : ''}"><input type="color" id="pcol" value="${paintCss(CFG.color)}" aria-label="Pick any paint color"></label>`;
   $('decals').innerHTML = DECALS.map((d, i) => `<button class="dc${i === CFG.decal ? ' on' : ''}" data-d="${i}" aria-label="Decal ${i + 1}">${d}</button>`).join('');
   $('slots').innerHTML = slotsHtml(); $('slots2').innerHTML = slotsHtml();
+  $('cls').innerHTML = $('cls2').innerHTML = classHtml(); $('sum').innerHTML = $('sum2').innerHTML = summaryHtml();
   if (G.mode === 'menu') menuMechs([CFG]);
 }
-function cycle(slot, d) { const kind = SLOTKIND[slot], ks = Object.keys(PARTS[kind]); CFG[slot] = ks[(ks.indexOf(CFG[slot]) + d + ks.length) % ks.length]; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
+function cfgChanged() { saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
+function cycle(slot, d) { const kind = SLOTKIND[slot], ks = Object.keys(PARTS[kind]); CFG[slot] = ks[(ks.indexOf(CFG[slot]) + d + ks.length) % ks.length]; cfgChanged(); }
+function pickClass(k) { const C = CLASSES[k]; if (!C) return; CFG.cls = k; for (const [slot] of SLOTS) CFG[slot] = C[slot]; cfgChanged(); }
 function renderLobby() {
   if (G.mode !== 'lobby') return;
-  $('plist').innerHTML = G.roster.map(p => `<li><i style="background:${PAINTCSS[p.color]}"></i>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}<small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`).join('');
+  $('plist').innerHTML = G.roster.map(p => `<li><i style="background:${paintCss(p.color)}"></i>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}${Object.prototype.hasOwnProperty.call(CLASSES, p.cls) ? ` <em>${CLASSES[p.cls].name}</em>` : ''}<small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`).join('');
   $('pcount').textContent = `${G.roster.length} / 6`;
   $('bStart').classList.toggle('hide', !NET.host); $('bMode').classList.toggle('hide', !NET.host);
   const mode = G.lobbyMode || 'coop'; $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = MODES[mode][1];
@@ -165,11 +184,16 @@ function wireMenu() {
   $('name').value = CFG.name || ''; $('name').addEventListener('input', e => { CFG.name = e.target.value.replace(/[<>]/g, ''); saveCfg(); });
   $('panel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; audioInit();
-    if (b.dataset.c !== undefined) { CFG.color = +b.dataset.c; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
-    else if (b.classList.contains('dc')) { CFG.decal = +b.dataset.d; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
+    if (b.dataset.c !== undefined) { CFG.color = +b.dataset.c; cfgChanged(); }
+    else if (b.classList.contains('dc')) { CFG.decal = +b.dataset.d; cfgChanged(); }
+    else if (b.dataset.cls) pickClass(b.dataset.cls);
     else if (b.dataset.s) cycle(b.dataset.s, +b.dataset.d);
   });
-  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
+  // free paint: the picker previews live on the pedestal, and the crew hears about it when you let go
+  let pcT = 0;
+  $('panel').addEventListener('input', e => { if (e.target.id !== 'pcol' || !HEXRE.test(e.target.value)) return; CFG.color = e.target.value.toLowerCase(); const l = e.target.parentNode; l.style.background = CFG.color; l.classList.add('on'); for (const b of $('paints').querySelectorAll('button.sw')) b.classList.remove('on'); clearTimeout(pcT); pcT = setTimeout(() => { saveCfg(); if (G.mode === 'menu') menuMechs([CFG]); }, 80); });
+  $('panel').addEventListener('change', e => { if (e.target.id === 'pcol' && HEXRE.test(e.target.value)) { CFG.color = e.target.value.toLowerCase(); cfgChanged(); } });
+  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm. Hold to raise a shield'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp, jets or hover boost'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   $('bHost').onclick = () => {
     audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
@@ -198,7 +222,7 @@ function wireMenu() {
 // ---------- match lifecycle ----------
 function hostStart() {
   const seed = (Math.random() * 1e9) | 0;
-  const roster = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, la: p.la, ra: p.ra, legs: p.legs, core: p.core }));
+  const roster = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }));
   H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
   buildArena(seed); hostSpawnProps(seed);
   const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop' };
@@ -278,12 +302,15 @@ function wireInput() {
   $('sens').value = CFG.sens || 1; $('sens2').value = CFG.sens || 1;
   for (const [a, b, k, d] of [['vol', 'vol2', 'vol', 1], ['mus', 'mus2', 'music', 0.6]]) { $(a).value = $(b).value = CFG[k] ?? d; for (const id of [a, b]) $(id).addEventListener('input', e => { CFG[k] = +e.target.value; $(a).value = $(b).value = CFG[k]; saveCfg(); }); }
   for (const id of ['sens', 'sens2']) $(id).addEventListener('input', e => { CFG.sens = +e.target.value; $('sens').value = $('sens2').value = CFG.sens; saveCfg(); });
+  const fovT = () => { $('fovv').textContent = $('fovv2').textContent = CFG.fov + '°'; };
+  $('fov').value = $('fov2').value = CFG.fov; fovT(); for (const id of ['fov', 'fov2']) $(id).addEventListener('input', e => { CFG.fov = +e.target.value; $('fov').value = $('fov2').value = CFG.fov; fovT(); saveCfg(); });
+  $('inv').checked = $('inv2').checked = !!CFG.inv; for (const id of ['inv', 'inv2']) $(id).addEventListener('change', e => { CFG.inv = e.target.checked ? 1 : 0; $('inv').checked = $('inv2').checked = !!CFG.inv; saveCfg(); });
   for (const id of ['bFull', 'bFull2']) $(id).onclick = toggleFull;
   document.addEventListener('fullscreenchange', () => { const t = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen (F)'; $('bFull').textContent = $('bFull2').textContent = t; });
   for (const id of ['qual', 'qual2']) { $(id).value = CFG.q || 'auto'; $(id).addEventListener('change', e => { CFG.q = e.target.value; $('qual').value = $('qual2').value = CFG.q; saveCfg(); applyQuality(CFG.q === 'auto' ? 'high' : CFG.q); }); }
   $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
   $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
-  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s, -1.1, 1.1); });
+  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s * (CFG.inv ? -1 : 1), -1.1, 1.1); });
 }
 
 // ---------- main loop ----------
