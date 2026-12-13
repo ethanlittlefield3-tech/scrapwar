@@ -487,5 +487,5 @@ function hostStep(dt) {
     H.snapT = 0.05; if (full) H.fullT = 2;
     const snap = buildSnap(full); if (NET.online && (NET.conns.size || NET.bc)) toAll(snap);
     applySnap(snap); for (const P of H.pr.values()) P.dirty = false;
-  } else applySnap(buildSnap(false));
+  } else hostView();
 }

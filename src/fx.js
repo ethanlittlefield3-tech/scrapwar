@@ -61,11 +61,13 @@ function explosion(x, y, z, size = 1) {
 }
 const DEB_G = new THREE.BoxGeometry(1, 1, 1);
 function debris(x, y, z, col, s, vx, vy, vz, mesh) {
-  if (FX.debris.length > QL[QCUR].deb) { const o = FX.debris.shift(); R.scene.remove(o.m); }
+  if (FX.debris.length > QL[QCUR].deb) debOut(FX.debris.shift());
   const m = mesh || new THREE.Mesh(DEB_G, mat(col)); if (!mesh) m.scale.set(s, s * rnd(0.4, 1), s * rnd(0.5, 1.4)); m.castShadow = false;
   m.position.set(x, y, z); R.scene.add(m);
-  FX.debris.push({ m, vx: vx ?? rnd(-9, 9), vy: vy ?? rnd(5, 14), vz: vz ?? rnd(-9, 9), rx: rnd(-8, 8), rz: rnd(-8, 8), t: 6, smoke: mesh ? 1.5 : 0 });
+  FX.debris.push({ m, vx: vx ?? rnd(-9, 9), vy: vy ?? rnd(5, 14), vz: vz ?? rnd(-9, 9), rx: rnd(-8, 8), rz: rnd(-8, 8), t: 6, smoke: mesh ? 1.5 : 0, own: !!mesh });
 }
+// a torn-off limb owns its geometry once it is gone (the shared debris box does not)
+function debOut(d) { R.scene.remove(d.m); if (d.own) d.m.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
 function tracer(x, y, z, x2, y2, z2, col = 0xffc24a, w = 0.08, t = 0.07) {
   const T = FX.tracers.find(o => o.t <= 0) || FX.tracers[0];
   const d = Math.hypot(x2 - x, y2 - y, z2 - z); T.m.position.set(x, y, z); T.m.lookAt(x2, y2, z2); T.m.scale.set(w, w, d);
@@ -73,16 +75,17 @@ function tracer(x, y, z, x2, y2, z2, col = 0xffc24a, w = 0.08, t = 0.07) {
 }
 function fxUpdate(dt) {
   for (const s of FX.sys) {
-    const P = s.pos, V = s.vel;
+    const P = s.pos, V = s.vel, drag = s === FX.sys[1] ? 0.97 : 0.99; let live = 0;
     for (let i = 0; i < s.n; i++) {
       if (s.life[i] <= 0) continue;
-      s.life[i] -= dt; const j = i * 3;
+      s.life[i] -= dt; const j = i * 3; live++;
       if (s.life[i] <= 0) { P[j + 1] = -999; continue; }
-      V[j + 1] -= s.grav[i] * dt; const drag = s === FX.sys[1] ? 0.97 : 0.99; V[j] *= drag; V[j + 2] *= drag;
+      V[j + 1] -= s.grav[i] * dt; V[j] *= drag; V[j + 2] *= drag;
       P[j] += V[j] * dt; P[j + 1] += V[j + 1] * dt; P[j + 2] += V[j + 2] * dt; if (P[j + 1] < 0.05) { P[j + 1] = 0.05; V[j + 1] *= -0.3; }
       const f = s.life[i] / s.max[i]; s.col[j] = s.base[j] * f; s.col[j + 1] = s.base[j + 1] * f; s.col[j + 2] = s.base[j + 2] * f;
     }
-    s.pts.geometry.attributes.position.needsUpdate = true; s.pts.geometry.attributes.color.needsUpdate = true;
+    // nothing alive and nothing just died: the buffers on the GPU are already right
+    if (live || s.dirty) { s.pts.geometry.attributes.position.needsUpdate = true; s.pts.geometry.attributes.color.needsUpdate = true; } s.dirty = live > 0;
   }
   for (let i = FX.debris.length - 1; i >= 0; i--) {
     const d = FX.debris[i]; d.t -= dt; const m = d.m;
@@ -90,7 +93,7 @@ function fxUpdate(dt) {
     const gy = groundAt(m.position.x, m.position.z, m.position.y) + 0.15;
     if (m.position.y < gy) { m.position.y = gy; d.vy *= -0.3; d.vx *= 0.6; d.vz *= 0.6; d.rx *= 0.5; d.rz *= 0.5; }
     if (d.smoke > 0) { d.smoke -= dt; if (Math.random() < 0.4) smoke(m.position.x, m.position.y, m.position.z, 1, 0.5, 0.15, 1.2); if (Math.random() < 0.3) sparks(m.position.x, m.position.y, m.position.z, 2, 4); }
-    if (d.t <= 0) { R.scene.remove(m); FX.debris.splice(i, 1); }
+    if (d.t <= 0) { debOut(d); FX.debris.splice(i, 1); }
   }
   for (const b of BALLS) if (b.t > 0) { b.t -= dt; const f = 1 - b.t / b.max; b.s.scale.setScalar(b.size * (0.4 + f * 0.9)); b.s.material.opacity = Math.max(0, 1 - f * f); b.s.material.color.setRGB(1, 0.75 - f * 0.4, 0.35 - f * 0.3).multiplyScalar(2.2 - f * 1.2); if (b.t <= 0) b.s.visible = false; }
   for (const T of FX.tracers) if (T.t > 0) { T.t -= dt; T.m.material.opacity = Math.max(0, T.t / T.max); if (T.t <= 0) T.m.visible = false; }

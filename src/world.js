@@ -329,7 +329,7 @@ const WORLD_PROPS = {
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 220, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x5ff3e6, transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); beam.position.y = 110; beam.castShadow = false; g.add(beam);
     const chute = new THREE.Group(); const can = new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), new THREE.MeshStandardMaterial({ color: lin(0xf0f2f2), roughness: 0.8, side: THREE.DoubleSide })); can.position.y = 6; chute.add(can);
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 6.3, 3), d); l.position.set(x * 1.4, 4.4, z * 1.4); l.rotation.set(z * 0.28, 0, -x * 0.28); chute.add(l); }
-    beam.raycast = () => { }; chute.traverse(o => o.raycast = () => { }); g.add(chute); g.userData.beam = beam; g.userData.chute = chute; return g;
+    beam.raycast = () => { }; beam.userData.solo = true; chute.traverse(o => o.raycast = () => { }); g.add(chute); g.userData.beam = beam; g.userData.chute = chute; return bake(g, new Set([chute]));
   },
 };
 function dropNear(me) { for (const P of G.pv.values()) if (P.type === 'drop' && Math.hypot(P.x - me.x, P.z - me.z) < 4.4 && P.ty - groundAt(P.tx, P.tz, P.ty + 0.5) < 0.3 && Math.abs(P.y - P.ty) < 0.3) return { kind: 'open', id: P.id }; return null; }

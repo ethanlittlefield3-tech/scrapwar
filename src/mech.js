@@ -7,6 +7,44 @@ function decalTex(i) {
   const t = new THREE.CanvasTexture(c); return DECALTEX[i] = t;
 }
 function tagMesh(o, zone) { o.traverse(m => { if (m.isMesh) m.userData.zone = zone; }); return o; }
+// rigid parts are merged to cut draw calls: every mesh under g, reached through groups that do not move on their own (not in keep), joins one mesh per hit zone for lit parts and one for glowing parts.
+// Each part keeps its exact look: its color, roughness, metalness and glow ride on its vertices (vMat). A merged mesh casts and takes shadows if any of its parts did.
+// Parts with a texture, see-through or two-sided ones merge only with parts of the same material. Meshes marked userData.solo (the vent, whose material blinks) and meshes with children stay as they are.
+function vMat(lit) {
+  if (!lit) return MAT.vglow || (MAT.vglow = new THREE.MeshBasicMaterial({ vertexColors: true }));
+  if (MAT.vpbr) return MAT.vpbr; const m = MAT.vpbr = new THREE.MeshStandardMaterial({ vertexColors: true });
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = 'attribute vec2 aRM;\nattribute vec3 aEm;\nvarying vec2 vRM;\nvarying vec3 vEm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRM = aRM; vEm = aEm;');
+    sh.fragmentShader = 'varying vec2 vRM;\nvarying vec3 vEm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vEm;');
+  };
+  return m;
+}
+function bakeKind(M) { if (M.map || M.transparent || M.side !== THREE.FrontSide || M.vertexColors || M.alphaTest) return M.uuid; return M.isMeshStandardMaterial && !M.isMeshPhysicalMaterial && !M.emissiveMap && !M.roughnessMap && !M.metalnessMap && !M.normalMap ? 'lit' : M.type === 'MeshBasicMaterial' ? 'glow' : M.uuid; }
+function bake(g, keep) {
+  const groups = new Map(), rel = new THREE.Matrix4();
+  const subs = [], walk = o => { for (const c of o.children) { if (keep && keep.has(c)) continue; if (c.isMesh) { if (!c.userData.solo && !c.children.length) add(c); } else if (!c.isSprite && c.children.length) { subs.push(c); walk(c); } } };
+  const add = m => {
+    rel.identity(); for (let o = m; o !== g; o = o.parent) { o.updateMatrix(); rel.premultiply(o.matrix); }
+    const z = m.userData.zone, kind = bakeKind(m.material), k = kind + '|' + (z || ''); let e = groups.get(k);
+    if (!e) groups.set(k, e = { list: [], kind, zone: z, cast: false, recv: false });
+    e.list.push({ geometry: m.geometry, matrix: rel.clone(), m }); e.cast = e.cast || m.castShadow; e.recv = e.recv || m.receiveShadow;
+  };
+  walk(g);
+  for (const e of groups.values()) {
+    const v = e.kind === 'lit' || e.kind === 'glow'; if (e.list.length < 2 && !v) continue;
+    for (const it of e.list) it.m.parent.remove(it.m);
+    const geo = mergeGeo(e.list);
+    if (v) {
+      const n = geo.attributes.position.count, col = new Float32Array(n * 3), rm = new Float32Array(n * 2), em = new Float32Array(n * 3); let o = 0;
+      for (const it of e.list) { const M = it.m.material, c = it.m.geometry.attributes.position.count, ei = M.emissiveIntensity ?? 0; for (let i = o; i < o + c; i++) { col[i * 3] = M.color.r; col[i * 3 + 1] = M.color.g; col[i * 3 + 2] = M.color.b; if (e.kind === 'lit') { rm[i * 2] = M.roughness; rm[i * 2 + 1] = M.metalness; em[i * 3] = M.emissive.r * ei; em[i * 3 + 1] = M.emissive.g * ei; em[i * 3 + 2] = M.emissive.b * ei; } } o += c; }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (e.kind === 'lit') { geo.setAttribute('aRM', new THREE.BufferAttribute(rm, 2)); geo.setAttribute('aEm', new THREE.BufferAttribute(em, 3)); }
+    }
+    const me = new THREE.Mesh(geo, v ? vMat(e.kind === 'lit') : e.list[0].m.material); me.castShadow = e.cast; me.receiveShadow = e.recv; me.matrixAutoUpdate = false; if (e.zone !== undefined) me.userData.zone = e.zone; g.add(me);
+  }
+  // groups left empty go; the ones still holding something stay put relative to g
+  for (let i = subs.length - 1; i >= 0; i--) { const o = subs[i]; if (!o.children.length) o.parent.remove(o); else { o.updateMatrix(); o.matrixAutoUpdate = false; } }
+  return g;
+}
 
 // weapon model, barrel points down -z
 function weaponModel(id, paint) {
@@ -98,7 +136,7 @@ function buildMech(cfg) {
   if (cfg.enemy && cfg.scale > 2) { for (const sx of [-1, 1]) { const sp = box(0.3, 1.6, 0.3, mat(0x1a1a1a), sx * 0.9, 1.9, 0.5); sp.rotation.z = sx * 0.3; C.add(sp); C.add(box(0.2, 0.2, 0.2, glow(0xff2a1a), sx * 1.15, 2.7, 0.5)); } C.add(box(cw + 0.6, 0.5, 0.6, mat(0x2a2a2a), 0, 1.3, -0.9)); }
   if (cfg.enemy && cfg.core === 'bulwark' && cfg.scale <= 2) { for (let i = 0; i < 3; i++) C.add(box(0.15, 0.5, 0.15, mat(0x1a1a1a), -0.6 + i * 0.6, 1.35, -0.6)); }
   // weak point vent: glowing chest grille
-  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; C.add(vent); M.vent = vent; const vh = halo(0xff7a1a, 1.6, 0.55); vh.position.set(0, -0.1, -1.2); vh.raycast = () => { }; C.add(vh);
+  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; vent.userData.solo = true; C.add(vent); M.vent = vent; const vh = halo(0xff7a1a, 1.6, 0.55); vh.position.set(0, -0.1, -1.2); vh.raycast = () => { }; C.add(vh);
   const gh = halo(cfg.enemy ? 0xff2a1a : 0x6ff6ff, 1.4, 0.35); gh.position.set(0, 0.72, -1.2); gh.raycast = () => { }; C.add(gh);
   // antenna / head lamp
   C.add(box(0.08, 1, 0.08, dk, cw / 2 - 0.3, 1.6, 0.6));
@@ -111,6 +149,10 @@ function buildMech(cfg) {
   }
   root.scale.setScalar(s); M.scale = s;
   root.traverse(m => { if (m.isMesh) m.castShadow = bigCaster(m, s); });
+  // merge within each part that moves on its own: legs (each swinging leg), core (bobs), each arm (shot off, raised)
+  C.traverse(m => { if (m.isMesh && m.userData.zone === undefined) m.userData.zone = 'core'; });
+  const keep = new Set([L, C, ...M.legs, ...Object.values(M.arms)]);
+  for (const g of keep) bake(g, keep);
   return M;
 }
 // legs shot off: they tumble away as wreckage and the body drops onto its stumps
@@ -125,7 +167,7 @@ function dropLegsM(M) {
   }
   sparks(p.x, 2 * M.scale, p.z, 30, 10); smoke(p.x, 1, p.z, 8, 2, 0.2, 2); sfxAt('smash', p.x, p.z, 1.2);
   // stumps
-  for (const sx of [-0.6, 0.6]) M.body.add(box(0.5, 0.6, 0.5, mat(0x1a1a1a), sx, M.hipY - 0.2, 0));
+  const st = new THREE.Group(); for (const sx of [-0.6, 0.6]) st.add(box(0.5, 0.6, 0.5, mat(0x1a1a1a), sx, M.hipY - 0.2, 0)); M.body.add(bake(st));
 }
 function animMech(M, dt, speed, t) {
   if (M.crawl) { M.phase += dt * speed * 1.4; M.body.position.y = -(M.hipY - 0.55) + Math.abs(Math.sin(M.phase)) * 0.15; M.body.rotation.z = Math.sin(M.phase) * 0.08 * Math.min(speed, 1); M.body.rotation.x = 0.12; return; }
@@ -150,6 +192,7 @@ function fpArm(id, side, paint) {
   const g = new THREE.Group(); if (!id) return g;
   const w = weaponModel(id, 0x3e4146); g.add(w); w.add(box(0.12, 0.72, 0.5, mat(paint), side === 'la' ? 0.36 : -0.36, 0, 0.2)); g.userData.plate = w.userData.plate;
   g.scale.setScalar(0.8); g.position.set(side === 'la' ? -1.5 : 1.5, -1.3, -3.3); g.rotation.set(0.1, side === 'la' ? -0.1 : 0.1, 0);
+  const pl = w.userData.plate, keep = pl ? new Set([pl]) : null; bake(w, keep); if (pl) bake(pl);
   g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.renderOrder = 2; } });
   return g;
 }
@@ -158,7 +201,7 @@ function fpArm(id, side, paint) {
 function pickupModel(slot, part) {
   const g = new THREE.Group(), kind = SLOTKIND[slot] || slot, inner = new THREE.Group(); g.add(inner);
   let m;
-  if (kind === 'arm') { m = weaponModel(part, 0x8a8f96); m.scale.setScalar(0.8); }
+  if (kind === 'arm') { m = bake(weaponModel(part, 0x8a8f96)); m.scale.setScalar(0.8); }
   else if (kind === 'legs') { const T = buildMech({ legs: part, core: 'reactor', color: 0x8a8f96 }); m = T.legG; m.scale.setScalar(0.5); m.position.y = -0.6; }
   else { const T = buildMech({ legs: 'strider', core: part, color: 0x8a8f96 }); m = T.core; m.position.y = 0; m.scale.setScalar(0.55); }
   inner.add(m); inner.position.y = 1.4;
@@ -195,5 +238,5 @@ function propModel(type, seed) {
     g.rotation.z = rnd(-0.3, 0.3);
   }
   g.traverse(m => { if (m.isMesh) { m.castShadow = bigCaster(m, 1); m.receiveShadow = true; } });
-  return g;
+  return bake(g);
 }

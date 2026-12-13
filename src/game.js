@@ -478,6 +478,25 @@ function applySnap(m) {
   if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }
+// the host's own view between snapshots: copy its world straight into the views, so no snapshot is built on frames when nothing is sent
+function hostView() {
+  for (const S of H.en.values()) {
+    const E = G.ev.get(S.id); if (!E) continue; const flags = (S.arms.la ? 1 : 0) | (S.arms.ra ? 2 : 0) | (S.hp.legs > 0 ? 4 : 0);
+    E.tx = S.x; E.ty = S.y; E.tz = S.z; E.tyaw = S.yaw; E.hpf = S.hp.core / S.max.core;
+    if ((E.flags & 4) && !(flags & 4)) dropLegsM(E.M);
+    if ((E.flags & 1) && !(flags & 1)) dropLimb(E, 'la'); if ((E.flags & 2) && !(flags & 2)) dropLimb(E, 'ra');
+    E.flags = flags;
+  }
+  for (const S of H.pr.values()) {
+    if (!S.dirty && !S.held) continue; const P = G.pv.get(S.id); if (!P) continue;
+    P.tx = S.x; P.ty = S.y; P.tz = S.z; P.rx = S.rx; P.ry = S.ry; P.rz = S.rz; P.held = S.held || 0;
+    if (G.me && G.me.held === S.id) { if (P.held !== NET.myId) { if (++G.heldMiss > 12) { G.me.held = null; G.heldMiss = 0; } } else G.heldMiss = 0; }
+  }
+  for (const q of H.pl.values()) {
+    if (q.id === NET.myId) continue; const v = G.rv.get(q.id); if (!v) continue;
+    v.tx = q.x; v.ty = q.y; v.tz = q.z; v.tyaw = q.yaw; v.pitch = q.pitch; v.down = !!q.down; v.dead = q.down === 2; v.held = q.held; v.od = q.od; v.fl = q.fl; v.spd = q.spd; v.hpf = q.hpf;
+  }
+}
 function updateRemoteInfo(p) {
   if (p.id === NET.myId) return;
   let v = G.rv.get(p.id);
