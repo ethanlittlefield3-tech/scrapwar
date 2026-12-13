@@ -49,6 +49,8 @@ const PROPS = {
 };
 
 const WAVES = 10;
+const VS_TIME = 20 * 60, TITAN_S = 2.2;
+const MODES = { coop: ['Waves', 'Waves: hold out together against endless, harder waves. A Juggernaut every 5th. One reboot each.'], vs: ['Versus Scrapyard', 'Versus: free-for-all for 20 minutes. Most scraps wins, and kills drop the victim\'s parts.'], titan: ['Versus Titan', 'Titan: one pilot is a giant mech against everyone for 20 minutes. Scrap the Titan (3 points) to become it.'] };
 const PUBLIC_URL = 'https://ethanlittlefield3-tech.github.io/scrapwar/';
 const TIPS = ['Shoot the glowing chest vent for triple damage', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not'];
 const ARENA = 72; // half size

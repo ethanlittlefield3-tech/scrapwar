@@ -13,7 +13,7 @@ function initRenderer() {
   const r = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, powerPreference: 'high-performance' });
   r.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-  r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+  r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
   R.r = r;
   const cam = new THREE.PerspectiveCamera(78, 1, 0.1, 400); R.cam = cam;
   const fit = () => { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (R.menuCam) { R.menuCam.aspect = w / h; R.menuCam.updateProjectionMatrix(); } const g = $('glass'); g.width = w; g.height = h; drawCracks(); };
@@ -115,6 +115,7 @@ function buildArena(seed) {
     S.add(cyl(0.2, 0.25, 10, dark).translateX(x).translateY(5).translateZ(z));
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), lampM); b.position.set(x, 10, z); S.add(b);
     const l = new THREE.PointLight(0xffb060, 1.1, 30, 2); l.position.set(x, 9.5, z); S.add(l);
+    const h = halo(0xffc070, 7, 0.5); h.position.set(x, 10, z); S.add(h);
   }
   // first person rig (arms attach to the camera)
   S.add(R.cam);

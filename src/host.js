@@ -18,7 +18,7 @@ function hostMsg(from, m) {
       const st = stat(from);
       for (const [id, zone, dmg] of m.h) {
         if (typeof id === 'string' && id[0] === 'p') { damageProp(+id.slice(1), dmg, from); continue; }
-        if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
+        if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (G.titan === from ? 1.7 : 1) * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
         const E = H.en.get(id); if (!E) continue; st.dmg += dmg; damageEnemy(E, zone, dmg, from, m.w);
       }
       if (m.kbs) for (const [id, kx, kz] of m.kbs) { const E = H.en.get(id); if (E) { E.kx += kx / E.s; E.kz += kz / E.s; } }
@@ -48,16 +48,17 @@ function hostMsg(from, m) {
     case 'down': { const p = H.pl.get(from); if (p && p.down === 2) break; if (p && G.vs) { vsKill(p); p.down = 1; setTimeout(() => { p.down = 0; }, 3800); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } break; } if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down. Reboot them!`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
   }
 }
+function setTitan(id) { G.titan = id; emitAll({ t: 'titan', id }); const p = H.pl.get(id); if (p) feed2(`<b>${esc(p.name)}</b> is the TITAN`); }
 function vsKill(p) {
   stat(p.id).downs++;
-  const k = H.pl.get(p.lastBy);
-  if (k && k.id !== p.id) { stat(k.id).kills++; feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
+  const k = H.pl.get(p.lastBy), wasTitan = G.titanMode && G.titan === p.id;
+  if (wasTitan) setTitan(k && k.id !== p.id ? k.id : pick([...H.pl.keys()].filter(id => id !== p.id)) || p.id);
+  if (k && k.id !== p.id) { stat(k.id).kills += wasTitan ? 3 : 1; feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
   else feed2(`<b>${esc(p.name)}</b> scrapped themselves`);
   p.lastBy = null;
   // the victim drops one of their parts for the hunters
   const o = pick([['arm', p.la], ['arm', p.ra], ['legs', p.legs], ['core', p.core]].filter(x => x[1])); if (o) spawnPickup(o[0], o[1], p.x, p.z);
   const s = {}; for (const id of H.pl.keys()) s[id] = stat(id).kills; emitAll({ t: 'score', s });
-  if (k && stat(k.id).kills >= 10) finish(true, k.id);
 }
 function feed2(txt) { emitAll({ t: 'kill', txt }); }
 function emitAll(m) { toAll(m); onClient(m); }
@@ -202,15 +203,15 @@ function projStep(dt) {
       if (done) break;
       if (J.owner === 'e') {
         for (const p of H.pl.values()) {
-          if (p.down) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y;
-          if (dx * dx + dz * dz < 1.7 * 1.7 && h > 0 && h < 5.2) {
+          if (p.down) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1;
+          if (dx * dx + dz * dz < (1.7 * ts) ** 2 && h > 0 && h < 5.2 * ts) {
             const right = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
             const zone = h < 2.2 ? 'legs' : Math.abs(right) > 0.75 ? (right < 0 ? 'la' : 'ra') : 'core';
             hurtPlayer(p, J.dmg, zone, J.x - J.vx, J.z - J.vz); projEnd(J, J.splash > 0); done = true; break;
           }
         }
       } else {
-        if (G.vs) for (const p of H.pl.values()) { if (p.down || p.id === J.owner) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y; if (dx * dx + dz * dz < 2.9 && h > 0 && h < 5.2) { p.lastBy = J.owner; p.lastW = 'Rocket Pod'; hurtPlayer(p, J.dmg * 0.4, 'core', J.x, J.z); projEnd(J, true); done = true; break; } }
+        if (G.vs) for (const p of H.pl.values()) { if (p.down || p.id === J.owner) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1; if (dx * dx + dz * dz < 2.9 * ts * ts && h > 0 && h < 5.2 * ts) { p.lastBy = J.owner; p.lastW = 'Rocket Pod'; hurtPlayer(p, J.dmg * 0.4, 'core', J.x, J.z); projEnd(J, true); done = true; break; } }
         if (done) break;
         for (const E of H.en.values()) { const dx = J.x - E.x, dz = J.z - E.z, h = J.y - E.y; if (dx * dx + dz * dz < (1.7 * E.s) ** 2 && h > 0 && h < 5.5 * E.s) { damageEnemy(E, h < 2.3 * E.s ? 'legs' : 'core', J.dmg * 0.5, J.owner, 'Rocket Pod'); stat(J.owner).dmg += J.dmg; projEnd(J, true); done = true; break; } }
       }
@@ -294,7 +295,12 @@ function waveList(n, np) {
 }
 function wavesStep(dt) {
   if (H.over) return;
-  if (G.vs) { G.wstate = 'vs'; return; }
+  if (G.vs) {
+    G.wstate = 'vs'; G.wtimer -= dt;
+    if (G.titanMode && (!G.titan || !H.pl.has(G.titan))) setTitan(pick([...H.pl.keys()]));
+    if (G.wtimer <= 0) { let best = null; for (const id of H.pl.keys()) if (!best || stat(id).kills > stat(best).kills) best = id; finish(true, best); }
+    return;
+  }
   if (G.wstate === 'pre' || G.wstate === 'break' || G.wstate === 'clear') {
     G.wtimer -= dt;
     if (G.wtimer <= 0) { G.wave++; G.wstate = 'fight'; H.q = waveList(G.wave, H.np); H.spawnT = 0.5; emitAll({ t: 'wave', n: G.wave, st: 'fight' }); }
@@ -333,7 +339,7 @@ function buildSnap(full) {
   const e = [...H.en.values()].map(E => [E.id, E.type, +E.x.toFixed(2), +E.y.toFixed(2), +E.z.toFixed(2), +E.yaw.toFixed(2), (E.arms.la ? 1 : 0) | (E.arms.ra ? 2 : 0) | (E.hp.legs > 0 ? 4 : 0), +(E.hp.core / E.max.core).toFixed(2), E.s]);
   const p = []; for (const P of H.pr.values()) if (full || P.dirty || P.held) p.push([P.id, +P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2), +P.rx.toFixed(2), +P.ry.toFixed(2), +P.rz.toFixed(2), P.held || 0]);
   const pl = [...H.pl.values()].map(q => [q.id, q.x, q.y, q.z, q.yaw, q.pitch, q.down, q.held, q.od, q.fl, q.spd, q.hpf]);
-  return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length], full };
+  return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length], full, ti: G.titan };
 }
 function hostStep(dt) {
   wavesStep(dt); enemiesStep(dt); projStep(dt); propsStep(dt);

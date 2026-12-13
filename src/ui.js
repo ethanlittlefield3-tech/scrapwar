@@ -25,7 +25,8 @@ function hudUpdate(dt) {
   const hd = $('hdir'); if (G.t - G.lastHurt < 0.9 && G.hurtDir !== undefined) { hd.style.opacity = 1 - (G.t - G.lastHurt) / 0.9; hd.style.transform = `rotate(${(-(G.hurtDir) + me.yaw + Math.PI) }rad)`; } else hd.style.opacity = 0;
   hudT -= dt; if (hudT > 0) return; hudT = 0.08;
   let boss = null; for (const E of G.ev.values()) if (E.type === 'boss') boss = E;
-  $('boss').classList.toggle('hide', !boss); if (boss) $('bossbar').style.width = boss.hpf * 100 + '%';
+  let tf = null; if (G.titanMode && G.titan) tf = G.titan === NET.myId ? (me.hp.core / me.max.core) : (G.rv.get(G.titan) || {}).hpf;
+  $('boss').classList.toggle('hide', !boss && tf == null); $('boss').firstChild.textContent = boss ? 'JUGGERNAUT' : 'TITAN: ' + (G.titan === NET.myId ? 'YOU' : ((G.rv.get(G.titan) || {}).name || '')).toUpperCase(); if (boss || tf != null) $('bossbar').style.width = (boss ? boss.hpf : tf || 0) * 100 + '%';
   const col = (k) => { if (!me.max[k] || me.hp[k] <= 0) return '#3a1010'; const v = me.hp[k] / me.max[k]; return v > 0.6 ? '#3fd6c8' : v > 0.3 ? '#ffc21a' : '#ff3b2f'; };
   $('lC').setAttribute('fill', col('core')); $('lLA').setAttribute('fill', col('la')); $('lRA').setAttribute('fill', col('ra')); $('lLG').setAttribute('fill', col('legs'));
   const pc = k => me.max[k] ? Math.max(0, Math.round(me.hp[k] / me.max[k] * 100)) + '%' : '--';
@@ -40,7 +41,7 @@ function hudUpdate(dt) {
   for (const id of ['sL', 'sC', 'sR']) $(id).classList.toggle('flk', f < 0.25 && !me.down);
   $('xh').className = G.aimE ? 'lock' : '';
   // wave readout
-  if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; $('wv').textContent = 'SCRAPYARD · FIRST TO 10'; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
+  if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; const tl = Math.max(0, G.wtimer | 0); $('wv').textContent = (G.titanMode ? 'TITAN' : 'SCRAPYARD') + ` · ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
   $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : '';
     if (G.wstate !== 'fight') $('ws').textContent += ' · Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length]; }
@@ -148,7 +149,7 @@ function renderLobby() {
   $('plist').innerHTML = G.roster.map(p => `<li><i style="background:${PAINTCSS[p.color]}"></i>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}<small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`).join('');
   $('pcount').textContent = `${G.roster.length} / 6`;
   $('bStart').classList.toggle('hide', !NET.host); $('bMode').classList.toggle('hide', !NET.host);
-  const mode = G.lobbyMode || 'coop'; $('bMode').textContent = 'Mode: ' + (mode === 'vs' ? 'Versus Scrapyard' : 'Co-op Siege'); $('lmode').textContent = mode === 'vs' ? 'Versus Scrapyard: free-for-all, first to 10 scraps. Kills drop the victim\'s parts.' : 'Co-op Siege: hold out together against 10 waves and a boss.';
+  const mode = G.lobbyMode || 'coop'; $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = MODES[mode][1];
   $('lmsg').textContent = NET.host ? 'Share the code or the invite link. Start when your crew is in.' : 'Waiting for the host to start the match.';
   menuMechs(G.roster.length ? G.roster : [CFG]);
 }
@@ -183,7 +184,7 @@ function wireMenu() {
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
-  $('bMode').onclick = () => { if (!NET.host) return; H.mode = H.mode === 'vs' ? 'coop' : 'vs'; lobbyBroadcast(); };
+  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'coop' }[H.mode || 'coop']; lobbyBroadcast(); };
   $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
   $('bAgain').onclick = () => {
@@ -214,7 +215,7 @@ function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed);
   fxInit();
-  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs'; G.score = {};
+  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {}; if (G.vs) G.wtimer = VS_TIME;
   for (const p of m.props) addPropView(p);
   const idx = m.roster.findIndex(p => p.id === NET.myId);
   const mine = m.roster[idx] || myInfo();
@@ -226,7 +227,7 @@ function startMatch(m, already) {
   G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
   seedCracks(); R.fit(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
-  setTimeout(() => { if (G.mode === 'game') { if (G.vs) banner('SCRAPYARD', 'First pilot to 10 scraps wins. Kills drop parts', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
+  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner('SCRAPYARD', '20 minutes. Most scraps wins. Kills drop parts', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function backToLobby() {
   cleanupMatch(); G.mode = 'lobby'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
@@ -237,7 +238,7 @@ function gameOver(m) {
   $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   $('otitle').textContent = m.vs ? (m.winner || 'NOBODY').toUpperCase() + ' WINS' : m.win ? 'YARD HELD' : 'SCRAPPED';
-  $('osub').textContent = m.vs ? 'First to 10 scraps in the Scrapyard.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew held out until wave ${m.wave}.`;
+  $('osub').textContent = m.vs ? 'Most scraps when the 20 minutes ran out.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew held out until wave ${m.wave}.`;
   $('awards').innerHTML = m.aw.map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   $('ostats').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--hz)"><th align="left">Pilot</th><th>Kills</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${m.rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(v => `<td align="center">${v}</td>`).join('')}</tr>`).join('')}</table>`;
   $('over').classList.remove('hide');

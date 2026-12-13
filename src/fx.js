@@ -9,6 +9,11 @@ function dotTex() {
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); return DOT_TEX = new THREE.CanvasTexture(c);
 }
+const HALO = {};
+function halo(col, size, op = 0.8) {
+  const k = col + '|' + op; const m = HALO[k] || (HALO[k] = new THREE.SpriteMaterial({ map: dotTex(), color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const sp = new THREE.Sprite(m); sp.scale.set(size, size, 1); return sp;
+}
 function makePsys(n, blending, size) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -21,7 +26,7 @@ function makePsys(n, blending, size) {
 function fxInit() {
   FX.sys = [makePsys(1600, THREE.AdditiveBlending, 0.45), makePsys(700, THREE.NormalBlending, 3.2)];
   FX.sys.forEach(s => R.scene.add(s.pts));
-  FX.debris = []; FX.tracers = []; FX.lights = []; FX.projs = new Map();
+  FX.debris = []; FX.tracers = []; FX.lights = []; FX.projs = new Map(); BALLS.length = 0;
   for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9040, 0, 26, 2); l.position.y = -50; R.scene.add(l); FX.lights.push({ l, t: 0, max: 0 }); }
   const tg = new THREE.BoxGeometry(1, 1, 1); tg.translate(0, 0, -0.5);
   for (let i = 0; i < 50; i++) { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; R.scene.add(m); FX.tracers.push({ m, t: 0 }); }
@@ -39,7 +44,14 @@ function flash(x, y, z, int = 3, t = 0.15, c = 0xff9040) {
   let best = FX.lights[0]; for (const L of FX.lights) if (L.t <= 0 || L.t < best.t) { best = L; if (L.t <= 0) break; }
   best.l.position.set(x, y, z); best.l.color.setHex(c); best.l.intensity = int; best.t = t; best.max = t; best.int = int;
 }
+const BALLS = [];
+function fireball(x, y, z, size) {
+  let b = BALLS.find(o => o.t <= 0); if (!b) { if (BALLS.length > 10) return; b = { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), t: 0 }; R.scene.add(b.s); BALLS.push(b); }
+  if (!b.s.parent) R.scene.add(b.s);
+  b.s.position.set(x, y + 1, z); b.t = b.max = 0.55; b.size = size * 9; b.s.visible = true;
+}
 function explosion(x, y, z, size = 1) {
+  fireball(x, y, z, size);
   for (let i = 0; i < 50 * size; i++) { const a = rnd(Math.PI * 2), u = rnd(-1, 1), sp = rnd(4, 16) * size, k = Math.sqrt(1 - u * u); emit(0, x, y, z, Math.cos(a) * k * sp, Math.abs(u) * sp + 3, Math.sin(a) * k * sp, 1, rnd(0.35, 0.75), 0.15, rnd(0.3, 0.9), 12); }
   smoke(x, y, z, 14 * size, 4 * size, 0.18, 3); flash(x, y + 2, z, 6 * size, 0.45);
   for (let i = 0; i < 6 * size; i++) debris(x, y + 1, z, pick([0x3a3532, 0x2a2622, 0x6a3a1a]), rnd(0.3, 0.9));
@@ -79,6 +91,7 @@ function fxUpdate(dt) {
     if (d.smoke > 0) { d.smoke -= dt; if (Math.random() < 0.4) smoke(m.position.x, m.position.y, m.position.z, 1, 0.5, 0.15, 1.2); if (Math.random() < 0.3) sparks(m.position.x, m.position.y, m.position.z, 2, 4); }
     if (d.t <= 0) { R.scene.remove(m); FX.debris.splice(i, 1); }
   }
+  for (const b of BALLS) if (b.t > 0) { b.t -= dt; const f = 1 - b.t / b.max; b.s.scale.setScalar(b.size * (0.4 + f * 0.9)); b.s.material.opacity = Math.max(0, 1 - f * f); b.s.material.color.setRGB(1, 0.75 - f * 0.4, 0.35 - f * 0.3); if (b.t <= 0) b.s.visible = false; }
   for (const T of FX.tracers) if (T.t > 0) { T.t -= dt; T.m.material.opacity = Math.max(0, T.t / T.max); if (T.t <= 0) T.m.visible = false; }
   for (const L of FX.lights) if (L.t > 0) { L.t -= dt; L.l.intensity = Math.max(0, L.t / L.max) * L.int; if (L.t <= 0) L.l.intensity = 0; }
 }
@@ -87,5 +100,6 @@ const PROJ_G = new THREE.SphereGeometry(1, 8, 6);
 function projMesh(kind) {
   const col = { autocannon: 0xff5a3a, scatter: 0xff7a3a, rockets: 0xff9a3a, rail: 0xff2a6a, prock: 0xffd04a }[kind] || 0xff5a3a;
   const m = new THREE.Mesh(PROJ_G, glow(col)); const s = kind === 'rockets' || kind === 'prock' ? 0.35 : kind === 'rail' ? 0.3 : 0.22;
-  m.scale.set(s, s, kind === 'rail' ? 4 : kind === 'autocannon' ? 2.5 : 1.6); return m;
+  m.scale.set(s, s, kind === 'rail' ? 4 : kind === 'autocannon' ? 2.5 : 1.6);
+  const h = halo(col, 1, 0.9); h.scale.set(1.4 / s, 1.4 / s, 1); m.add(h); return m;
 }

@@ -17,7 +17,8 @@ function saveCfg() { try { localStorage.setItem(LOADKEY, JSON.stringify(CFG)); }
 function myInfo() { return { id: NET.myId, name: (CFG.name || 'Pilot').slice(0, 14), color: CFG.color, decal: CFG.decal, la: CFG.la, ra: CFG.ra, legs: CFG.legs, core: CFG.core }; }
 
 // ---------- local player ----------
-function maxHp(p) { return { la: p.la ? PARTS.arm[p.la].armor : 0, ra: p.ra ? PARTS.arm[p.ra].armor : 0, legs: PARTS.legs[p.legs].armor, core: PARTS.core[p.core].armor }; }
+function maxHp(p) { const t = G.titanMode && G.titan === p.id ? 5 : 1; const m = maxHp0(p); for (const k in m) m[k] *= t; return m; }
+function maxHp0(p) { return { la: p.la ? PARTS.arm[p.la].armor : 0, ra: p.ra ? PARTS.arm[p.ra].armor : 0, legs: PARTS.legs[p.legs].armor, core: PARTS.core[p.core].armor }; }
 function makeMe(info, idx) {
   const me = Object.assign({}, info, { x: -8 + (idx % 3) * 8, y: 0, z: 22 + Math.floor(idx / 3) * 7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.05, down: false, held: null, od: 0, heat: 0, ult: 0, cd: { la: 0, ra: 0 }, lock: 0, ground: true, stepD: 0, fuel: 100, boostCd: 0, dashT: 0, ventT: 0, bob: 0, alarmT: 0, rams: new Set() });
   me.max = maxHp(me); me.hp = Object.assign({}, me.max);
@@ -30,7 +31,7 @@ function sendInfo() { toHost({ t: 'info', p: { id: NET.myId, name: G.me.name, co
 
 const FWD = new THREE.Vector3(), TMP = new THREE.Vector3(), RAY = new THREE.Raycaster();
 function camFwd(out = FWD) { const me = G.me; out.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)); return out; }
-function eyeY(p) { return PARTS.legs[p.legs].eye; }
+function eyeY(p) { return PARTS.legs[p.legs].eye * (G.titanMode && G.titan === p.id ? TITAN_S : 1); }
 
 function updateMe(dt) {
   const me = G.me, K = G.keys, L = PARTS.legs[me.legs], C = PARTS.core[me.core];
@@ -48,7 +49,7 @@ function updateMe(dt) {
   if (busy) f = s = 0;
   const n = Math.hypot(f, s) || 1; f /= n; s /= n;
   const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
-  let sp = L.speed * (legsOk ? 1 : 0.5) * (me.od > 0 ? 1.2 : 1) * (me.held ? 0.85 : 1);
+  let sp = L.speed * (G.titan === me.id && G.titanMode ? 0.8 : 1) * (legsOk ? 1 : 0.5) * (me.od > 0 ? 1.2 : 1) * (me.held ? 0.85 : 1);
   // boost
   me.boostCd -= dt;
   const boost = K.ShiftLeft || K.ShiftRight;
@@ -135,6 +136,7 @@ function fireArm(side) {
   if (P.kind === 'melee') { if (arm) { arm.userData.kick = 0; arm.userData.swing = 1; } sfx('throw', 0.8); setTimeout(() => G.me && !G.me.down && meleeHit(P.dmg, P.reach, 'Wrecking Hammer', 20, 1), 170); return; }
   if (P.kind === 'hook') return grapple(side, P, mz, origin);
   flash(mz.x, mz.y, mz.z, 2.5, 0.06, P.col);
+  if (arm) { let mf = arm.userData.mf; if (!mf) { mf = halo(0xffd080, 2.2, 1); mf.position.set(0, 0, -3.1); arm.add(mf); arm.userData.mf = mf; } mf.visible = true; mf.material.color.setHex(P.col); mf.scale.setScalar(id === 'scatter' ? 3.2 : id === 'rail' ? 2.8 : 2); clearTimeout(arm.userData.mfT); arm.userData.mfT = setTimeout(() => mf.visible = false, 55); }
   sfx(id, 0.8);
   if (P.kind === 'proj') {
     const d = camFwd(new THREE.Vector3());
@@ -162,7 +164,7 @@ function fireArm(side) {
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
       let best = null, bd = 0.04;
-      const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: 1 });
+      const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
       for (const E of cands) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
         const ang = TMP.normalize().angleTo(d) - Math.atan(1.2 * E.s / dist) * 0.6; if (ang < bd) { bd = ang; best = E; }
@@ -310,6 +312,7 @@ function onClient(m) {
     case 'tolobby': if (!NET.host) backToLobby(); break;
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': G.score = m.s; break;
+    case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
   }
 }
 function applyPart(slot, part) {
@@ -396,6 +399,7 @@ function applySnap(m) {
     const [id] = s; if (id === NET.myId) continue; const v = G.rv.get(id); if (!v) continue;
     v.tx = s[1]; v.ty = s[2]; v.tz = s[3]; v.tyaw = s[4]; v.pitch = s[5]; v.down = !!s[6]; v.dead = s[6] === 2; v.held = s[7]; v.od = s[8]; v.fl = s[9]; v.spd = s[10]; v.hpf = s[11];
   }
+  if (m.ti !== undefined && !NET.host && m.ti !== G.titan && m.ti) onClient({ t: 'titan', id: m.ti });
   if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }
@@ -439,7 +443,7 @@ function viewsUpdate(dt) {
   }
   for (const v of G.rv.values()) {
     v.x = lerp(v.x, v.tx, k); v.y = lerp(v.y, v.ty, k); v.z = lerp(v.z, v.tz, k); v.yaw += angDiff(v.yaw, v.tyaw) * k;
-    v.M.root.position.set(v.x, v.y, v.z); v.M.root.rotation.set(v.down ? 0.5 : 0, v.yaw, 0);
+    v.M.root.position.set(v.x, v.y, v.z); v.M.root.rotation.set(v.down ? 0.5 : 0, v.yaw, 0); v.M.root.scale.setScalar(G.titanMode && G.titan === v.id ? TITAN_S : 1);
     if (!(v.fl & 4) && !v.M.crawl && !v.down) dropLegsM(v.M); else if ((v.fl & 4) && v.M.crawl) updateRemoteInfo(v.info);
     if (v.M.arms.la) v.M.arms.la.visible = !!(v.fl & 1); if (v.M.arms.ra) v.M.arms.ra.visible = !!(v.fl & 2);
     animMech(v.M, dt, v.down ? 0 : (v.spd || 0), G.t);

@@ -80,7 +80,8 @@ function buildMech(cfg) {
   if (cfg.enemy && cfg.scale > 2) { for (const sx of [-1, 1]) { const sp = box(0.3, 1.6, 0.3, mat(0x1a1a1a), sx * 0.9, 1.9, 0.5); sp.rotation.z = sx * 0.3; C.add(sp); C.add(box(0.2, 0.2, 0.2, glow(0xff2a1a), sx * 1.15, 2.7, 0.5)); } C.add(box(cw + 0.6, 0.5, 0.6, mat(0x2a2a2a), 0, 1.3, -0.9)); }
   if (cfg.enemy && cfg.core === 'bulwark' && cfg.scale <= 2) { for (let i = 0; i < 3; i++) C.add(box(0.15, 0.5, 0.15, mat(0x1a1a1a), -0.6 + i * 0.6, 1.35, -0.6)); }
   // weak point vent: glowing chest grille
-  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; C.add(vent); M.vent = vent;
+  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; C.add(vent); M.vent = vent; const vh = halo(0xff7a1a, 1.6, 0.55); vh.position.set(0, -0.1, -1.2); vh.raycast = () => { }; C.add(vh);
+  const gh = halo(cfg.enemy ? 0xff2a1a : 0x6ff6ff, 1.4, 0.35); gh.position.set(0, 0.72, -1.2); gh.raycast = () => { }; C.add(gh);
   // antenna / head lamp
   C.add(box(0.08, 1, 0.08, dk, cw / 2 - 0.3, 1.6, 0.6));
   if (!cfg.enemy) { const dm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: decalTex(cfg.decal || 0), transparent: true, color: 0x111111 })); dm.position.set(cw / 2 + 0.01, 0.35, 0.2); dm.rotation.y = Math.PI / 2; C.add(dm); const dm2 = dm.clone(); dm2.position.x = -cw / 2 - 0.01; dm2.rotation.y = -Math.PI / 2; C.add(dm2); }

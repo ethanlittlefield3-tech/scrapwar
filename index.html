@@ -312,6 +312,8 @@ const PROPS = {
 };
 
 const WAVES = 10;
+const VS_TIME = 20 * 60, TITAN_S = 2.2;
+const MODES = { coop: ['Waves', 'Waves: hold out together against endless, harder waves. A Juggernaut every 5th. One reboot each.'], vs: ['Versus Scrapyard', 'Versus: free-for-all for 20 minutes. Most scraps wins, and kills drop the victim\'s parts.'], titan: ['Versus Titan', 'Titan: one pilot is a giant mech against everyone for 20 minutes. Scrap the Titan (3 points) to become it.'] };
 const PUBLIC_URL = 'https://ethanlittlefield3-tech.github.io/scrapwar/';
 const TIPS = ['Shoot the glowing chest vent for triple damage', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not'];
 const ARENA = 72; // half size
@@ -518,7 +520,7 @@ function initRenderer() {
   const r = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, powerPreference: 'high-performance' });
   r.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-  r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+  r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
   R.r = r;
   const cam = new THREE.PerspectiveCamera(78, 1, 0.1, 400); R.cam = cam;
   const fit = () => { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (R.menuCam) { R.menuCam.aspect = w / h; R.menuCam.updateProjectionMatrix(); } const g = $('glass'); g.width = w; g.height = h; drawCracks(); };
@@ -620,6 +622,7 @@ function buildArena(seed) {
     S.add(cyl(0.2, 0.25, 10, dark).translateX(x).translateY(5).translateZ(z));
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), lampM); b.position.set(x, 10, z); S.add(b);
     const l = new THREE.PointLight(0xffb060, 1.1, 30, 2); l.position.set(x, 9.5, z); S.add(l);
+    const h = halo(0xffc070, 7, 0.5); h.position.set(x, 10, z); S.add(h);
   }
   // first person rig (arms attach to the camera)
   S.add(R.cam);
@@ -732,7 +735,8 @@ function buildMech(cfg) {
   if (cfg.enemy && cfg.scale > 2) { for (const sx of [-1, 1]) { const sp = box(0.3, 1.6, 0.3, mat(0x1a1a1a), sx * 0.9, 1.9, 0.5); sp.rotation.z = sx * 0.3; C.add(sp); C.add(box(0.2, 0.2, 0.2, glow(0xff2a1a), sx * 1.15, 2.7, 0.5)); } C.add(box(cw + 0.6, 0.5, 0.6, mat(0x2a2a2a), 0, 1.3, -0.9)); }
   if (cfg.enemy && cfg.core === 'bulwark' && cfg.scale <= 2) { for (let i = 0; i < 3; i++) C.add(box(0.15, 0.5, 0.15, mat(0x1a1a1a), -0.6 + i * 0.6, 1.35, -0.6)); }
   // weak point vent: glowing chest grille
-  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; C.add(vent); M.vent = vent;
+  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; C.add(vent); M.vent = vent; const vh = halo(0xff7a1a, 1.6, 0.55); vh.position.set(0, -0.1, -1.2); vh.raycast = () => { }; C.add(vh);
+  const gh = halo(cfg.enemy ? 0xff2a1a : 0x6ff6ff, 1.4, 0.35); gh.position.set(0, 0.72, -1.2); gh.raycast = () => { }; C.add(gh);
   // antenna / head lamp
   C.add(box(0.08, 1, 0.08, dk, cw / 2 - 0.3, 1.6, 0.6));
   if (!cfg.enemy) { const dm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: decalTex(cfg.decal || 0), transparent: true, color: 0x111111 })); dm.position.set(cw / 2 + 0.01, 0.35, 0.2); dm.rotation.y = Math.PI / 2; C.add(dm); const dm2 = dm.clone(); dm2.position.x = -cw / 2 - 0.01; dm2.rotation.y = -Math.PI / 2; C.add(dm2); }
@@ -836,6 +840,11 @@ function dotTex() {
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64); return DOT_TEX = new THREE.CanvasTexture(c);
 }
+const HALO = {};
+function halo(col, size, op = 0.8) {
+  const k = col + '|' + op; const m = HALO[k] || (HALO[k] = new THREE.SpriteMaterial({ map: dotTex(), color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const sp = new THREE.Sprite(m); sp.scale.set(size, size, 1); return sp;
+}
 function makePsys(n, blending, size) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -848,7 +857,7 @@ function makePsys(n, blending, size) {
 function fxInit() {
   FX.sys = [makePsys(1600, THREE.AdditiveBlending, 0.45), makePsys(700, THREE.NormalBlending, 3.2)];
   FX.sys.forEach(s => R.scene.add(s.pts));
-  FX.debris = []; FX.tracers = []; FX.lights = []; FX.projs = new Map();
+  FX.debris = []; FX.tracers = []; FX.lights = []; FX.projs = new Map(); BALLS.length = 0;
   for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9040, 0, 26, 2); l.position.y = -50; R.scene.add(l); FX.lights.push({ l, t: 0, max: 0 }); }
   const tg = new THREE.BoxGeometry(1, 1, 1); tg.translate(0, 0, -0.5);
   for (let i = 0; i < 50; i++) { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; R.scene.add(m); FX.tracers.push({ m, t: 0 }); }
@@ -866,7 +875,14 @@ function flash(x, y, z, int = 3, t = 0.15, c = 0xff9040) {
   let best = FX.lights[0]; for (const L of FX.lights) if (L.t <= 0 || L.t < best.t) { best = L; if (L.t <= 0) break; }
   best.l.position.set(x, y, z); best.l.color.setHex(c); best.l.intensity = int; best.t = t; best.max = t; best.int = int;
 }
+const BALLS = [];
+function fireball(x, y, z, size) {
+  let b = BALLS.find(o => o.t <= 0); if (!b) { if (BALLS.length > 10) return; b = { s: new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex(), color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })), t: 0 }; R.scene.add(b.s); BALLS.push(b); }
+  if (!b.s.parent) R.scene.add(b.s);
+  b.s.position.set(x, y + 1, z); b.t = b.max = 0.55; b.size = size * 9; b.s.visible = true;
+}
 function explosion(x, y, z, size = 1) {
+  fireball(x, y, z, size);
   for (let i = 0; i < 50 * size; i++) { const a = rnd(Math.PI * 2), u = rnd(-1, 1), sp = rnd(4, 16) * size, k = Math.sqrt(1 - u * u); emit(0, x, y, z, Math.cos(a) * k * sp, Math.abs(u) * sp + 3, Math.sin(a) * k * sp, 1, rnd(0.35, 0.75), 0.15, rnd(0.3, 0.9), 12); }
   smoke(x, y, z, 14 * size, 4 * size, 0.18, 3); flash(x, y + 2, z, 6 * size, 0.45);
   for (let i = 0; i < 6 * size; i++) debris(x, y + 1, z, pick([0x3a3532, 0x2a2622, 0x6a3a1a]), rnd(0.3, 0.9));
@@ -906,6 +922,7 @@ function fxUpdate(dt) {
     if (d.smoke > 0) { d.smoke -= dt; if (Math.random() < 0.4) smoke(m.position.x, m.position.y, m.position.z, 1, 0.5, 0.15, 1.2); if (Math.random() < 0.3) sparks(m.position.x, m.position.y, m.position.z, 2, 4); }
     if (d.t <= 0) { R.scene.remove(m); FX.debris.splice(i, 1); }
   }
+  for (const b of BALLS) if (b.t > 0) { b.t -= dt; const f = 1 - b.t / b.max; b.s.scale.setScalar(b.size * (0.4 + f * 0.9)); b.s.material.opacity = Math.max(0, 1 - f * f); b.s.material.color.setRGB(1, 0.75 - f * 0.4, 0.35 - f * 0.3); if (b.t <= 0) b.s.visible = false; }
   for (const T of FX.tracers) if (T.t > 0) { T.t -= dt; T.m.material.opacity = Math.max(0, T.t / T.max); if (T.t <= 0) T.m.visible = false; }
   for (const L of FX.lights) if (L.t > 0) { L.t -= dt; L.l.intensity = Math.max(0, L.t / L.max) * L.int; if (L.t <= 0) L.l.intensity = 0; }
 }
@@ -914,7 +931,8 @@ const PROJ_G = new THREE.SphereGeometry(1, 8, 6);
 function projMesh(kind) {
   const col = { autocannon: 0xff5a3a, scatter: 0xff7a3a, rockets: 0xff9a3a, rail: 0xff2a6a, prock: 0xffd04a }[kind] || 0xff5a3a;
   const m = new THREE.Mesh(PROJ_G, glow(col)); const s = kind === 'rockets' || kind === 'prock' ? 0.35 : kind === 'rail' ? 0.3 : 0.22;
-  m.scale.set(s, s, kind === 'rail' ? 4 : kind === 'autocannon' ? 2.5 : 1.6); return m;
+  m.scale.set(s, s, kind === 'rail' ? 4 : kind === 'autocannon' ? 2.5 : 1.6);
+  const h = halo(col, 1, 0.9); h.scale.set(1.4 / s, 1.4 / s, 1); m.add(h); return m;
 }
 
 // ---------- game state ----------
@@ -936,7 +954,8 @@ function saveCfg() { try { localStorage.setItem(LOADKEY, JSON.stringify(CFG)); }
 function myInfo() { return { id: NET.myId, name: (CFG.name || 'Pilot').slice(0, 14), color: CFG.color, decal: CFG.decal, la: CFG.la, ra: CFG.ra, legs: CFG.legs, core: CFG.core }; }
 
 // ---------- local player ----------
-function maxHp(p) { return { la: p.la ? PARTS.arm[p.la].armor : 0, ra: p.ra ? PARTS.arm[p.ra].armor : 0, legs: PARTS.legs[p.legs].armor, core: PARTS.core[p.core].armor }; }
+function maxHp(p) { const t = G.titanMode && G.titan === p.id ? 5 : 1; const m = maxHp0(p); for (const k in m) m[k] *= t; return m; }
+function maxHp0(p) { return { la: p.la ? PARTS.arm[p.la].armor : 0, ra: p.ra ? PARTS.arm[p.ra].armor : 0, legs: PARTS.legs[p.legs].armor, core: PARTS.core[p.core].armor }; }
 function makeMe(info, idx) {
   const me = Object.assign({}, info, { x: -8 + (idx % 3) * 8, y: 0, z: 22 + Math.floor(idx / 3) * 7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.05, down: false, held: null, od: 0, heat: 0, ult: 0, cd: { la: 0, ra: 0 }, lock: 0, ground: true, stepD: 0, fuel: 100, boostCd: 0, dashT: 0, ventT: 0, bob: 0, alarmT: 0, rams: new Set() });
   me.max = maxHp(me); me.hp = Object.assign({}, me.max);
@@ -949,7 +968,7 @@ function sendInfo() { toHost({ t: 'info', p: { id: NET.myId, name: G.me.name, co
 
 const FWD = new THREE.Vector3(), TMP = new THREE.Vector3(), RAY = new THREE.Raycaster();
 function camFwd(out = FWD) { const me = G.me; out.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)); return out; }
-function eyeY(p) { return PARTS.legs[p.legs].eye; }
+function eyeY(p) { return PARTS.legs[p.legs].eye * (G.titanMode && G.titan === p.id ? TITAN_S : 1); }
 
 function updateMe(dt) {
   const me = G.me, K = G.keys, L = PARTS.legs[me.legs], C = PARTS.core[me.core];
@@ -967,7 +986,7 @@ function updateMe(dt) {
   if (busy) f = s = 0;
   const n = Math.hypot(f, s) || 1; f /= n; s /= n;
   const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
-  let sp = L.speed * (legsOk ? 1 : 0.5) * (me.od > 0 ? 1.2 : 1) * (me.held ? 0.85 : 1);
+  let sp = L.speed * (G.titan === me.id && G.titanMode ? 0.8 : 1) * (legsOk ? 1 : 0.5) * (me.od > 0 ? 1.2 : 1) * (me.held ? 0.85 : 1);
   // boost
   me.boostCd -= dt;
   const boost = K.ShiftLeft || K.ShiftRight;
@@ -1054,6 +1073,7 @@ function fireArm(side) {
   if (P.kind === 'melee') { if (arm) { arm.userData.kick = 0; arm.userData.swing = 1; } sfx('throw', 0.8); setTimeout(() => G.me && !G.me.down && meleeHit(P.dmg, P.reach, 'Wrecking Hammer', 20, 1), 170); return; }
   if (P.kind === 'hook') return grapple(side, P, mz, origin);
   flash(mz.x, mz.y, mz.z, 2.5, 0.06, P.col);
+  if (arm) { let mf = arm.userData.mf; if (!mf) { mf = halo(0xffd080, 2.2, 1); mf.position.set(0, 0, -3.1); arm.add(mf); arm.userData.mf = mf; } mf.visible = true; mf.material.color.setHex(P.col); mf.scale.setScalar(id === 'scatter' ? 3.2 : id === 'rail' ? 2.8 : 2); clearTimeout(arm.userData.mfT); arm.userData.mfT = setTimeout(() => mf.visible = false, 55); }
   sfx(id, 0.8);
   if (P.kind === 'proj') {
     const d = camFwd(new THREE.Vector3());
@@ -1081,7 +1101,7 @@ function fireArm(side) {
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
       let best = null, bd = 0.04;
-      const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: 1 });
+      const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
       for (const E of cands) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
         const ang = TMP.normalize().angleTo(d) - Math.atan(1.2 * E.s / dist) * 0.6; if (ang < bd) { bd = ang; best = E; }
@@ -1229,6 +1249,7 @@ function onClient(m) {
     case 'tolobby': if (!NET.host) backToLobby(); break;
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': G.score = m.s; break;
+    case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
   }
 }
 function applyPart(slot, part) {
@@ -1315,6 +1336,7 @@ function applySnap(m) {
     const [id] = s; if (id === NET.myId) continue; const v = G.rv.get(id); if (!v) continue;
     v.tx = s[1]; v.ty = s[2]; v.tz = s[3]; v.tyaw = s[4]; v.pitch = s[5]; v.down = !!s[6]; v.dead = s[6] === 2; v.held = s[7]; v.od = s[8]; v.fl = s[9]; v.spd = s[10]; v.hpf = s[11];
   }
+  if (m.ti !== undefined && !NET.host && m.ti !== G.titan && m.ti) onClient({ t: 'titan', id: m.ti });
   if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }
@@ -1358,7 +1380,7 @@ function viewsUpdate(dt) {
   }
   for (const v of G.rv.values()) {
     v.x = lerp(v.x, v.tx, k); v.y = lerp(v.y, v.ty, k); v.z = lerp(v.z, v.tz, k); v.yaw += angDiff(v.yaw, v.tyaw) * k;
-    v.M.root.position.set(v.x, v.y, v.z); v.M.root.rotation.set(v.down ? 0.5 : 0, v.yaw, 0);
+    v.M.root.position.set(v.x, v.y, v.z); v.M.root.rotation.set(v.down ? 0.5 : 0, v.yaw, 0); v.M.root.scale.setScalar(G.titanMode && G.titan === v.id ? TITAN_S : 1);
     if (!(v.fl & 4) && !v.M.crawl && !v.down) dropLegsM(v.M); else if ((v.fl & 4) && v.M.crawl) updateRemoteInfo(v.info);
     if (v.M.arms.la) v.M.arms.la.visible = !!(v.fl & 1); if (v.M.arms.ra) v.M.arms.ra.visible = !!(v.fl & 2);
     animMech(v.M, dt, v.down ? 0 : (v.spd || 0), G.t);
@@ -1393,7 +1415,7 @@ function hostMsg(from, m) {
       const st = stat(from);
       for (const [id, zone, dmg] of m.h) {
         if (typeof id === 'string' && id[0] === 'p') { damageProp(+id.slice(1), dmg, from); continue; }
-        if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
+        if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (G.titan === from ? 1.7 : 1) * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
         const E = H.en.get(id); if (!E) continue; st.dmg += dmg; damageEnemy(E, zone, dmg, from, m.w);
       }
       if (m.kbs) for (const [id, kx, kz] of m.kbs) { const E = H.en.get(id); if (E) { E.kx += kx / E.s; E.kz += kz / E.s; } }
@@ -1423,16 +1445,17 @@ function hostMsg(from, m) {
     case 'down': { const p = H.pl.get(from); if (p && p.down === 2) break; if (p && G.vs) { vsKill(p); p.down = 1; setTimeout(() => { p.down = 0; }, 3800); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } break; } if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down. Reboot them!`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
   }
 }
+function setTitan(id) { G.titan = id; emitAll({ t: 'titan', id }); const p = H.pl.get(id); if (p) feed2(`<b>${esc(p.name)}</b> is the TITAN`); }
 function vsKill(p) {
   stat(p.id).downs++;
-  const k = H.pl.get(p.lastBy);
-  if (k && k.id !== p.id) { stat(k.id).kills++; feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
+  const k = H.pl.get(p.lastBy), wasTitan = G.titanMode && G.titan === p.id;
+  if (wasTitan) setTitan(k && k.id !== p.id ? k.id : pick([...H.pl.keys()].filter(id => id !== p.id)) || p.id);
+  if (k && k.id !== p.id) { stat(k.id).kills += wasTitan ? 3 : 1; feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
   else feed2(`<b>${esc(p.name)}</b> scrapped themselves`);
   p.lastBy = null;
   // the victim drops one of their parts for the hunters
   const o = pick([['arm', p.la], ['arm', p.ra], ['legs', p.legs], ['core', p.core]].filter(x => x[1])); if (o) spawnPickup(o[0], o[1], p.x, p.z);
   const s = {}; for (const id of H.pl.keys()) s[id] = stat(id).kills; emitAll({ t: 'score', s });
-  if (k && stat(k.id).kills >= 10) finish(true, k.id);
 }
 function feed2(txt) { emitAll({ t: 'kill', txt }); }
 function emitAll(m) { toAll(m); onClient(m); }
@@ -1577,15 +1600,15 @@ function projStep(dt) {
       if (done) break;
       if (J.owner === 'e') {
         for (const p of H.pl.values()) {
-          if (p.down) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y;
-          if (dx * dx + dz * dz < 1.7 * 1.7 && h > 0 && h < 5.2) {
+          if (p.down) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1;
+          if (dx * dx + dz * dz < (1.7 * ts) ** 2 && h > 0 && h < 5.2 * ts) {
             const right = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
             const zone = h < 2.2 ? 'legs' : Math.abs(right) > 0.75 ? (right < 0 ? 'la' : 'ra') : 'core';
             hurtPlayer(p, J.dmg, zone, J.x - J.vx, J.z - J.vz); projEnd(J, J.splash > 0); done = true; break;
           }
         }
       } else {
-        if (G.vs) for (const p of H.pl.values()) { if (p.down || p.id === J.owner) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y; if (dx * dx + dz * dz < 2.9 && h > 0 && h < 5.2) { p.lastBy = J.owner; p.lastW = 'Rocket Pod'; hurtPlayer(p, J.dmg * 0.4, 'core', J.x, J.z); projEnd(J, true); done = true; break; } }
+        if (G.vs) for (const p of H.pl.values()) { if (p.down || p.id === J.owner) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1; if (dx * dx + dz * dz < 2.9 * ts * ts && h > 0 && h < 5.2 * ts) { p.lastBy = J.owner; p.lastW = 'Rocket Pod'; hurtPlayer(p, J.dmg * 0.4, 'core', J.x, J.z); projEnd(J, true); done = true; break; } }
         if (done) break;
         for (const E of H.en.values()) { const dx = J.x - E.x, dz = J.z - E.z, h = J.y - E.y; if (dx * dx + dz * dz < (1.7 * E.s) ** 2 && h > 0 && h < 5.5 * E.s) { damageEnemy(E, h < 2.3 * E.s ? 'legs' : 'core', J.dmg * 0.5, J.owner, 'Rocket Pod'); stat(J.owner).dmg += J.dmg; projEnd(J, true); done = true; break; } }
       }
@@ -1669,7 +1692,12 @@ function waveList(n, np) {
 }
 function wavesStep(dt) {
   if (H.over) return;
-  if (G.vs) { G.wstate = 'vs'; return; }
+  if (G.vs) {
+    G.wstate = 'vs'; G.wtimer -= dt;
+    if (G.titanMode && (!G.titan || !H.pl.has(G.titan))) setTitan(pick([...H.pl.keys()]));
+    if (G.wtimer <= 0) { let best = null; for (const id of H.pl.keys()) if (!best || stat(id).kills > stat(best).kills) best = id; finish(true, best); }
+    return;
+  }
   if (G.wstate === 'pre' || G.wstate === 'break' || G.wstate === 'clear') {
     G.wtimer -= dt;
     if (G.wtimer <= 0) { G.wave++; G.wstate = 'fight'; H.q = waveList(G.wave, H.np); H.spawnT = 0.5; emitAll({ t: 'wave', n: G.wave, st: 'fight' }); }
@@ -1708,7 +1736,7 @@ function buildSnap(full) {
   const e = [...H.en.values()].map(E => [E.id, E.type, +E.x.toFixed(2), +E.y.toFixed(2), +E.z.toFixed(2), +E.yaw.toFixed(2), (E.arms.la ? 1 : 0) | (E.arms.ra ? 2 : 0) | (E.hp.legs > 0 ? 4 : 0), +(E.hp.core / E.max.core).toFixed(2), E.s]);
   const p = []; for (const P of H.pr.values()) if (full || P.dirty || P.held) p.push([P.id, +P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2), +P.rx.toFixed(2), +P.ry.toFixed(2), +P.rz.toFixed(2), P.held || 0]);
   const pl = [...H.pl.values()].map(q => [q.id, q.x, q.y, q.z, q.yaw, q.pitch, q.down, q.held, q.od, q.fl, q.spd, q.hpf]);
-  return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length], full };
+  return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length], full, ti: G.titan };
 }
 function hostStep(dt) {
   wavesStep(dt); enemiesStep(dt); projStep(dt); propsStep(dt);
@@ -1749,7 +1777,8 @@ function hudUpdate(dt) {
   const hd = $('hdir'); if (G.t - G.lastHurt < 0.9 && G.hurtDir !== undefined) { hd.style.opacity = 1 - (G.t - G.lastHurt) / 0.9; hd.style.transform = `rotate(${(-(G.hurtDir) + me.yaw + Math.PI) }rad)`; } else hd.style.opacity = 0;
   hudT -= dt; if (hudT > 0) return; hudT = 0.08;
   let boss = null; for (const E of G.ev.values()) if (E.type === 'boss') boss = E;
-  $('boss').classList.toggle('hide', !boss); if (boss) $('bossbar').style.width = boss.hpf * 100 + '%';
+  let tf = null; if (G.titanMode && G.titan) tf = G.titan === NET.myId ? (me.hp.core / me.max.core) : (G.rv.get(G.titan) || {}).hpf;
+  $('boss').classList.toggle('hide', !boss && tf == null); $('boss').firstChild.textContent = boss ? 'JUGGERNAUT' : 'TITAN: ' + (G.titan === NET.myId ? 'YOU' : ((G.rv.get(G.titan) || {}).name || '')).toUpperCase(); if (boss || tf != null) $('bossbar').style.width = (boss ? boss.hpf : tf || 0) * 100 + '%';
   const col = (k) => { if (!me.max[k] || me.hp[k] <= 0) return '#3a1010'; const v = me.hp[k] / me.max[k]; return v > 0.6 ? '#3fd6c8' : v > 0.3 ? '#ffc21a' : '#ff3b2f'; };
   $('lC').setAttribute('fill', col('core')); $('lLA').setAttribute('fill', col('la')); $('lRA').setAttribute('fill', col('ra')); $('lLG').setAttribute('fill', col('legs'));
   const pc = k => me.max[k] ? Math.max(0, Math.round(me.hp[k] / me.max[k] * 100)) + '%' : '--';
@@ -1764,7 +1793,7 @@ function hudUpdate(dt) {
   for (const id of ['sL', 'sC', 'sR']) $(id).classList.toggle('flk', f < 0.25 && !me.down);
   $('xh').className = G.aimE ? 'lock' : '';
   // wave readout
-  if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; $('wv').textContent = 'SCRAPYARD · FIRST TO 10'; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
+  if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; const tl = Math.max(0, G.wtimer | 0); $('wv').textContent = (G.titanMode ? 'TITAN' : 'SCRAPYARD') + ` · ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
   $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : '';
     if (G.wstate !== 'fight') $('ws').textContent += ' · Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length]; }
@@ -1872,7 +1901,7 @@ function renderLobby() {
   $('plist').innerHTML = G.roster.map(p => `<li><i style="background:${PAINTCSS[p.color]}"></i>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}<small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`).join('');
   $('pcount').textContent = `${G.roster.length} / 6`;
   $('bStart').classList.toggle('hide', !NET.host); $('bMode').classList.toggle('hide', !NET.host);
-  const mode = G.lobbyMode || 'coop'; $('bMode').textContent = 'Mode: ' + (mode === 'vs' ? 'Versus Scrapyard' : 'Co-op Siege'); $('lmode').textContent = mode === 'vs' ? 'Versus Scrapyard: free-for-all, first to 10 scraps. Kills drop the victim\'s parts.' : 'Co-op Siege: hold out together against 10 waves and a boss.';
+  const mode = G.lobbyMode || 'coop'; $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = MODES[mode][1];
   $('lmsg').textContent = NET.host ? 'Share the code or the invite link. Start when your crew is in.' : 'Waiting for the host to start the match.';
   menuMechs(G.roster.length ? G.roster : [CFG]);
 }
@@ -1907,7 +1936,7 @@ function wireMenu() {
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
-  $('bMode').onclick = () => { if (!NET.host) return; H.mode = H.mode === 'vs' ? 'coop' : 'vs'; lobbyBroadcast(); };
+  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'coop' }[H.mode || 'coop']; lobbyBroadcast(); };
   $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
   $('bAgain').onclick = () => {
@@ -1938,7 +1967,7 @@ function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed);
   fxInit();
-  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs'; G.score = {};
+  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {}; if (G.vs) G.wtimer = VS_TIME;
   for (const p of m.props) addPropView(p);
   const idx = m.roster.findIndex(p => p.id === NET.myId);
   const mine = m.roster[idx] || myInfo();
@@ -1950,7 +1979,7 @@ function startMatch(m, already) {
   G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
   seedCracks(); R.fit(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
-  setTimeout(() => { if (G.mode === 'game') { if (G.vs) banner('SCRAPYARD', 'First pilot to 10 scraps wins. Kills drop parts', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
+  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner('SCRAPYARD', '20 minutes. Most scraps wins. Kills drop parts', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function backToLobby() {
   cleanupMatch(); G.mode = 'lobby'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
@@ -1961,7 +1990,7 @@ function gameOver(m) {
   $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   $('otitle').textContent = m.vs ? (m.winner || 'NOBODY').toUpperCase() + ' WINS' : m.win ? 'YARD HELD' : 'SCRAPPED';
-  $('osub').textContent = m.vs ? 'First to 10 scraps in the Scrapyard.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew held out until wave ${m.wave}.`;
+  $('osub').textContent = m.vs ? 'Most scraps when the 20 minutes ran out.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew held out until wave ${m.wave}.`;
   $('awards').innerHTML = m.aw.map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   $('ostats').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--hz)"><th align="left">Pilot</th><th>Kills</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${m.rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(v => `<td align="center">${v}</td>`).join('')}</tr>`).join('')}</table>`;
   $('over').classList.remove('hide');
