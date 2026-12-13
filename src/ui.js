@@ -186,7 +186,11 @@ function wireMenu() {
   $('bMode').onclick = () => { if (!NET.host) return; H.mode = H.mode === 'vs' ? 'coop' : 'vs'; lobbyBroadcast(); };
   $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
-  $('bAgain').onclick = () => toMenu();
+  $('bAgain').onclick = () => {
+    if (!NET.online) return toMenu();
+    if (NET.host) { H.over = false; for (const p of H.pl.values()) p.down = 0; toAll({ t: 'tolobby' }); backToLobby(); lobbyBroadcast(); }
+    else { toHost({ t: 'bye' }); toMenu(); }
+  };
   const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z0-9]{5}$/.test(h)) { $('code').value = h; msg('Invite found. Pick your loadout, then press Join.'); }
 }
 
@@ -223,7 +227,13 @@ function startMatch(m, already) {
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
   setTimeout(() => { if (G.mode === 'game') { if (G.vs) banner('SCRAPYARD', 'First pilot to 10 scraps wins. Kills drop parts', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
+function backToLobby() {
+  cleanupMatch(); G.mode = 'lobby'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
+  $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderGarage(); renderLobby();
+}
 function gameOver(m) {
+  $('bAgain').textContent = !NET.online ? 'Back to garage' : NET.host ? 'Back to lobby with this crew' : 'Leave room';
+  $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   $('otitle').textContent = m.vs ? (m.winner || 'NOBODY').toUpperCase() + ' WINS' : m.win ? 'YARD HELD' : 'SCRAPPED';
   $('osub').textContent = m.vs ? 'First to 10 scraps in the Scrapyard.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew went down on wave ${m.wave} of ${WAVES}.`;
