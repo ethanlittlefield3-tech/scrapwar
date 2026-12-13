@@ -42,7 +42,8 @@ function hudUpdate(dt) {
   // wave readout
   if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; $('wv').textContent = 'SCRAPYARD · FIRST TO 10'; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave} / ${WAVES}` : 'GET READY';
-  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
+  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : '';
+    if (G.wstate !== 'fight') $('ws').textContent += ' · Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length]; }
   radar();
 }
 function radar() {
@@ -68,6 +69,17 @@ function tagsUpdate() {
     v.tag.style.left = ((v3.x + 1) / 2 * w) + 'px'; v.tag.style.top = ((1 - v3.y) / 2 * h) + 'px';
     const t = esc(v.name) + (v.down ? '<em>DOWN: hold E near them</em>' : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
   }
+}
+const EBARS = [];
+function enemyBars() {
+  const v3 = new THREE.Vector3(), w = innerWidth, h = innerHeight, me = G.me; let n = 0;
+  const list = [...G.ev.values()].filter(E => E.hpf < 0.999 && E.type !== 'boss').map(E => [E, Math.hypot(E.x - me.x, E.z - me.z)]).filter(a => a[1] < 70).sort((a, b) => a[1] - b[1]).slice(0, 8);
+  for (const [E, d] of list) {
+    v3.set(E.x, E.y + 5.6 * E.s, E.z).project(R.cam); if (v3.z > 1 || Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1) continue;
+    let b = EBARS[n]; if (!b) { b = document.createElement('div'); b.className = 'eb'; b.innerHTML = '<i></i>'; $('tags').appendChild(b); EBARS[n] = b; }
+    b.style.display = ''; b.style.left = ((v3.x + 1) / 2 * w) + 'px'; b.style.top = ((1 - v3.y) / 2 * h) + 'px'; b.style.width = Math.max(24, 70 - d) + 'px'; b.firstChild.style.width = E.hpf * 100 + '%'; n++;
+  }
+  for (let i = n; i < EBARS.length; i++) EBARS[i].style.display = 'none';
 }
 function feed(html) { const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); while ($('feed').children.length > 6) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 6200); }
 let bannerTO;
@@ -159,13 +171,13 @@ function wireMenu() {
   $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['Q', 'Overdrive when the meter is full'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   $('bHost').onclick = () => {
-    audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open the game from its public link to host a room.');
+    audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
     msg('Opening a room...'); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.onPeerLeave = id => { H.pl.delete(id); if (G.mode === 'game') emitAll({ t: 'gone', id }); else lobbyBroadcast(); };
-    hostRoom((err) => { if (err) return msg('Could not open a room: ' + err); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+    hostRoom((err) => { if (err) return msg('Could not open a room (' + err + '). If you are inside Claude, open ' + PUBLIC_URL + ' to play together.'); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
   const join = () => {
     audioInit(); const code = $('code').value.trim().toUpperCase(); if (code.length !== 5) return msg('Room codes have 5 letters.');
-    if (!netSupported()) return msg('Multiplayer is off on this page. Open the game from its public link to join a room.');
+    if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to join a room.');
     msg('Joining ' + code + '...'); NET.onClientMsg = onClient; NET.onClose = () => { if (G.mode !== 'menu') { toMenu(); msg('The host left, so the match ended.'); } };
     joinRoom(code, err => { if (err) { netLeave(); return msg(err); } G.mode = 'lobby'; toHost({ t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
@@ -188,6 +200,7 @@ function hostStart() {
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
+  for (const b of EBARS) b.style.display = 'none';
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
   G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null;
@@ -270,7 +283,7 @@ function frame(now) {
     if (G.me && G.mode === 'game') updateMe(dt);
     if (NET.host) hostStep(dt);
     viewsUpdate(dt); fxUpdate(dt);
-    if (G.me) { hudUpdate(dt); tagsUpdate(); }
+    if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); }
     R.r.render(R.scene, R.cam);
   } else menuRender(dt);
 }

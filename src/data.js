@@ -35,7 +35,7 @@ const ENEMIES = {
 // damage enemy weapons deal to players, per projectile
 const EDMG = { autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
 const ESPEED = { autocannon: 58, scatter: 52, rockets: 30, rail: 190 };
-const EREST = { autocannon: 0.42, scatter: 1.9, rockets: 2.8, rail: 4.2 };
+const EREST = { autocannon: 0.55, scatter: 1.9, rockets: 2.8, rail: 4.2 };
 
 const PROPS = {
   car: { hp: 130, r: 2.0, mass: 2, grab: true, boom: 7, bdmg: 55, h: 1.5 },
@@ -47,6 +47,8 @@ const PROPS = {
 };
 
 const WAVES = 10;
+const PUBLIC_URL = 'https://ethanlittlefield3-tech.github.io/scrapwar/';
+const TIPS = ['Shoot the glowing chest vent for triple damage', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not'];
 const ARENA = 72; // half size
 
 // ---------- utils ----------

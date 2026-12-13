@@ -255,7 +255,7 @@ function onClient(m) {
     case 'over': gameOver(m); break;
     case 'gone': { const v = G.rv.get(m.id); if (v) { disposeMech(v.M); v.tag.remove(); G.rv.delete(m.id); feed(`<b>${esc(v.name)}</b> left the yard`); } break; }
     case 'ult': if (me) me.ult = Math.min(100, me.ult + m.a * PARTS.core[me.core].ult); break;
-    case 'full': break;
+    case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': G.score = m.s; break;
   }
 }

@@ -4,7 +4,8 @@ function hostMsg(from, m) {
     case 'hello': case 'info': {
       const p = Object.assign({}, m.p, { id: from });
       const ex = H.pl.get(from);
-      if (!ex && G.mode === 'game') { toOne(from, { t: 'full', msg: 'Match already running. Wait for the next one.' }); return; }
+      if (!ex && G.mode === 'game') { toOne(from, { t: 'full', msg: 'That room is mid-match. Try again when it ends.' }); return; }
+      if (!ex && H.pl.size >= 6) { toOne(from, { t: 'full', msg: 'That room is full: 6 pilots max.' }); return; }
       if (ex) Object.assign(ex, p); else H.pl.set(from, Object.assign(p, { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 }));
       if (G.mode === 'game') emitAll({ t: 'pinfo', p }); else lobbyBroadcast();
       break;
@@ -220,7 +221,7 @@ function enemyFire(E, side, tgt) {
   const d = Math.hypot(tgt.x - ox, tgt.z - oz), inac = id === 'rail' ? 0.3 : clamp(d / 25, 0.6, 2.4);
   const tx = tgt.x + rnd(-inac, inac), ty = tgt.y + 2.6 + rnd(-inac, inac) * 0.6, tz = tgt.z + rnd(-inac, inac);
   const sp = ESPEED[id], dx = tx - ox, dy = ty - oy, dz = tz - oz, L = Math.hypot(dx, dy, dz);
-  const bossM = E.type === 'boss' ? 1.6 : 1, dmg = EDMG[id] * bossM * (1 + 0.05 * (G.wave - 1));
+  const bossM = E.type === 'boss' ? 1.6 : 1, dmg = EDMG[id] * bossM * (0.72 + 0.06 * (G.wave - 1));
   const n = id === 'scatter' ? 4 : 1;
   for (let i = 0; i < n; i++) { const j = id === 'scatter' ? 0.09 : 0; spawnProj(id, ox, oy, oz, (dx / L + rnd(-j, j)) * sp, (dy / L + rnd(-j, j) * 0.5) * sp, (dz / L + rnd(-j, j)) * sp, 'e', dmg, id === 'rockets' ? 5 : 0); }
 }

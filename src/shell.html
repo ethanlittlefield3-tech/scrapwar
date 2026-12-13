@@ -126,7 +126,8 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
 #pause{position:absolute;inset:0;display:grid;place-items:center;background:#0008;pointer-events:auto}
 #pause .box{background:#1b1d20;border-top:3px solid var(--hz);padding:18px 22px;border-radius:8px;width:min(420px,90vw)}
 #pause label{display:block;margin:10px 0}#pause input{width:100%;accent-color:var(--hz)}
-#tags div{position:absolute;transform:translate(-50%,-100%);font-size:13px;font-weight:700;text-shadow:0 1px 3px #000;white-space:nowrap}
+#tags .eb{position:absolute;height:5px;background:#300;border:1px solid #000a;transform:translate(-50%,-100%)}#tags .eb i{display:block;height:100%;background:#ff5a3a}
+#tags div:not(.eb){position:absolute;transform:translate(-50%,-100%);font-size:13px;font-weight:700;text-shadow:0 1px 3px #000;white-space:nowrap}
 #tags div em{display:block;font-style:normal;color:var(--hz);font-size:12px;text-align:center}
 #help{position:absolute;left:14px;top:12px;font-size:12px;color:#ddd;background:#0008;padding:6px 9px;border-radius:6px;line-height:1.5}
 #help kbd{font:inherit;color:var(--hz)}

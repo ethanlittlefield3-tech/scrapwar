@@ -126,7 +126,8 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
 #pause{position:absolute;inset:0;display:grid;place-items:center;background:#0008;pointer-events:auto}
 #pause .box{background:#1b1d20;border-top:3px solid var(--hz);padding:18px 22px;border-radius:8px;width:min(420px,90vw)}
 #pause label{display:block;margin:10px 0}#pause input{width:100%;accent-color:var(--hz)}
-#tags div{position:absolute;transform:translate(-50%,-100%);font-size:13px;font-weight:700;text-shadow:0 1px 3px #000;white-space:nowrap}
+#tags .eb{position:absolute;height:5px;background:#300;border:1px solid #000a;transform:translate(-50%,-100%)}#tags .eb i{display:block;height:100%;background:#ff5a3a}
+#tags div:not(.eb){position:absolute;transform:translate(-50%,-100%);font-size:13px;font-weight:700;text-shadow:0 1px 3px #000;white-space:nowrap}
 #tags div em{display:block;font-style:normal;color:var(--hz);font-size:12px;text-align:center}
 #help{position:absolute;left:14px;top:12px;font-size:12px;color:#ddd;background:#0008;padding:6px 9px;border-radius:6px;line-height:1.5}
 #help kbd{font:inherit;color:var(--hz)}
@@ -294,7 +295,7 @@ const ENEMIES = {
 // damage enemy weapons deal to players, per projectile
 const EDMG = { autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
 const ESPEED = { autocannon: 58, scatter: 52, rockets: 30, rail: 190 };
-const EREST = { autocannon: 0.42, scatter: 1.9, rockets: 2.8, rail: 4.2 };
+const EREST = { autocannon: 0.55, scatter: 1.9, rockets: 2.8, rail: 4.2 };
 
 const PROPS = {
   car: { hp: 130, r: 2.0, mass: 2, grab: true, boom: 7, bdmg: 55, h: 1.5 },
@@ -306,6 +307,8 @@ const PROPS = {
 };
 
 const WAVES = 10;
+const PUBLIC_URL = 'https://ethanlittlefield3-tech.github.io/scrapwar/';
+const TIPS = ['Shoot the glowing chest vent for triple damage', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not'];
 const ARENA = 72; // half size
 
 // ---------- utils ----------
@@ -1109,7 +1112,7 @@ function onClient(m) {
     case 'over': gameOver(m); break;
     case 'gone': { const v = G.rv.get(m.id); if (v) { disposeMech(v.M); v.tag.remove(); G.rv.delete(m.id); feed(`<b>${esc(v.name)}</b> left the yard`); } break; }
     case 'ult': if (me) me.ult = Math.min(100, me.ult + m.a * PARTS.core[me.core].ult); break;
-    case 'full': break;
+    case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': G.score = m.s; break;
   }
 }
@@ -1240,7 +1243,8 @@ function hostMsg(from, m) {
     case 'hello': case 'info': {
       const p = Object.assign({}, m.p, { id: from });
       const ex = H.pl.get(from);
-      if (!ex && G.mode === 'game') { toOne(from, { t: 'full', msg: 'Match already running. Wait for the next one.' }); return; }
+      if (!ex && G.mode === 'game') { toOne(from, { t: 'full', msg: 'That room is mid-match. Try again when it ends.' }); return; }
+      if (!ex && H.pl.size >= 6) { toOne(from, { t: 'full', msg: 'That room is full: 6 pilots max.' }); return; }
       if (ex) Object.assign(ex, p); else H.pl.set(from, Object.assign(p, { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 }));
       if (G.mode === 'game') emitAll({ t: 'pinfo', p }); else lobbyBroadcast();
       break;
@@ -1456,7 +1460,7 @@ function enemyFire(E, side, tgt) {
   const d = Math.hypot(tgt.x - ox, tgt.z - oz), inac = id === 'rail' ? 0.3 : clamp(d / 25, 0.6, 2.4);
   const tx = tgt.x + rnd(-inac, inac), ty = tgt.y + 2.6 + rnd(-inac, inac) * 0.6, tz = tgt.z + rnd(-inac, inac);
   const sp = ESPEED[id], dx = tx - ox, dy = ty - oy, dz = tz - oz, L = Math.hypot(dx, dy, dz);
-  const bossM = E.type === 'boss' ? 1.6 : 1, dmg = EDMG[id] * bossM * (1 + 0.05 * (G.wave - 1));
+  const bossM = E.type === 'boss' ? 1.6 : 1, dmg = EDMG[id] * bossM * (0.72 + 0.06 * (G.wave - 1));
   const n = id === 'scatter' ? 4 : 1;
   for (let i = 0; i < n; i++) { const j = id === 'scatter' ? 0.09 : 0; spawnProj(id, ox, oy, oz, (dx / L + rnd(-j, j)) * sp, (dy / L + rnd(-j, j) * 0.5) * sp, (dz / L + rnd(-j, j)) * sp, 'e', dmg, id === 'rockets' ? 5 : 0); }
 }
@@ -1626,7 +1630,8 @@ function hudUpdate(dt) {
   // wave readout
   if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; $('wv').textContent = 'SCRAPYARD · FIRST TO 10'; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave} / ${WAVES}` : 'GET READY';
-  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
+  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : '';
+    if (G.wstate !== 'fight') $('ws').textContent += ' · Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length]; }
   radar();
 }
 function radar() {
@@ -1652,6 +1657,17 @@ function tagsUpdate() {
     v.tag.style.left = ((v3.x + 1) / 2 * w) + 'px'; v.tag.style.top = ((1 - v3.y) / 2 * h) + 'px';
     const t = esc(v.name) + (v.down ? '<em>DOWN: hold E near them</em>' : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
   }
+}
+const EBARS = [];
+function enemyBars() {
+  const v3 = new THREE.Vector3(), w = innerWidth, h = innerHeight, me = G.me; let n = 0;
+  const list = [...G.ev.values()].filter(E => E.hpf < 0.999 && E.type !== 'boss').map(E => [E, Math.hypot(E.x - me.x, E.z - me.z)]).filter(a => a[1] < 70).sort((a, b) => a[1] - b[1]).slice(0, 8);
+  for (const [E, d] of list) {
+    v3.set(E.x, E.y + 5.6 * E.s, E.z).project(R.cam); if (v3.z > 1 || Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1) continue;
+    let b = EBARS[n]; if (!b) { b = document.createElement('div'); b.className = 'eb'; b.innerHTML = '<i></i>'; $('tags').appendChild(b); EBARS[n] = b; }
+    b.style.display = ''; b.style.left = ((v3.x + 1) / 2 * w) + 'px'; b.style.top = ((1 - v3.y) / 2 * h) + 'px'; b.style.width = Math.max(24, 70 - d) + 'px'; b.firstChild.style.width = E.hpf * 100 + '%'; n++;
+  }
+  for (let i = n; i < EBARS.length; i++) EBARS[i].style.display = 'none';
 }
 function feed(html) { const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); while ($('feed').children.length > 6) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 6200); }
 let bannerTO;
@@ -1743,13 +1759,13 @@ function wireMenu() {
   $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['Q', 'Overdrive when the meter is full'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   $('bHost').onclick = () => {
-    audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open the game from its public link to host a room.');
+    audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
     msg('Opening a room...'); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.onPeerLeave = id => { H.pl.delete(id); if (G.mode === 'game') emitAll({ t: 'gone', id }); else lobbyBroadcast(); };
-    hostRoom((err) => { if (err) return msg('Could not open a room: ' + err); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+    hostRoom((err) => { if (err) return msg('Could not open a room (' + err + '). If you are inside Claude, open ' + PUBLIC_URL + ' to play together.'); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
   const join = () => {
     audioInit(); const code = $('code').value.trim().toUpperCase(); if (code.length !== 5) return msg('Room codes have 5 letters.');
-    if (!netSupported()) return msg('Multiplayer is off on this page. Open the game from its public link to join a room.');
+    if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to join a room.');
     msg('Joining ' + code + '...'); NET.onClientMsg = onClient; NET.onClose = () => { if (G.mode !== 'menu') { toMenu(); msg('The host left, so the match ended.'); } };
     joinRoom(code, err => { if (err) { netLeave(); return msg(err); } G.mode = 'lobby'; toHost({ t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
@@ -1772,6 +1788,7 @@ function hostStart() {
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
+  for (const b of EBARS) b.style.display = 'none';
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
   G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null;
@@ -1854,7 +1871,7 @@ function frame(now) {
     if (G.me && G.mode === 'game') updateMe(dt);
     if (NET.host) hostStep(dt);
     viewsUpdate(dt); fxUpdate(dt);
-    if (G.me) { hudUpdate(dt); tagsUpdate(); }
+    if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); }
     R.r.render(R.scene, R.cam);
   } else menuRender(dt);
 }
