@@ -2392,7 +2392,7 @@ function updateMe(dt) {
   if ((me.hp.core / me.max.core < 0.3 || me.heat > C.heatCap * 0.85) && me.alarmT <= 0 && !me.down) { sfx('alarm', 0.6); me.alarmT = 1.8; }
   // send state
   G.sendT -= dt;
-  if (G.sendT <= 0) { G.sendT = 0.05; toHost({ t: 'st', s: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +me.yaw.toFixed(3), +me.pitch.toFixed(3), me.dead ? 2 : me.down ? 1 : 0, me.held || 0, me.od > 0 ? 1 : 0, (me.hp.la > 0 ? 1 : 0) | (me.hp.ra > 0 ? 2 : 0) | (me.hp.legs > 0 ? 4 : 0), +hs.toFixed(1), +(me.hp.core / me.max.core).toFixed(2)] }); }
+  if (G.sendT <= 0) { G.sendT = 0.05; toHost({ t: 'st', s: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +me.yaw.toFixed(3), +me.pitch.toFixed(3), me.dead ? 2 : me.down ? 1 : 0, me.held || 0, me.od > 0 ? 1 : 0, (me.hp.la > 0 ? 1 : 0) | (me.hp.ra > 0 ? 2 : 0) | (me.hp.legs > 0 ? 4 : 0) | (me.shieldUp === 'la' ? 8 : me.shieldUp === 'ra' ? 16 : 0), +hs.toFixed(1), +(me.hp.core / me.max.core).toFixed(2)] }); }
   fcTail(dt);
 }
 
@@ -2496,7 +2496,7 @@ function flame(P, mz, o) {
   for (const Q of G.pv.values()) if (Q.id !== me.held && !Q.held && Q.type !== 'pillar' && inCone(Q.x, Q.y + 1, Q.z, PROPS[Q.type].r)) h.push(['p' + Q.id, 'prop', P.dmg * 0.5]);
   if (h.length) toHost({ t: 'hit', w: P.name, h });
   if (any && G.flameN % 3 === 0) hitMark(false);
-  if (G.flameN % 4 === 0) { const e = o.clone().addScaledVector(d, P.range * 0.7); toHost({ t: 'tr', a: [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1), +e.x.toFixed(1), +e.y.toFixed(1), +e.z.toFixed(1), P.col, 0.45] }); }
+  if (G.flameN % 3 === 0) { const e = o.clone().addScaledVector(d, P.range * 0.7); toHost({ t: 'tr', k: 'f', a: [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1), +e.x.toFixed(1), +e.y.toFixed(1), +e.z.toFixed(1), P.col, 0.45] }); }
 }
 // close-range smash in front of the cockpit: hammer swings and the shoulder bash
 function meleeHit(dmg, reach, wname, kbF, big) {
@@ -2613,7 +2613,7 @@ function onClient(m) {
     case 's': if (G.mode === 'game') applySnap(m); break;
     case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
     case 'px': { const v = G.jv.get(m.id); if (v) { R.scene.remove(v.m); G.jv.delete(m.id); } if (m.b) explosion(m.x, m.y, m.z, m.b); else sparks(m.x, m.y, m.z, 6, 6); break; }
-    case 'tr': if (m.from !== NET.myId) { const a = m.a; tracer(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], 0.07); sfxAt('autocannon', a[0], a[2], 0.3); } break;
+    case 'tr': if (m.from !== NET.myId) { const a = m.a; if (m.k === 'f') { for (let i = 0; i < 14; i++) { const f = rnd(0.25, 1), L = Math.hypot(a[3] - a[0], a[4] - a[1], a[5] - a[2]) || 1, sp = rnd(13, 20); emit(i % 3 ? 0 : 1, a[0], a[1], a[2], (a[3] - a[0]) / L * sp + rnd(-2.5, 2.5), (a[4] - a[1]) / L * sp + rnd(-1, 2), (a[5] - a[2]) / L * sp + rnd(-2.5, 2.5), 1, rnd(0.35, 0.65), 0.1, rnd(0.4, 0.7) * f + 0.2, -2); } if (Math.random() < 0.6) sfxAt('flamer', a[0], a[2], 0.45); } else { tracer(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], 0.07); sfxAt('autocannon', a[0], a[2], 0.3); } } break;
     case 'boom': explosion(m.x, m.y, m.z, m.s); break;
     case 'dust': dust(m.x, m.z, m.n || 12, m.s || 3); if (m.shake && me) FX.shake = Math.max(FX.shake, m.shake / (1 + Math.hypot(m.x - me.x, m.z - me.z) / 25)); if (m.snd) sfxAt('step', m.x, m.z, 1.2); break;
     case 'limb': { const E = G.ev.get(m.id); if (E) dropLimb(E, m.side); break; }
@@ -2761,7 +2761,7 @@ function viewsUpdate(dt) {
     if (P.held) {
       const h = P.held === NET.myId ? G.me : (G.rv.get(P.held) || G.ev.get(+String(P.held).slice(1)));
       if (h) {
-        if (P.held === NET.myId) { const [x, y, z] = heldPose(h.x, h.y, h.z, h.yaw, P.type); P.x = x; P.y = y - 0.3; P.z = z; P.m.rotation.set(0, h.yaw, 0); }
+        if (P.held === NET.myId) { const [x, y, z] = heldPose(h.x, h.y, h.z, h.yaw, P.type); P.x = x - Math.sin(h.yaw) * 0.8; P.y = y - 0.85; P.z = z - Math.cos(h.yaw) * 0.8; P.m.rotation.set(0, h.yaw, 0); }
         else { P.x = lerp(P.x, P.tx, k); P.y = lerp(P.y, P.ty, k); P.z = lerp(P.z, P.tz, k); P.m.rotation.set(P.rx, P.ry, P.rz); }
         P.m.position.set(P.x, P.y, P.z); continue;
       }
@@ -2774,6 +2774,7 @@ function viewsUpdate(dt) {
     v.M.root.position.set(v.x, v.y, v.z); v.M.root.rotation.set(v.down ? 0.5 : 0, v.yaw, 0); v.M.root.scale.setScalar(G.titanMode && G.titan === v.id ? TITAN_S : 1);
     if (!(v.fl & 4) && !v.M.crawl && !v.down) dropLegsM(v.M); else if ((v.fl & 4) && v.M.crawl) updateRemoteInfo(v.info);
     if (v.M.arms.la) v.M.arms.la.visible = !!(v.fl & 1); if (v.M.arms.ra) v.M.arms.ra.visible = !!(v.fl & 2);
+    for (const s of ['la', 'ra']) { const A = v.M.arms[s]; if (!A) continue; const U = A.userData; if (!U.bp) U.bp = A.position.clone(); U.r = lerp(U.r || 0, v.fl & (s === 'la' ? 8 : 16) ? 1 : 0, Math.min(1, dt * 10)); if (U.r > 0.001 || U.r0) { A.position.set(U.bp.x * (1 - 0.45 * U.r), U.bp.y + 0.2 * U.r, U.bp.z - 0.8 * U.r); U.r0 = U.r > 0.001; } }
     animMech(v.M, dt, v.down ? 0 : (v.spd || 0), G.t);
     if (v.down && Math.random() < 0.2) { smoke(v.x, v.y + 2, v.z, 1, 0.5, 0.15, 1.5); if (Math.random() < 0.2) sparks(v.x, v.y + 2.5, v.z, 3, 4); }
   }
