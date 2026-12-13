@@ -1,4 +1,6 @@
 // ---------- effects: particles, debris, tracers, flashes ----------
+const QL = { low: { pr: 0.75, sh: false, map: 512, deb: 35, part: 0.45 }, med: { pr: 1, sh: true, map: 1024, deb: 70, part: 0.75 }, high: { pr: 1.6, sh: true, map: 2048, deb: 110, part: 1 } };
+let QCUR = 'high';
 const FX = { sys: [], debris: [], tracers: [], lights: [], shake: 0 };
 function makePsys(n, blending, size) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -18,6 +20,7 @@ function fxInit() {
   for (let i = 0; i < 50; i++) { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; R.scene.add(m); FX.tracers.push({ m, t: 0 }); }
 }
 function emit(si, x, y, z, vx, vy, vz, r, g, b, life, grav = 0) {
+  if (QCUR !== 'high' && Math.random() > QL[QCUR].part) return;
   const s = FX.sys[si], i = s.i; s.i = (s.i + 1) % s.n;
   s.pos[i * 3] = x; s.pos[i * 3 + 1] = y; s.pos[i * 3 + 2] = z; s.vel[i * 3] = vx; s.vel[i * 3 + 1] = vy; s.vel[i * 3 + 2] = vz;
   s.base[i * 3] = r; s.base[i * 3 + 1] = g; s.base[i * 3 + 2] = b; s.life[i] = life; s.max[i] = life; s.grav[i] = grav;
@@ -38,7 +41,7 @@ function explosion(x, y, z, size = 1) {
 }
 const DEB_G = new THREE.BoxGeometry(1, 1, 1);
 function debris(x, y, z, col, s, vx, vy, vz, mesh) {
-  if (FX.debris.length > 110) { const o = FX.debris.shift(); R.scene.remove(o.m); }
+  if (FX.debris.length > QL[QCUR].deb) { const o = FX.debris.shift(); R.scene.remove(o.m); }
   const m = mesh || new THREE.Mesh(DEB_G, mat(col)); if (!mesh) m.scale.set(s, s * rnd(0.4, 1), s * rnd(0.5, 1.4)); m.castShadow = true;
   m.position.set(x, y, z); R.scene.add(m);
   FX.debris.push({ m, vx: vx ?? rnd(-9, 9), vy: vy ?? rnd(5, 14), vz: vz ?? rnd(-9, 9), rx: rnd(-8, 8), rz: rnd(-8, 8), t: 6, smoke: mesh ? 1.5 : 0 });

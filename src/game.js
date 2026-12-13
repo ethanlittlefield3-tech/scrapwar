@@ -88,6 +88,7 @@ function updateMe(dt) {
     me.cd[side] -= dt;
     const trig = side === 'la' ? (G.mouse.l || K.KeyJ) : (G.mouse.r || K.KeyK);
     if (trig && me.held && side === 'la') { if (!G.throwLatch) throwHeld(); G.throwLatch = true; continue; }
+    if (trig && me.held && side === 'ra') { dropHeld(); G.mouse.r = false; continue; }
     if (!trig && side === 'la') G.throwLatch = false;
     if (trig && !me.held && !busy && me[side] && me.hp[side] > 0 && me.cd[side] <= 0 && me.lock <= 0) fireArm(side);
   }
@@ -256,7 +257,7 @@ function updateInteract(dt) {
   let txt = '';
   if (it.kind === 'rev') txt = `Hold <kbd>E</kbd> to reboot ${esc(it.name)}`;
   if (it.kind === 'scav') { const slot = SLOTKIND[it.slot] === 'arm' ? armForPart() : it.slot; it.slot2 = slot; txt = `Hold <kbd>E</kbd> to bolt on ${esc(partName(it.slot, it.part))} <small>(${{ la: 'left arm', ra: 'right arm', legs: 'legs', core: 'core' }[slot]}, full repair)</small>`; }
-  if (it.kind === 'throw') txt = `<kbd>Click</kbd> or <kbd>E</kbd> to throw · <kbd>F</kbd> to drop`;
+  if (it.kind === 'throw') txt = `<kbd>Click</kbd> or <kbd>E</kbd> to throw · <kbd>Right-click</kbd> to drop`;
   if (it.kind === 'grab') txt = `<kbd>E</kbd> to pick up the ${it.type} as a shield`;
   if ($('ptx')._h !== txt) { $('ptx').innerHTML = txt; $('ptx')._h = txt; }
   $('prog').style.display = G.hold ? '' : 'none';

@@ -56,7 +56,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
 .big{display:block;width:100%;padding:13px;margin:8px 0 0;border:0;border-radius:8px;background:var(--hz);color:#1a1205;font-family:"Russo One",system-ui;font-size:18px}
 .big.alt{background:#2a2d31;color:var(--ink)}
 .big:disabled{opacity:.5;cursor:default}
-.sets{display:grid;gap:4px}.sets label{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;font-size:14px;color:#d8cfc5}.sets input{accent-color:var(--hz);width:100%}
+.sets{display:grid;gap:4px}.sets label{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;font-size:14px;color:#d8cfc5}.sets input{accent-color:var(--hz);width:100%}select{font:inherit;font-size:15px;background:#0c0d0e;color:var(--ink);border:2px solid #3a3e44;border-radius:6px;padding:6px 8px;width:100%}
 #keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:14px;color:#d8cfc5;margin:0}
 #keys kbd{font:inherit;color:var(--hz);white-space:nowrap}
 #msg{min-height:1.4em;color:var(--hz);margin-top:8px;font-size:14px}
@@ -170,7 +170,8 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
       <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" id="code" maxlength="5" placeholder="Room code" autocomplete="off" style="text-transform:uppercase"><button class="big alt" id="bJoin" style="width:auto;margin:0;padding:10px 16px">Join</button></div>
       <div id="msg"></div>
       <h2>SETTINGS</h2>
-      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label></div>
+      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label><label>Graphics<select id="qual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label></div>
+      <button class="big alt" id="bFull">Fullscreen (F)</button>
       <h2>CONTROLS</h2>
       <dl id="keys"></dl>
     </div>
@@ -207,7 +208,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   <div id="xh"></div><div id="hit"></div>
   <div id="top"><div class="w" id="wv">WAVE 1</div><div class="s" id="ws"></div></div>
   <div id="feed"></div>
-  <div id="help"><kbd>Mouse</kbd> aim · <kbd>L/R click</kbd> fire arms · <kbd>WASD</kbd> move<br><kbd>E</kbd> grab/throw/bolt-on · <kbd>Shift</kbd> boost · <kbd>Q</kbd> overdrive<br><kbd>V</kbd> bash · <kbd>R</kbd> vent · <kbd>Space</kbd> jump · <kbd>H</kbd> horn · <kbd>Tab</kbd> crew</div>
+  <div id="help"><kbd>Mouse</kbd> aim · <kbd>L/R click</kbd> fire arms · <kbd>WASD</kbd> move<br><kbd>E</kbd> grab/throw/bolt-on · <kbd>Shift</kbd> boost · <kbd>Q</kbd> overdrive<br><kbd>V</kbd> bash · <kbd>F</kbd> fullscreen · <kbd>R</kbd> vent · <kbd>Space</kbd> jump · <kbd>H</kbd> horn · <kbd>Tab</kbd> crew</div>
   <div id="prompt" class="hide"><span id="ptx"></span><div id="prog"><i id="pbar"></i></div></div>
   <div id="banner"></div>
   <div id="dash">
@@ -228,7 +229,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   </div>
   <div id="hdir"></div>
   <div id="boss" class="hide"><b>JUGGERNAUT</b><div class="bar"><i id="bossbar"></i></div></div>
-  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p>The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
+  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p>The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
   <div id="downed" class="hide"><div>SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small></div></div>
   <div id="tab" class="hide"></div>
   <div id="boot"></div>

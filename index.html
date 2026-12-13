@@ -56,7 +56,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
 .big{display:block;width:100%;padding:13px;margin:8px 0 0;border:0;border-radius:8px;background:var(--hz);color:#1a1205;font-family:"Russo One",system-ui;font-size:18px}
 .big.alt{background:#2a2d31;color:var(--ink)}
 .big:disabled{opacity:.5;cursor:default}
-.sets{display:grid;gap:4px}.sets label{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;font-size:14px;color:#d8cfc5}.sets input{accent-color:var(--hz);width:100%}
+.sets{display:grid;gap:4px}.sets label{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;font-size:14px;color:#d8cfc5}.sets input{accent-color:var(--hz);width:100%}select{font:inherit;font-size:15px;background:#0c0d0e;color:var(--ink);border:2px solid #3a3e44;border-radius:6px;padding:6px 8px;width:100%}
 #keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:14px;color:#d8cfc5;margin:0}
 #keys kbd{font:inherit;color:var(--hz);white-space:nowrap}
 #msg{min-height:1.4em;color:var(--hz);margin-top:8px;font-size:14px}
@@ -170,7 +170,8 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
       <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" id="code" maxlength="5" placeholder="Room code" autocomplete="off" style="text-transform:uppercase"><button class="big alt" id="bJoin" style="width:auto;margin:0;padding:10px 16px">Join</button></div>
       <div id="msg"></div>
       <h2>SETTINGS</h2>
-      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label></div>
+      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label><label>Graphics<select id="qual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label></div>
+      <button class="big alt" id="bFull">Fullscreen (F)</button>
       <h2>CONTROLS</h2>
       <dl id="keys"></dl>
     </div>
@@ -207,7 +208,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   <div id="xh"></div><div id="hit"></div>
   <div id="top"><div class="w" id="wv">WAVE 1</div><div class="s" id="ws"></div></div>
   <div id="feed"></div>
-  <div id="help"><kbd>Mouse</kbd> aim · <kbd>L/R click</kbd> fire arms · <kbd>WASD</kbd> move<br><kbd>E</kbd> grab/throw/bolt-on · <kbd>Shift</kbd> boost · <kbd>Q</kbd> overdrive<br><kbd>V</kbd> bash · <kbd>R</kbd> vent · <kbd>Space</kbd> jump · <kbd>H</kbd> horn · <kbd>Tab</kbd> crew</div>
+  <div id="help"><kbd>Mouse</kbd> aim · <kbd>L/R click</kbd> fire arms · <kbd>WASD</kbd> move<br><kbd>E</kbd> grab/throw/bolt-on · <kbd>Shift</kbd> boost · <kbd>Q</kbd> overdrive<br><kbd>V</kbd> bash · <kbd>F</kbd> fullscreen · <kbd>R</kbd> vent · <kbd>Space</kbd> jump · <kbd>H</kbd> horn · <kbd>Tab</kbd> crew</div>
   <div id="prompt" class="hide"><span id="ptx"></span><div id="prog"><i id="pbar"></i></div></div>
   <div id="banner"></div>
   <div id="dash">
@@ -228,7 +229,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   </div>
   <div id="hdir"></div>
   <div id="boss" class="hide"><b>JUGGERNAUT</b><div class="bar"><i id="bossbar"></i></div></div>
-  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p>The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
+  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p>The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
   <div id="downed" class="hide"><div>SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small></div></div>
   <div id="tab" class="hide"></div>
   <div id="boot"></div>
@@ -561,7 +562,7 @@ function buildArena(seed) {
   S.fog = new THREE.Fog(0x8a4630, 40, 190);
   S.add(new THREE.HemisphereLight(0xffb27a, 0x2a1d18, 0.75));
   const sun = new THREE.DirectionalLight(0xffa060, 1.5); sun.position.set(-60, 45, -40); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = sc.bottom = -85; sc.right = sc.top = 85; sc.far = 220; sun.shadow.bias = -0.0008;
+  sun.shadow.mapSize.set(QL[QCUR].map, QL[QCUR].map); sun.castShadow = QL[QCUR].sh; const sc = sun.shadow.camera; sc.left = sc.bottom = -85; sc.right = sc.top = 85; sc.far = 220; sun.shadow.bias = -0.0008;
   S.add(sun); S.add(sun.target); R.sun = sun;
   const rim = new THREE.DirectionalLight(0x6a7cff, 0.35); rim.position.set(50, 30, 60); S.add(rim);
   // ground
@@ -810,6 +811,8 @@ function propModel(type, seed) {
 }
 
 // ---------- effects: particles, debris, tracers, flashes ----------
+const QL = { low: { pr: 0.75, sh: false, map: 512, deb: 35, part: 0.45 }, med: { pr: 1, sh: true, map: 1024, deb: 70, part: 0.75 }, high: { pr: 1.6, sh: true, map: 2048, deb: 110, part: 1 } };
+let QCUR = 'high';
 const FX = { sys: [], debris: [], tracers: [], lights: [], shake: 0 };
 function makePsys(n, blending, size) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -829,6 +832,7 @@ function fxInit() {
   for (let i = 0; i < 50; i++) { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; R.scene.add(m); FX.tracers.push({ m, t: 0 }); }
 }
 function emit(si, x, y, z, vx, vy, vz, r, g, b, life, grav = 0) {
+  if (QCUR !== 'high' && Math.random() > QL[QCUR].part) return;
   const s = FX.sys[si], i = s.i; s.i = (s.i + 1) % s.n;
   s.pos[i * 3] = x; s.pos[i * 3 + 1] = y; s.pos[i * 3 + 2] = z; s.vel[i * 3] = vx; s.vel[i * 3 + 1] = vy; s.vel[i * 3 + 2] = vz;
   s.base[i * 3] = r; s.base[i * 3 + 1] = g; s.base[i * 3 + 2] = b; s.life[i] = life; s.max[i] = life; s.grav[i] = grav;
@@ -849,7 +853,7 @@ function explosion(x, y, z, size = 1) {
 }
 const DEB_G = new THREE.BoxGeometry(1, 1, 1);
 function debris(x, y, z, col, s, vx, vy, vz, mesh) {
-  if (FX.debris.length > 110) { const o = FX.debris.shift(); R.scene.remove(o.m); }
+  if (FX.debris.length > QL[QCUR].deb) { const o = FX.debris.shift(); R.scene.remove(o.m); }
   const m = mesh || new THREE.Mesh(DEB_G, mat(col)); if (!mesh) m.scale.set(s, s * rnd(0.4, 1), s * rnd(0.5, 1.4)); m.castShadow = true;
   m.position.set(x, y, z); R.scene.add(m);
   FX.debris.push({ m, vx: vx ?? rnd(-9, 9), vy: vy ?? rnd(5, 14), vz: vz ?? rnd(-9, 9), rx: rnd(-8, 8), rz: rnd(-8, 8), t: 6, smoke: mesh ? 1.5 : 0 });
@@ -981,6 +985,7 @@ function updateMe(dt) {
     me.cd[side] -= dt;
     const trig = side === 'la' ? (G.mouse.l || K.KeyJ) : (G.mouse.r || K.KeyK);
     if (trig && me.held && side === 'la') { if (!G.throwLatch) throwHeld(); G.throwLatch = true; continue; }
+    if (trig && me.held && side === 'ra') { dropHeld(); G.mouse.r = false; continue; }
     if (!trig && side === 'la') G.throwLatch = false;
     if (trig && !me.held && !busy && me[side] && me.hp[side] > 0 && me.cd[side] <= 0 && me.lock <= 0) fireArm(side);
   }
@@ -1149,7 +1154,7 @@ function updateInteract(dt) {
   let txt = '';
   if (it.kind === 'rev') txt = `Hold <kbd>E</kbd> to reboot ${esc(it.name)}`;
   if (it.kind === 'scav') { const slot = SLOTKIND[it.slot] === 'arm' ? armForPart() : it.slot; it.slot2 = slot; txt = `Hold <kbd>E</kbd> to bolt on ${esc(partName(it.slot, it.part))} <small>(${{ la: 'left arm', ra: 'right arm', legs: 'legs', core: 'core' }[slot]}, full repair)</small>`; }
-  if (it.kind === 'throw') txt = `<kbd>Click</kbd> or <kbd>E</kbd> to throw · <kbd>F</kbd> to drop`;
+  if (it.kind === 'throw') txt = `<kbd>Click</kbd> or <kbd>E</kbd> to throw · <kbd>Right-click</kbd> to drop`;
   if (it.kind === 'grab') txt = `<kbd>E</kbd> to pick up the ${it.type} as a shield`;
   if ($('ptx')._h !== txt) { $('ptx').innerHTML = txt; $('ptx')._h = txt; }
   $('prog').style.display = G.hold ? '' : 'none';
@@ -1651,7 +1656,7 @@ function wavesStep(dt) {
       G.wstate = 'clear'; G.wtimer = 14; emitAll({ t: 'wave', n: G.wave, st: 'clear' });
       // fresh scrap between waves: drop a part near the crew, and new cars rain in
       for (let i = 0; i < Math.min(3, H.np + 1); i++) { const ks = pick(['arm', 'arm', 'legs', 'core']); const part = pick(Object.keys(PARTS[ks])); spawnPickup(ks, part, rnd(-20, 20), rnd(-10, 30)); }
-      for (let i = 0; i < 3; i++) { const id = H.nextProp++; const type = pick(['car', 'car', 'barrel', 'van', 'crate']); const P = { id, type, x: rnd(-40, 40), y: 30 + i * 4, z: rnd(-40, 40), rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -5, vz: 0, wx: rnd(-1, 1), wz: 0, hp: PROPS[type].hp, held: 0, rest: false, dirty: true }; [P.x, P.z] = pushOut(P.x, P.z, 3, 0, 5); H.pr.set(id, P); emitAll({ t: 'ps', p: [id, type, P.x, P.y, P.z, P.ry] }); }
+      for (let i = 0; i < 3 && H.pr.size < 85; i++) { const id = H.nextProp++; const type = pick(['car', 'car', 'barrel', 'van', 'crate']); const P = { id, type, x: rnd(-40, 40), y: 30 + i * 4, z: rnd(-40, 40), rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -5, vz: 0, wx: rnd(-1, 1), wz: 0, hp: PROPS[type].hp, held: 0, rest: false, dirty: true }; [P.x, P.z] = pushOut(P.x, P.z, 3, 0, 5); H.pr.set(id, P); emitAll({ t: 'ps', p: [id, type, P.x, P.y, P.z, P.ry] }); }
     }
   }
   G.alive = H.en.size + H.q.length;
@@ -1862,7 +1867,7 @@ function wireMenu() {
     else if (b.classList.contains('dc')) { CFG.decal = +b.dataset.d; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
     else if (b.dataset.s) cycle(b.dataset.s, +b.dataset.d);
   });
-  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
+  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   $('bHost').onclick = () => {
     audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
@@ -1947,7 +1952,7 @@ function wireInput() {
     audioInit();
     if (!G.keys[e.code]) {
       if (e.code === 'KeyE') interactPress();
-      if (e.code === 'KeyF') dropHeld();
+      if (e.code === 'KeyF') toggleFull();
       if (e.code === 'KeyV') bash();
       if (e.code === 'KeyQ') overdrive();
       if (e.code === 'KeyR') vent();
@@ -1971,6 +1976,9 @@ function wireInput() {
   $('sens').value = CFG.sens || 1; $('sens2').value = CFG.sens || 1;
   for (const [a, b, k, d] of [['vol', 'vol2', 'vol', 1], ['mus', 'mus2', 'music', 0.6]]) { $(a).value = $(b).value = CFG[k] ?? d; for (const id of [a, b]) $(id).addEventListener('input', e => { CFG[k] = +e.target.value; $(a).value = $(b).value = CFG[k]; saveCfg(); }); }
   for (const id of ['sens', 'sens2']) $(id).addEventListener('input', e => { CFG.sens = +e.target.value; $('sens').value = $('sens2').value = CFG.sens; saveCfg(); });
+  for (const id of ['bFull', 'bFull2']) $(id).onclick = toggleFull;
+  document.addEventListener('fullscreenchange', () => { const t = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen (F)'; $('bFull').textContent = $('bFull2').textContent = t; });
+  for (const id of ['qual', 'qual2']) { $(id).value = CFG.q || 'auto'; $(id).addEventListener('change', e => { CFG.q = e.target.value; $('qual').value = $('qual2').value = CFG.q; saveCfg(); applyQuality(CFG.q === 'auto' ? 'high' : CFG.q); }); }
   $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
   $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s, -1.1, 1.1); });
@@ -1980,7 +1988,20 @@ function wireInput() {
 let last = performance.now(), qT = 0, qN = 0, lowQ = false;
 function autoQuality(dt) {
   qT += dt; qN++;
-  if (qT > 4) { const fps = qN / qT; qT = 0; qN = 0; if (fps < 38 && !lowQ) { lowQ = true; R.r.setPixelRatio(1); R.r.shadowMap.enabled = false; R.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); R.fit(); } }
+  if (qT > 4) { const fps = qN / qT; qT = 0; qN = 0; if ((CFG.q || 'auto') === 'auto' && fps < 42 && QCUR !== 'low') applyQuality(QCUR === 'high' ? 'med' : 'low'); }
+}
+function applyQuality(level) {
+  const q = QL[level]; QCUR = level; if (!R.r) return;
+  R.r.setPixelRatio(Math.min(devicePixelRatio, q.pr)); R.r.shadowMap.enabled = q.sh;
+  if (R.sun) { R.sun.castShadow = q.sh; R.sun.shadow.mapSize.set(q.map, q.map); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; } }
+  for (const S of [R.scene, MENU.scene]) if (S) S.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  R.fit();
+}
+function toggleFull() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else { const p = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (p && p.then) p.then(() => { if (G.mode === 'game') try { const q = $('cv').requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (e) { } }, () => { }); }
+  } catch (e) { }
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -2018,7 +2039,7 @@ function boot() {
   splash(); bgTicker();
   NET.onClientMsg = onClient; NET.onMsg = hostMsg;
   wireMenu(); wireInput();
-  try { initRenderer(); menuInit(); R.fit(); }
+  try { initRenderer(); menuInit(); applyQuality(!CFG.q || CFG.q === 'auto' ? 'high' : CFG.q); }
   catch (e) { $('panel').insertAdjacentHTML('afterbegin', '<p style="background:#5a1a10;padding:10px;border-radius:6px">This browser could not start 3D graphics (WebGL). Try Chrome or Edge, and turn on hardware acceleration in its settings.</p>'); $('bSolo').disabled = $('bHost').disabled = $('bJoin').disabled = true; return; }
   renderGarage();
   requestAnimationFrame(frame);

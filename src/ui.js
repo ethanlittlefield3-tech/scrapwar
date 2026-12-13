@@ -168,7 +168,7 @@ function wireMenu() {
     else if (b.classList.contains('dc')) { CFG.decal = +b.dataset.d; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
     else if (b.dataset.s) cycle(b.dataset.s, +b.dataset.d);
   });
-  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
+  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   $('bHost').onclick = () => {
     audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
@@ -253,7 +253,7 @@ function wireInput() {
     audioInit();
     if (!G.keys[e.code]) {
       if (e.code === 'KeyE') interactPress();
-      if (e.code === 'KeyF') dropHeld();
+      if (e.code === 'KeyF') toggleFull();
       if (e.code === 'KeyV') bash();
       if (e.code === 'KeyQ') overdrive();
       if (e.code === 'KeyR') vent();
@@ -277,6 +277,9 @@ function wireInput() {
   $('sens').value = CFG.sens || 1; $('sens2').value = CFG.sens || 1;
   for (const [a, b, k, d] of [['vol', 'vol2', 'vol', 1], ['mus', 'mus2', 'music', 0.6]]) { $(a).value = $(b).value = CFG[k] ?? d; for (const id of [a, b]) $(id).addEventListener('input', e => { CFG[k] = +e.target.value; $(a).value = $(b).value = CFG[k]; saveCfg(); }); }
   for (const id of ['sens', 'sens2']) $(id).addEventListener('input', e => { CFG.sens = +e.target.value; $('sens').value = $('sens2').value = CFG.sens; saveCfg(); });
+  for (const id of ['bFull', 'bFull2']) $(id).onclick = toggleFull;
+  document.addEventListener('fullscreenchange', () => { const t = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen (F)'; $('bFull').textContent = $('bFull2').textContent = t; });
+  for (const id of ['qual', 'qual2']) { $(id).value = CFG.q || 'auto'; $(id).addEventListener('change', e => { CFG.q = e.target.value; $('qual').value = $('qual2').value = CFG.q; saveCfg(); applyQuality(CFG.q === 'auto' ? 'high' : CFG.q); }); }
   $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
   $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s, -1.1, 1.1); });
@@ -286,7 +289,20 @@ function wireInput() {
 let last = performance.now(), qT = 0, qN = 0, lowQ = false;
 function autoQuality(dt) {
   qT += dt; qN++;
-  if (qT > 4) { const fps = qN / qT; qT = 0; qN = 0; if (fps < 38 && !lowQ) { lowQ = true; R.r.setPixelRatio(1); R.r.shadowMap.enabled = false; R.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); R.fit(); } }
+  if (qT > 4) { const fps = qN / qT; qT = 0; qN = 0; if ((CFG.q || 'auto') === 'auto' && fps < 42 && QCUR !== 'low') applyQuality(QCUR === 'high' ? 'med' : 'low'); }
+}
+function applyQuality(level) {
+  const q = QL[level]; QCUR = level; if (!R.r) return;
+  R.r.setPixelRatio(Math.min(devicePixelRatio, q.pr)); R.r.shadowMap.enabled = q.sh;
+  if (R.sun) { R.sun.castShadow = q.sh; R.sun.shadow.mapSize.set(q.map, q.map); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; } }
+  for (const S of [R.scene, MENU.scene]) if (S) S.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  R.fit();
+}
+function toggleFull() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else { const p = document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (p && p.then) p.then(() => { if (G.mode === 'game') try { const q = $('cv').requestPointerLock(); if (q && q.catch) q.catch(() => { }); } catch (e) { } }, () => { }); }
+  } catch (e) { }
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -324,7 +340,7 @@ function boot() {
   splash(); bgTicker();
   NET.onClientMsg = onClient; NET.onMsg = hostMsg;
   wireMenu(); wireInput();
-  try { initRenderer(); menuInit(); R.fit(); }
+  try { initRenderer(); menuInit(); applyQuality(!CFG.q || CFG.q === 'auto' ? 'high' : CFG.q); }
   catch (e) { $('panel').insertAdjacentHTML('afterbegin', '<p style="background:#5a1a10;padding:10px;border-radius:6px">This browser could not start 3D graphics (WebGL). Try Chrome or Edge, and turn on hardware acceleration in its settings.</p>'); $('bSolo').disabled = $('bHost').disabled = $('bJoin').disabled = true; return; }
   renderGarage();
   requestAnimationFrame(frame);

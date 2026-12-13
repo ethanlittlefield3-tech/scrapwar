@@ -57,7 +57,7 @@ function buildArena(seed) {
   S.fog = new THREE.Fog(0x8a4630, 40, 190);
   S.add(new THREE.HemisphereLight(0xffb27a, 0x2a1d18, 0.75));
   const sun = new THREE.DirectionalLight(0xffa060, 1.5); sun.position.set(-60, 45, -40); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = sc.bottom = -85; sc.right = sc.top = 85; sc.far = 220; sun.shadow.bias = -0.0008;
+  sun.shadow.mapSize.set(QL[QCUR].map, QL[QCUR].map); sun.castShadow = QL[QCUR].sh; const sc = sun.shadow.camera; sc.left = sc.bottom = -85; sc.right = sc.top = 85; sc.far = 220; sun.shadow.bias = -0.0008;
   S.add(sun); S.add(sun.target); R.sun = sun;
   const rim = new THREE.DirectionalLight(0x6a7cff, 0.35); rim.position.set(50, 30, 60); S.add(rim);
   // ground
