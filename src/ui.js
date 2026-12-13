@@ -48,7 +48,7 @@ function hudUpdate(dt) {
   radar();
 }
 function radar() {
-  const c = $('radar'), x = c.getContext('2d'), W = c.width, me = G.me, sc = W / 2 / 60;
+  const c = $('radar'), x = c.getContext('2d'), W = c.width, me = G.me, sc = W / 2 / 80;
   x.clearRect(0, 0, W, W); x.save(); x.translate(W / 2, W / 2);
   x.strokeStyle = '#1d5a5a'; x.lineWidth = 1; for (const r of [0.33, 0.66, 1]) { x.beginPath(); x.arc(0, 0, r * W / 2 - 2, 0, 7); x.stroke(); }
   const sweep = (G.t * 2) % 6.283; x.fillStyle = 'rgba(111,246,255,.08)'; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, W / 2 - 2, sweep, sweep + 0.6); x.fill();
@@ -58,6 +58,7 @@ function radar() {
   for (const K of G.kv.values()) dot(K.x, K.z, '#ffc21a', 4);
   for (const E of G.ev.values()) dot(E.x, E.z, '#ff3b2f', 3 + E.s * 1.5);
   for (const v of G.rv.values()) dot(v.x, v.z, paintCss(v.color), 4);
+  worldRadar(x, me, sc, W);
   x.restore();
   x.fillStyle = paintCss(me.color); x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
 }
