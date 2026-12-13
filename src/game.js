@@ -85,7 +85,7 @@ function updateMe(dt) {
   }
   // fp arm recoil + sway
   const t = G.t;
-  for (const s2 of ['la', 'ra']) { const a = G.fpArms[s2]; if (!a || !a.userData.base) continue; a.userData.kick = Math.max(0, (a.userData.kick || 0) - dt * 6); const b = a.userData.base; a.position.set(b.x + Math.sin(me.bob) * 0.06, b.y - Math.abs(Math.cos(me.bob)) * 0.06 - (me.held ? 0.9 : 0), b.z + a.userData.kick * 0.5); a.rotation.x = a.userData.kick * 0.25 + (me.held ? 0.6 : 0); }
+  for (const s2 of ['la', 'ra']) { const a = G.fpArms[s2]; if (!a || !a.userData.base) continue; a.userData.kick = Math.max(0, (a.userData.kick || 0) - dt * 6); const b = a.userData.base; a.position.set(b.x + Math.sin(me.bob) * 0.06, b.y - Math.abs(Math.cos(me.bob)) * 0.06 - (me.held ? 0.9 : 0), b.z + a.userData.kick * 0.5); a.rotation.x = 0.1 + a.userData.kick * 0.25 + (me.held ? 0.6 : 0); }
   // camera
   const sh = FX.shake; FX.shake = Math.max(0, FX.shake - dt * 2.2);
   R.cam.rotation.order = 'YXZ';
@@ -112,8 +112,8 @@ function boostPress() {
   if (me.legs === 'tread' && me.ground) { me.boostCd = 4.5; toHost({ t: 'stomp', x: me.x, z: me.z }); FX.shake = 1; sfx('boom', 0.8); dust(me.x, me.z, 30, 6); }
 }
 
-function aimTargets() { const a = []; for (const E of G.ev.values()) a.push(E.M.root); for (const P of G.pv.values()) if (P.id !== G.me.held) a.push(P.m); for (const m of STATIC_MESHES) a.push(m); return a; }
-function hitInfo(obj) { let o = obj; const zone = obj.userData.zone; while (o) { if (o.userData.eid !== undefined) return { e: o.userData.eid, zone: zone || 'core' }; if (o.userData.pid !== undefined) return { p: o.userData.pid }; o = o.parent; } return {}; }
+function aimTargets() { const a = []; for (const E of G.ev.values()) a.push(E.M.root); if (G.vs) for (const v of G.rv.values()) if (!v.down) a.push(v.M.root); for (const P of G.pv.values()) if (P.id !== G.me.held) a.push(P.m); for (const m of STATIC_MESHES) a.push(m); return a; }
+function hitInfo(obj) { let o = obj; const zone = obj.userData.zone; while (o) { if (o.userData.eid !== undefined) return { e: o.userData.eid, zone: zone || 'core' }; if (o.userData.rid !== undefined) return { e: 'r' + o.userData.rid, zone: zone || 'core' }; if (o.userData.pid !== undefined) return { p: o.userData.pid }; o = o.parent; } return {}; }
 function muzzle(side) { const a = G.fpArms[side]; const v = new THREE.Vector3(0, 0, -3); if (a) a.localToWorld(v); return v; }
 
 function fireArm(side) {
@@ -150,7 +150,8 @@ function fireArm(side) {
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
       let best = null, bd = 0.04;
-      for (const E of G.ev.values()) {
+      const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: 1 });
+      for (const E of cands) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
         const ang = TMP.normalize().angleTo(d) - Math.atan(1.2 * E.s / dist) * 0.6; if (ang < bd) { bd = ang; best = E; }
       }
@@ -161,7 +162,7 @@ function fireArm(side) {
     if (i < 3) toHost({ t: 'tr', a: [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1), +end.x.toFixed(1), +end.y.toFixed(1), +end.z.toFixed(1), P.col, w] });
   }
   if (any) {
-    const h = Object.entries(hits).map(([k, v]) => k[0] === 'p' ? ['p' + k.slice(1), 'prop', v] : [+k.split('|')[0], k.split('|')[1], v]);
+    const h = Object.entries(hits).map(([k, v]) => k[0] === 'p' ? ['p' + k.slice(1), 'prop', v] : k[0] === 'r' ? [k.split('|')[0], k.split('|')[1], v] : [+k.split('|')[0], k.split('|')[1], v]);
     toHost({ t: 'hit', w: P.name, h }); hitMark(crit); sfx(crit ? 'crit' : 'hit', 0.5);
   }
 }
@@ -172,7 +173,7 @@ function heldPose(x, y, z, yaw, type) { const r = PROPS[type].r; return [x - Mat
 function findInteract() {
   const me = G.me; if (me.down) return null;
   let best = null, bd = 5.5;
-  for (const v of G.rv.values()) if (v.down) { const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < bd) { bd = d; best = { kind: 'rev', id: v.id, name: v.name }; } }
+  if (!G.vs) for (const v of G.rv.values()) if (v.down) { const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < bd) { bd = d; best = { kind: 'rev', id: v.id, name: v.name }; } }
   if (best) return best;
   bd = 4;
   for (const K of G.kv.values()) { const d = Math.hypot(K.x - me.x, K.z - me.z); if (d < bd) { bd = d; best = { kind: 'scav', id: K.id, slot: K.slot, part: K.part }; } }
@@ -230,7 +231,7 @@ function vent() { const me = G.me; if (me.ventT > G.t || me.heat < 5) return; me
 function onClient(m) {
   const me = G.me;
   switch (m.t) {
-    case 'lobby': G.roster = m.players; renderLobby(); break;
+    case 'lobby': G.roster = m.players; G.lobbyMode = m.mode; renderLobby(); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
     case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
@@ -255,6 +256,7 @@ function onClient(m) {
     case 'gone': { const v = G.rv.get(m.id); if (v) { disposeMech(v.M); v.tag.remove(); G.rv.delete(m.id); feed(`<b>${esc(v.name)}</b> left the yard`); } break; }
     case 'ult': if (me) me.ult = Math.min(100, me.ult + m.a * PARTS.core[me.core].ult); break;
     case 'full': break;
+    case 'score': G.score = m.s; break;
   }
 }
 function applyPart(slot, part) {
@@ -276,7 +278,15 @@ function takeDamage(a, zone, sx, sz) {
   }
   G.hurtT = 0.35; G.lastHurt = G.t; sfx('hurt', 0.7); FX.shake = Math.max(FX.shake, Math.min(0.7, a / 25));
   if (sx !== undefined) G.hurtDir = Math.atan2(sx - me.x, sz - me.z);
-  if (me.hp.core <= 0) { me.hp.core = 0; me.down = true; if (me.held) dropHeld(); G.hold = null; $('downed').classList.remove('hide'); sfx('overheat'); toHost({ t: 'down' }); }
+  if (me.hp.core <= 0) { me.hp.core = 0; me.down = true; if (me.held) dropHeld(); G.hold = null; $('downed').classList.remove('hide'); sfx('overheat'); toHost({ t: 'down' });
+    if (G.vs) { $('downed').firstChild.innerHTML = 'SCRAPPED<small>Rebuilding your mech in 4 seconds</small>'; setTimeout(respawnVs, 4000); } }
+}
+const VSPAWN = [[-55, -55], [55, -55], [-55, 55], [55, 55], [0, -60], [0, 60], [-60, 0], [60, 0]];
+function respawnVs() {
+  const me = G.me; if (!me || G.mode !== 'game') return;
+  let best = VSPAWN[0], bd = -1; for (const sp of VSPAWN) { let d = 1e9; for (const v of G.rv.values()) d = Math.min(d, Math.hypot(v.x - sp[0], v.z - sp[1])); d += rnd(10); if (d > bd) { bd = d; best = sp; } }
+  me.x = best[0]; me.z = best[1]; me.y = groundAt(me.x, me.z, 10); me.yaw = Math.atan2(me.x, me.z); me.down = false; me.max = maxHp(me); me.hp = Object.assign({}, me.max); me.heat = 0; me.lock = 0;
+  $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1);
 }
 function dropLimb(E, side) {
   const A = E.M.arms[side]; if (!A || !A.visible) return; const p = new THREE.Vector3(); A.getWorldPosition(p);
@@ -323,7 +333,7 @@ function updateRemoteInfo(p) {
   const M = buildMech({ la: p.la, ra: p.ra, legs: p.legs, core: p.core, color: PAINTS[p.color], decal: p.decal });
   R.scene.add(M.root);
   if (!v) { const tag = document.createElement('div'); $('tags').appendChild(tag); v = { id: p.id, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tag, fl: 7 }; G.rv.set(p.id, v); }
-  Object.assign(v, { M, name: p.name, color: p.color, info: p }); v.tag.style.color = PAINTCSS[p.color];
+  Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = PAINTCSS[p.color];
   M.root.position.set(v.x, v.y, v.z);
 }
 function viewsUpdate(dt) {

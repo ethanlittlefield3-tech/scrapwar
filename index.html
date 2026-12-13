@@ -179,6 +179,8 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
       <h2>CREW <span id="pcount"></span></h2>
       <ul id="plist"></ul>
       <div id="lmsg" style="color:var(--dim);font-size:14px"></div>
+      <p id="lmode" style="font-size:14px;margin:10px 0 0"></p>
+      <button class="big alt" id="bMode">Mode: Co-op Siege</button>
       <button class="big" id="bStart">Start match</button>
       <button class="big alt" id="bLeave">Leave</button>
       <h2>LOADOUT</h2>
@@ -719,8 +721,8 @@ function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.
 // first-person arm on the camera rig
 function fpArm(id, side, paint) {
   const g = new THREE.Group(); if (!id) return g;
-  const w = weaponModel(id, paint); g.add(w);
-  g.position.set(side === 'la' ? -1.15 : 1.15, -0.95, -2.3); g.rotation.y = side === 'la' ? -0.04 : 0.04;
+  const w = weaponModel(id, 0x3e4146); g.add(w); w.add(box(0.12, 0.72, 0.5, mat(paint), side === 'la' ? 0.36 : -0.36, 0, 0.2));
+  g.scale.setScalar(0.8); g.position.set(side === 'la' ? -1.5 : 1.5, -1.3, -3.3); g.rotation.set(0.1, side === 'la' ? -0.1 : 0.1, 0);
   g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.renderOrder = 2; } });
   return g;
 }
@@ -733,7 +735,7 @@ function pickupModel(slot, part) {
   else if (kind === 'legs') { const T = buildMech({ legs: part, core: 'reactor', color: 0x8a8f96 }); m = T.legG; m.scale.setScalar(0.5); m.position.y = -0.6; }
   else { const T = buildMech({ legs: 'strider', core: part, color: 0x8a8f96 }); m = T.core; m.position.y = 0; m.scale.setScalar(0.55); }
   inner.add(m); inner.position.y = 1.4;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 14, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   beam.position.y = 7; g.add(beam);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 24), glow(0xffc21a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
   g.userData.inner = inner;
@@ -759,7 +761,7 @@ function propModel(type, seed) {
   } else if (type === 'crate') {
     const c = mat(0x7a5a32, { roughness: 0.9, metalness: 0.1 }); g.add(box(1.8, 1.6, 1.8, c, 0, 0.8, 0)); g.add(box(1.85, 0.2, 1.85, mat(0x4a3520), 0, 1.4, 0)); g.add(box(1.85, 0.2, 1.85, mat(0x4a3520), 0, 0.2, 0));
   } else if (type === 'pillar') {
-    const c = mat(0x8a8580, { roughness: 0.95, metalness: 0 }); g.add(box(2.6, 9, 2.6, c, 0, 4.5, 0)); g.add(box(2.9, 0.6, 2.9, mat(0x6a6560), 0, 0.3, 0)); g.add(box(0.2, 9, 0.2, mat(0xffc21a), 1.31, 4.5, 1.31));
+    const c = mat(0x5c5752, { roughness: 0.95, metalness: 0 }); g.add(box(2.6, 9, 2.6, c, 0, 4.5, 0)); for (let i = 0; i < 3; i++) g.add(box(2.66, 0.35, 2.66, mat(0x3a3632), 0, 2 + i * 2.6, 0)); g.add(box(2.66, 0.5, 2.66, mat(0xc9a11a), 0, 8.6, 0)); g.add(box(2.9, 0.6, 2.9, mat(0x6a6560), 0, 0.3, 0)); g.add(box(0.2, 9, 0.2, mat(0xffc21a), 1.31, 4.5, 1.31));
   } else if (type === 'wreck') {
     const c = mat(0x2a2522, { roughness: 0.9 }); g.add(box(2.4, 1.6, 2, c, 0, 0.9, 0)); g.add(box(0.7, 0.7, 2.2, mat(0x1a1a1a), 1.4, 0.5, 0.2)); const f = box(0.5, 0.3, 0.1, glow(0x662200), 0, 1.0, -1.02); g.add(f);
     g.rotation.z = rnd(-0.3, 0.3);
@@ -937,7 +939,7 @@ function updateMe(dt) {
   }
   // fp arm recoil + sway
   const t = G.t;
-  for (const s2 of ['la', 'ra']) { const a = G.fpArms[s2]; if (!a || !a.userData.base) continue; a.userData.kick = Math.max(0, (a.userData.kick || 0) - dt * 6); const b = a.userData.base; a.position.set(b.x + Math.sin(me.bob) * 0.06, b.y - Math.abs(Math.cos(me.bob)) * 0.06 - (me.held ? 0.9 : 0), b.z + a.userData.kick * 0.5); a.rotation.x = a.userData.kick * 0.25 + (me.held ? 0.6 : 0); }
+  for (const s2 of ['la', 'ra']) { const a = G.fpArms[s2]; if (!a || !a.userData.base) continue; a.userData.kick = Math.max(0, (a.userData.kick || 0) - dt * 6); const b = a.userData.base; a.position.set(b.x + Math.sin(me.bob) * 0.06, b.y - Math.abs(Math.cos(me.bob)) * 0.06 - (me.held ? 0.9 : 0), b.z + a.userData.kick * 0.5); a.rotation.x = 0.1 + a.userData.kick * 0.25 + (me.held ? 0.6 : 0); }
   // camera
   const sh = FX.shake; FX.shake = Math.max(0, FX.shake - dt * 2.2);
   R.cam.rotation.order = 'YXZ';
@@ -964,8 +966,8 @@ function boostPress() {
   if (me.legs === 'tread' && me.ground) { me.boostCd = 4.5; toHost({ t: 'stomp', x: me.x, z: me.z }); FX.shake = 1; sfx('boom', 0.8); dust(me.x, me.z, 30, 6); }
 }
 
-function aimTargets() { const a = []; for (const E of G.ev.values()) a.push(E.M.root); for (const P of G.pv.values()) if (P.id !== G.me.held) a.push(P.m); for (const m of STATIC_MESHES) a.push(m); return a; }
-function hitInfo(obj) { let o = obj; const zone = obj.userData.zone; while (o) { if (o.userData.eid !== undefined) return { e: o.userData.eid, zone: zone || 'core' }; if (o.userData.pid !== undefined) return { p: o.userData.pid }; o = o.parent; } return {}; }
+function aimTargets() { const a = []; for (const E of G.ev.values()) a.push(E.M.root); if (G.vs) for (const v of G.rv.values()) if (!v.down) a.push(v.M.root); for (const P of G.pv.values()) if (P.id !== G.me.held) a.push(P.m); for (const m of STATIC_MESHES) a.push(m); return a; }
+function hitInfo(obj) { let o = obj; const zone = obj.userData.zone; while (o) { if (o.userData.eid !== undefined) return { e: o.userData.eid, zone: zone || 'core' }; if (o.userData.rid !== undefined) return { e: 'r' + o.userData.rid, zone: zone || 'core' }; if (o.userData.pid !== undefined) return { p: o.userData.pid }; o = o.parent; } return {}; }
 function muzzle(side) { const a = G.fpArms[side]; const v = new THREE.Vector3(0, 0, -3); if (a) a.localToWorld(v); return v; }
 
 function fireArm(side) {
@@ -1002,7 +1004,8 @@ function fireArm(side) {
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
       let best = null, bd = 0.04;
-      for (const E of G.ev.values()) {
+      const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: 1 });
+      for (const E of cands) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
         const ang = TMP.normalize().angleTo(d) - Math.atan(1.2 * E.s / dist) * 0.6; if (ang < bd) { bd = ang; best = E; }
       }
@@ -1013,7 +1016,7 @@ function fireArm(side) {
     if (i < 3) toHost({ t: 'tr', a: [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1), +end.x.toFixed(1), +end.y.toFixed(1), +end.z.toFixed(1), P.col, w] });
   }
   if (any) {
-    const h = Object.entries(hits).map(([k, v]) => k[0] === 'p' ? ['p' + k.slice(1), 'prop', v] : [+k.split('|')[0], k.split('|')[1], v]);
+    const h = Object.entries(hits).map(([k, v]) => k[0] === 'p' ? ['p' + k.slice(1), 'prop', v] : k[0] === 'r' ? [k.split('|')[0], k.split('|')[1], v] : [+k.split('|')[0], k.split('|')[1], v]);
     toHost({ t: 'hit', w: P.name, h }); hitMark(crit); sfx(crit ? 'crit' : 'hit', 0.5);
   }
 }
@@ -1024,7 +1027,7 @@ function heldPose(x, y, z, yaw, type) { const r = PROPS[type].r; return [x - Mat
 function findInteract() {
   const me = G.me; if (me.down) return null;
   let best = null, bd = 5.5;
-  for (const v of G.rv.values()) if (v.down) { const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < bd) { bd = d; best = { kind: 'rev', id: v.id, name: v.name }; } }
+  if (!G.vs) for (const v of G.rv.values()) if (v.down) { const d = Math.hypot(v.x - me.x, v.z - me.z); if (d < bd) { bd = d; best = { kind: 'rev', id: v.id, name: v.name }; } }
   if (best) return best;
   bd = 4;
   for (const K of G.kv.values()) { const d = Math.hypot(K.x - me.x, K.z - me.z); if (d < bd) { bd = d; best = { kind: 'scav', id: K.id, slot: K.slot, part: K.part }; } }
@@ -1082,7 +1085,7 @@ function vent() { const me = G.me; if (me.ventT > G.t || me.heat < 5) return; me
 function onClient(m) {
   const me = G.me;
   switch (m.t) {
-    case 'lobby': G.roster = m.players; renderLobby(); break;
+    case 'lobby': G.roster = m.players; G.lobbyMode = m.mode; renderLobby(); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
     case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
@@ -1107,6 +1110,7 @@ function onClient(m) {
     case 'gone': { const v = G.rv.get(m.id); if (v) { disposeMech(v.M); v.tag.remove(); G.rv.delete(m.id); feed(`<b>${esc(v.name)}</b> left the yard`); } break; }
     case 'ult': if (me) me.ult = Math.min(100, me.ult + m.a * PARTS.core[me.core].ult); break;
     case 'full': break;
+    case 'score': G.score = m.s; break;
   }
 }
 function applyPart(slot, part) {
@@ -1128,7 +1132,15 @@ function takeDamage(a, zone, sx, sz) {
   }
   G.hurtT = 0.35; G.lastHurt = G.t; sfx('hurt', 0.7); FX.shake = Math.max(FX.shake, Math.min(0.7, a / 25));
   if (sx !== undefined) G.hurtDir = Math.atan2(sx - me.x, sz - me.z);
-  if (me.hp.core <= 0) { me.hp.core = 0; me.down = true; if (me.held) dropHeld(); G.hold = null; $('downed').classList.remove('hide'); sfx('overheat'); toHost({ t: 'down' }); }
+  if (me.hp.core <= 0) { me.hp.core = 0; me.down = true; if (me.held) dropHeld(); G.hold = null; $('downed').classList.remove('hide'); sfx('overheat'); toHost({ t: 'down' });
+    if (G.vs) { $('downed').firstChild.innerHTML = 'SCRAPPED<small>Rebuilding your mech in 4 seconds</small>'; setTimeout(respawnVs, 4000); } }
+}
+const VSPAWN = [[-55, -55], [55, -55], [-55, 55], [55, 55], [0, -60], [0, 60], [-60, 0], [60, 0]];
+function respawnVs() {
+  const me = G.me; if (!me || G.mode !== 'game') return;
+  let best = VSPAWN[0], bd = -1; for (const sp of VSPAWN) { let d = 1e9; for (const v of G.rv.values()) d = Math.min(d, Math.hypot(v.x - sp[0], v.z - sp[1])); d += rnd(10); if (d > bd) { bd = d; best = sp; } }
+  me.x = best[0]; me.z = best[1]; me.y = groundAt(me.x, me.z, 10); me.yaw = Math.atan2(me.x, me.z); me.down = false; me.max = maxHp(me); me.hp = Object.assign({}, me.max); me.heat = 0; me.lock = 0;
+  $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1);
 }
 function dropLimb(E, side) {
   const A = E.M.arms[side]; if (!A || !A.visible) return; const p = new THREE.Vector3(); A.getWorldPosition(p);
@@ -1175,7 +1187,7 @@ function updateRemoteInfo(p) {
   const M = buildMech({ la: p.la, ra: p.ra, legs: p.legs, core: p.core, color: PAINTS[p.color], decal: p.decal });
   R.scene.add(M.root);
   if (!v) { const tag = document.createElement('div'); $('tags').appendChild(tag); v = { id: p.id, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tag, fl: 7 }; G.rv.set(p.id, v); }
-  Object.assign(v, { M, name: p.name, color: p.color, info: p }); v.tag.style.color = PAINTCSS[p.color];
+  Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = PAINTCSS[p.color];
   M.root.position.set(v.x, v.y, v.z);
 }
 function viewsUpdate(dt) {
@@ -1241,6 +1253,7 @@ function hostMsg(from, m) {
       const st = stat(from);
       for (const [id, zone, dmg] of m.h) {
         if (typeof id === 'string' && id[0] === 'p') { damageProp(+id.slice(1), dmg, from); continue; }
+        if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
         const E = H.en.get(id); if (!E) continue; st.dmg += dmg; damageEnemy(E, zone, dmg, from, m.w);
       }
       if (m.kb) { const E = H.en.get(m.kb[0]); if (E) { E.kx += m.kb[1] / E.s; E.kz += m.kb[2] / E.s; } }
@@ -1265,13 +1278,24 @@ function hostMsg(from, m) {
       break;
     }
     case 'rev': { const p = H.pl.get(m.id); if (p && p.down) { stat(from).revives++; p.down = 0; emitAll({ t: 'rev', to: m.id }); const r = H.pl.get(from); feed2(`<b>${esc(r ? r.name : '?')}</b> rebooted <b>${esc(p.name)}</b>`); } break; }
-    case 'down': { const p = H.pl.get(from); if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
+    case 'down': { const p = H.pl.get(from); if (p && G.vs) { vsKill(p); p.down = 1; setTimeout(() => { p.down = 0; }, 3800); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } break; } if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
   }
+}
+function vsKill(p) {
+  stat(p.id).downs++;
+  const k = H.pl.get(p.lastBy);
+  if (k && k.id !== p.id) { stat(k.id).kills++; feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
+  else feed2(`<b>${esc(p.name)}</b> scrapped themselves`);
+  p.lastBy = null;
+  // the victim drops one of their parts for the hunters
+  const o = pick([['arm', p.la], ['arm', p.ra], ['legs', p.legs], ['core', p.core]].filter(x => x[1])); if (o) spawnPickup(o[0], o[1], p.x, p.z);
+  const s = {}; for (const id of H.pl.keys()) s[id] = stat(id).kills; emitAll({ t: 'score', s });
+  if (k && stat(k.id).kills >= 10) finish(true, k.id);
 }
 function feed2(txt) { emitAll({ t: 'kill', txt }); }
 function emitAll(m) { toAll(m); onClient(m); }
 function stat(id) { return H.stats[id] || (H.stats[id] = { kills: 0, dmg: 0, downs: 0, swaps: 0, throws: 0, pkills: 0, revives: 0 }); }
-function lobbyBroadcast() { const players = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, la: p.la, ra: p.ra, legs: p.legs, core: p.core })); emitAll({ t: 'lobby', players }); }
+function lobbyBroadcast() { const players = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, la: p.la, ra: p.ra, legs: p.legs, core: p.core })); emitAll({ t: 'lobby', players, mode: H.mode || 'coop' }); }
 
 // ----- props -----
 function hostSpawnProps(seed) {
@@ -1298,7 +1322,7 @@ function explodeAt(x, y, z, rad, dmg, by, size = 1) {
   emitAll({ t: 'boom', x, y, z, s: size });
   for (const E of [...H.en.values()]) { const d = Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z); if (d < rad + 1.5 * E.s) { const f = 1 - d / (rad + 1.5 * E.s) * 0.6; damageEnemy(E, 'core', dmg * f, by, 'Explosion'); const a = Math.atan2(E.x - x, E.z - z); E.kx += Math.sin(a) * 14 * f / E.s; E.kz += Math.cos(a) * 14 * f / E.s; } }
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
-  for (const p of H.pl.values()) { if (p.down) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (own ? 0.25 : 0.7), 'core', x, z); } }
+  for (const p of H.pl.values()) { if (p.down) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = 'Explosion'; } hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.5 : own ? 0.25 : 0.7), 'core', x, z); } }
 }
 function hurtPlayer(p, a, zone, sx, sz) { if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
 function propsStep(dt) {
@@ -1334,7 +1358,7 @@ function propsStep(dt) {
           damageProp(P.id, 30, P.by); if (!H.pr.has(P.id)) break;
         }
       }
-      if (P.by === 'e') for (const p of H.pl.values()) { if (p.down || P.hitP === p.id) continue; if (Math.hypot(p.x - P.x, p.z - P.z) < D.r + 1.4 && P.y < p.y + 5) { P.hitP = p.id; hurtPlayer(p, 22 * D.mass, 'core', P.x, P.z); P.vx *= 0.3; P.vz *= 0.3; damageProp(P.id, 40, 'e'); break; } }
+      if (P.by === 'e' || (G.vs && P.by)) for (const p of H.pl.values()) { if (p.down || P.hitP === p.id || p.id === P.by) continue; if (G.vs && P.by !== 'e') { p.lastBy = P.by; p.lastW = 'flying ' + P.type; } if (Math.hypot(p.x - P.x, p.z - P.z) < D.r + 1.4 && P.y < p.y + 5) { P.hitP = p.id; hurtPlayer(p, 22 * D.mass, 'core', P.x, P.z); P.vx *= 0.3; P.vz *= 0.3; damageProp(P.id, 40, 'e'); break; } }
     }
   }
 }
@@ -1419,6 +1443,8 @@ function projStep(dt) {
           }
         }
       } else {
+        if (G.vs) for (const p of H.pl.values()) { if (p.down || p.id === J.owner) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y; if (dx * dx + dz * dz < 2.9 && h > 0 && h < 5.2) { p.lastBy = J.owner; p.lastW = 'Rocket Pod'; hurtPlayer(p, J.dmg * 0.4, 'core', J.x, J.z); projEnd(J, true); done = true; break; } }
+        if (done) break;
         for (const E of H.en.values()) { const dx = J.x - E.x, dz = J.z - E.z, h = J.y - E.y; if (dx * dx + dz * dz < (1.7 * E.s) ** 2 && h > 0 && h < 5.5 * E.s) { damageEnemy(E, h < 2.3 * E.s ? 'legs' : 'core', J.dmg * 0.5, J.owner, 'Rocket Pod'); stat(J.owner).dmg += J.dmg; projEnd(J, true); done = true; break; } }
       }
     }
@@ -1501,6 +1527,7 @@ function waveList(n, np) {
 }
 function wavesStep(dt) {
   if (H.over) return;
+  if (G.vs) { G.wstate = 'vs'; return; }
   if (G.wstate === 'pre' || G.wstate === 'break' || G.wstate === 'clear') {
     G.wtimer -= dt;
     if (G.wtimer <= 0) { G.wave++; G.wstate = 'fight'; H.q = waveList(G.wave, H.np); H.spawnT = 0.5; emitAll({ t: 'wave', n: G.wave, st: 'fight' }); }
@@ -1521,7 +1548,7 @@ function wavesStep(dt) {
   const up = [...H.pl.values()];
   if (up.length && up.every(p => p.down)) { H.allDownT += dt; if (H.allDownT > 2.5) finish(false); } else H.allDownT = 0;
 }
-function finish(win) {
+function finish(win, winner) {
   H.over = true;
   const ids = [...H.pl.keys()], S = id => stat(id), name = id => (H.pl.get(id) || {}).name || '?';
   const best = (k, lo) => { let b = null; for (const id of ids) { const v = S(id)[k]; if (b === null || (lo ? v < S(b)[k] : v > S(b)[k])) b = id; } return b; };
@@ -1534,7 +1561,7 @@ function finish(win) {
   add('Field Medic', 'revives', v => v + ' crew rebooted');
   add('Never Died', 'downs', v => v === 0 ? 'Not downed once' : 'Fewest downs: ' + v, true);
   const rows = ids.map(id => [name(id), S(id).kills, Math.round(S(id).dmg), S(id).throws, S(id).swaps, S(id).downs]);
-  emitAll({ t: 'over', win, wave: G.wave, aw, rows });
+  emitAll({ t: 'over', win, wave: G.wave, aw, rows, vs: G.vs, winner: winner ? name(winner) : null });
 }
 
 function buildSnap(full) {
@@ -1597,8 +1624,9 @@ function hudUpdate(dt) {
   for (const id of ['sL', 'sC', 'sR']) $(id).classList.toggle('flk', f < 0.25 && !me.down);
   $('xh').className = G.aimE ? 'lock' : '';
   // wave readout
-  $('wv').textContent = G.wave ? `WAVE ${G.wave} / ${WAVES}` : 'GET READY';
-  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : '';
+  if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; $('wv').textContent = 'SCRAPYARD · FIRST TO 10'; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
+  else { $('wv').textContent = G.wave ? `WAVE ${G.wave} / ${WAVES}` : 'GET READY';
+  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
   radar();
 }
 function radar() {
@@ -1691,7 +1719,8 @@ function renderLobby() {
   if (G.mode !== 'lobby') return;
   $('plist').innerHTML = G.roster.map(p => `<li><i style="background:${PAINTCSS[p.color]}"></i>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}<small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`).join('');
   $('pcount').textContent = `${G.roster.length} / 6`;
-  $('bStart').classList.toggle('hide', !NET.host);
+  $('bStart').classList.toggle('hide', !NET.host); $('bMode').classList.toggle('hide', !NET.host);
+  const mode = G.lobbyMode || 'coop'; $('bMode').textContent = 'Mode: ' + (mode === 'vs' ? 'Versus Scrapyard' : 'Co-op Siege'); $('lmode').textContent = mode === 'vs' ? 'Versus Scrapyard: free-for-all, first to 10 scraps. Kills drop the victim\'s parts.' : 'Co-op Siege: hold out together against 10 waves and a boss.';
   $('lmsg').textContent = NET.host ? 'Share the code or the invite link. Start when your crew is in.' : 'Waiting for the host to start the match.';
   menuMechs(G.roster.length ? G.roster : [CFG]);
 }
@@ -1712,11 +1741,11 @@ function wireMenu() {
     else if (b.dataset.s) cycle(b.dataset.s, +b.dataset.d);
   });
   $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['Q', 'Overdrive when the meter is full'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
-  $('bSolo').onclick = () => { audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
+  $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   $('bHost').onclick = () => {
     audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open the game from its public link to host a room.');
     msg('Opening a room...'); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.onPeerLeave = id => { H.pl.delete(id); if (G.mode === 'game') emitAll({ t: 'gone', id }); else lobbyBroadcast(); };
-    hostRoom((err) => { if (err) return msg('Could not open a room: ' + err); H.pl.clear(); G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+    hostRoom((err) => { if (err) return msg('Could not open a room: ' + err); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
   const join = () => {
     audioInit(); const code = $('code').value.trim().toUpperCase(); if (code.length !== 5) return msg('Room codes have 5 letters.');
@@ -1726,6 +1755,7 @@ function wireMenu() {
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
+  $('bMode').onclick = () => { if (!NET.host) return; H.mode = H.mode === 'vs' ? 'coop' : 'vs'; lobbyBroadcast(); };
   $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
   $('bAgain').onclick = () => toMenu();
@@ -1738,10 +1768,11 @@ function hostStart() {
   const roster = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, la: p.la, ra: p.ra, legs: p.legs, core: p.core }));
   H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
   buildArena(seed); hostSpawnProps(seed);
-  const m = { t: 'start', seed, roster, props: propList() };
+  const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop' };
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
+  $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
   G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null;
 }
@@ -1749,23 +1780,24 @@ function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed);
   fxInit();
-  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1;
+  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs'; G.score = {};
   for (const p of m.props) addPropView(p);
   const idx = m.roster.findIndex(p => p.id === NET.myId);
   const mine = m.roster[idx] || myInfo();
   G.me = makeMe(Object.assign({}, mine, { id: NET.myId }), Math.max(0, idx));
+  if (G.vs) { const sp = VSPAWN[Math.max(0, idx) % 8]; G.me.x = sp[0]; G.me.z = sp[1]; G.me.yaw = Math.atan2(sp[0], sp[1]); }
   G.me.y = groundAt(G.me.x, G.me.z, 10);
   for (const p of m.roster) if (p.id !== NET.myId) updateRemoteInfo(p);
   buildFpArms();
   G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
   seedCracks(); R.fit(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
-  setTimeout(() => { if (G.mode === 'game') banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); }, 1900);
+  setTimeout(() => { if (G.mode === 'game') { if (G.vs) banner('SCRAPYARD', 'First pilot to 10 scraps wins. Kills drop parts', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function gameOver(m) {
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
-  $('otitle').textContent = m.win ? 'YARD HELD' : 'SCRAPPED';
-  $('osub').textContent = m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew went down on wave ${m.wave} of ${WAVES}.`;
+  $('otitle').textContent = m.vs ? (m.winner || 'NOBODY').toUpperCase() + ' WINS' : m.win ? 'YARD HELD' : 'SCRAPPED';
+  $('osub').textContent = m.vs ? 'First to 10 scraps in the Scrapyard.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew went down on wave ${m.wave} of ${WAVES}.`;
   $('awards').innerHTML = m.aw.map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   $('ostats').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--hz)"><th align="left">Pilot</th><th>Kills</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${m.rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(v => `<td align="center">${v}</td>`).join('')}</tr>`).join('')}</table>`;
   $('over').classList.remove('hide');

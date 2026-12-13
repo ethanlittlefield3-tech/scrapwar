@@ -96,8 +96,8 @@ function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.
 // first-person arm on the camera rig
 function fpArm(id, side, paint) {
   const g = new THREE.Group(); if (!id) return g;
-  const w = weaponModel(id, paint); g.add(w);
-  g.position.set(side === 'la' ? -1.15 : 1.15, -0.95, -2.3); g.rotation.y = side === 'la' ? -0.04 : 0.04;
+  const w = weaponModel(id, 0x3e4146); g.add(w); w.add(box(0.12, 0.72, 0.5, mat(paint), side === 'la' ? 0.36 : -0.36, 0, 0.2));
+  g.scale.setScalar(0.8); g.position.set(side === 'la' ? -1.5 : 1.5, -1.3, -3.3); g.rotation.set(0.1, side === 'la' ? -0.1 : 0.1, 0);
   g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.renderOrder = 2; } });
   return g;
 }
@@ -110,7 +110,7 @@ function pickupModel(slot, part) {
   else if (kind === 'legs') { const T = buildMech({ legs: part, core: 'reactor', color: 0x8a8f96 }); m = T.legG; m.scale.setScalar(0.5); m.position.y = -0.6; }
   else { const T = buildMech({ legs: 'strider', core: part, color: 0x8a8f96 }); m = T.core; m.position.y = 0; m.scale.setScalar(0.55); }
   inner.add(m); inner.position.y = 1.4;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 14, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   beam.position.y = 7; g.add(beam);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 24), glow(0xffc21a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
   g.userData.inner = inner;
@@ -136,7 +136,7 @@ function propModel(type, seed) {
   } else if (type === 'crate') {
     const c = mat(0x7a5a32, { roughness: 0.9, metalness: 0.1 }); g.add(box(1.8, 1.6, 1.8, c, 0, 0.8, 0)); g.add(box(1.85, 0.2, 1.85, mat(0x4a3520), 0, 1.4, 0)); g.add(box(1.85, 0.2, 1.85, mat(0x4a3520), 0, 0.2, 0));
   } else if (type === 'pillar') {
-    const c = mat(0x8a8580, { roughness: 0.95, metalness: 0 }); g.add(box(2.6, 9, 2.6, c, 0, 4.5, 0)); g.add(box(2.9, 0.6, 2.9, mat(0x6a6560), 0, 0.3, 0)); g.add(box(0.2, 9, 0.2, mat(0xffc21a), 1.31, 4.5, 1.31));
+    const c = mat(0x5c5752, { roughness: 0.95, metalness: 0 }); g.add(box(2.6, 9, 2.6, c, 0, 4.5, 0)); for (let i = 0; i < 3; i++) g.add(box(2.66, 0.35, 2.66, mat(0x3a3632), 0, 2 + i * 2.6, 0)); g.add(box(2.66, 0.5, 2.66, mat(0xc9a11a), 0, 8.6, 0)); g.add(box(2.9, 0.6, 2.9, mat(0x6a6560), 0, 0.3, 0)); g.add(box(0.2, 9, 0.2, mat(0xffc21a), 1.31, 4.5, 1.31));
   } else if (type === 'wreck') {
     const c = mat(0x2a2522, { roughness: 0.9 }); g.add(box(2.4, 1.6, 2, c, 0, 0.9, 0)); g.add(box(0.7, 0.7, 2.2, mat(0x1a1a1a), 1.4, 0.5, 0.2)); const f = box(0.5, 0.3, 0.1, glow(0x662200), 0, 1.0, -1.02); g.add(f);
     g.rotation.z = rnd(-0.3, 0.3);

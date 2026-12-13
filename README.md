@@ -14,6 +14,11 @@ No accounts and no installs. Best on a laptop with a mouse, in Chrome, Edge or F
 
 The host's browser runs the match, so pick the person with the best connection. If the host leaves, the match ends. Talk on Discord or a call: there is no voice chat.
 
+## Modes
+
+- **Co-op Siege** (default): hold out together against 10 waves, ending with the Juggernaut. Downed pilots can be rebooted by a crewmate holding E next to them, and everyone is patched up between waves.
+- **Versus Scrapyard**: the host switches the mode in the lobby. Free-for-all, first pilot to 10 scraps wins, and every kill drops one of the victim's parts.
+
 ## Controls
 
 | Key | Does |
