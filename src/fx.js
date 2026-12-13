@@ -2,17 +2,24 @@
 const QL = { low: { pr: 0.75, sh: false, map: 512, deb: 35, part: 0.45 }, med: { pr: 1, sh: true, map: 1024, deb: 70, part: 0.75 }, high: { pr: 1.6, sh: true, map: 2048, deb: 110, part: 1 } };
 let QCUR = 'high';
 const FX = { sys: [], debris: [], tracers: [], lights: [], shake: 0 };
+let DOT_TEX = null;
+function dotTex() {
+  if (DOT_TEX) return DOT_TEX;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return DOT_TEX = new THREE.CanvasTexture(c);
+}
 function makePsys(n, blending, size) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.PointsMaterial({ size, vertexColors: true, transparent: true, depthWrite: false, blending, sizeAttenuation: true, opacity: 0.9 });
+  const m = new THREE.PointsMaterial({ size, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending, sizeAttenuation: true, opacity: blending === THREE.NormalBlending ? 0.55 : 0.95 });
   const p = new THREE.Points(g, m); p.frustumCulled = false;
   const P = { pts: p, n, pos, col, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), base: new Float32Array(n * 3), grav: new Float32Array(n), i: 0 };
   for (let i = 0; i < n; i++) pos[i * 3 + 1] = -999;
   return P;
 }
 function fxInit() {
-  FX.sys = [makePsys(1600, THREE.AdditiveBlending, 0.45), makePsys(700, THREE.NormalBlending, 2.2)];
+  FX.sys = [makePsys(1600, THREE.AdditiveBlending, 0.45), makePsys(700, THREE.NormalBlending, 3.2)];
   FX.sys.forEach(s => R.scene.add(s.pts));
   FX.debris = []; FX.tracers = []; FX.lights = []; FX.projs = new Map();
   for (let i = 0; i < 6; i++) { const l = new THREE.PointLight(0xff9040, 0, 26, 2); l.position.y = -50; R.scene.add(l); FX.lights.push({ l, t: 0, max: 0 }); }

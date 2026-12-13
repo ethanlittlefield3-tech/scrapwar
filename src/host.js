@@ -219,7 +219,7 @@ function projStep(dt) {
 }
 function enemyFire(E, side, tgt) {
   const id = E.def[side], s = E.s, sx = side === 'la' ? -1 : 1;
-  const ox = E.x + Math.cos(E.yaw) * sx * 1.8 * s - Math.sin(E.yaw) * 1.5 * s, oz = E.z - Math.sin(E.yaw) * sx * 1.8 * s - Math.cos(E.yaw) * 1.5 * s, oy = E.y + 3.3 * s;
+  const ox = E.x + Math.cos(E.yaw) * sx * 1.8 * s - Math.sin(E.yaw) * 1.5 * s, oz = E.z - Math.sin(E.yaw) * sx * 1.8 * s - Math.cos(E.yaw) * 1.5 * s, oy = E.y + (E.hp.legs > 0 ? 3.3 : 1.6) * s;
   const d = Math.hypot(tgt.x - ox, tgt.z - oz), inac = id === 'rail' ? 0.3 : clamp(d / 25, 0.6, 2.4);
   const tx = tgt.x + rnd(-inac, inac), ty = tgt.y + 2.6 + rnd(-inac, inac) * 0.6, tz = tgt.z + rnd(-inac, inac);
   const sp = ESPEED[id], dx = tx - ox, dy = ty - oy, dz = tz - oz, L = Math.hypot(dx, dy, dz);

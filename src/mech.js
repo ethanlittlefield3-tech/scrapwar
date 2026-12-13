@@ -94,7 +94,22 @@ function buildMech(cfg) {
   root.traverse(m => { if (m.isMesh) { m.castShadow = true; } });
   return M;
 }
+// legs shot off: they tumble away as wreckage and the body drops onto its stumps
+function dropLegsM(M) {
+  if (M.crawl) return; M.crawl = true;
+  const L = M.legG; const p = new THREE.Vector3(); M.root.getWorldPosition(p);
+  M.body.remove(L);
+  for (const part of M.legs.length ? M.legs : [L]) {
+    const c = part.clone(); c.scale.multiplyScalar(M.scale); const q = new THREE.Vector3(); part.getWorldPosition(q);
+    c.position.set(0, 0, 0); c.rotation.set(0, M.root.rotation.y, 0);
+    debris(p.x + (q.x - p.x) * 1.2, 1.2 * M.scale, p.z + (q.z - p.z) * 1.2, 0, 1, rnd(-5, 5), 6, rnd(-5, 5), c);
+  }
+  sparks(p.x, 2 * M.scale, p.z, 30, 10); smoke(p.x, 1, p.z, 8, 2, 0.2, 2); sfxAt('smash', p.x, p.z, 1.2);
+  // stumps
+  for (const sx of [-0.6, 0.6]) M.body.add(box(0.5, 0.6, 0.5, mat(0x1a1a1a), sx, M.hipY - 0.2, 0));
+}
 function animMech(M, dt, speed, t) {
+  if (M.crawl) { M.phase += dt * speed * 1.4; M.body.position.y = -(M.hipY - 0.55) + Math.abs(Math.sin(M.phase)) * 0.15; M.body.rotation.z = Math.sin(M.phase) * 0.08 * Math.min(speed, 1); M.body.rotation.x = 0.12; return; }
   M.phase += dt * speed * 0.9;
   const a = Math.min(speed / 8, 1) * 0.55, ph = M.phase;
   if (M.cfg.legs === 'tread') { M.body.position.y = Math.sin(t * 30) * 0.02 * Math.min(speed, 1); }

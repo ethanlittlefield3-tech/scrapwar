@@ -99,7 +99,8 @@ function updateMe(dt) {
   const sh = FX.shake; FX.shake = Math.max(0, FX.shake - dt * 2.2);
   R.cam.rotation.order = 'YXZ';
   R.cam.rotation.set(me.pitch + rnd(-1, 1) * sh * 0.03, me.yaw + rnd(-1, 1) * sh * 0.03, Math.sin(me.bob) * 0.012 * Math.min(hs / 8, 1) + (me.down ? 0.35 : 0));
-  R.cam.position.set(me.x, me.y + (me.down ? 1.6 : eyeY(me)) + Math.abs(Math.cos(me.bob)) * 0.13 * Math.min(hs / 8, 1), me.z);
+  G.eyeS = lerp(G.eyeS || eyeY(me), me.down ? 1.6 : me.hp.legs > 0 ? eyeY(me) : 2.2, Math.min(1, dt * 5));
+  R.cam.position.set(me.x, me.y + G.eyeS + Math.abs(Math.cos(me.bob)) * 0.13 * Math.min(hs / 8, 1), me.z);
   // interactions
   updateInteract(dt);
   // alarms
@@ -325,7 +326,7 @@ function takeDamage(a, zone, sx, sz) {
   if (zone !== 'core' && me.hp[zone] <= 0) {
     me.hp.core += me.hp[zone] * 0.5; me.hp[zone] = 0;
     if (zone === 'la' || zone === 'ra') { const fa = G.fpArms[zone]; if (fa && fa.children.length) { const p = new THREE.Vector3(); fa.getWorldPosition(p); for (let i = 0; i < 5; i++) debris(p.x, p.y, p.z, 0x444444, 0.5); } buildFpArms(); banner((zone === 'la' ? 'LEFT' : 'RIGHT') + ' ARM LOST', 'Bolt on a new weapon from the scrap', 1.6); sfx('alarm'); }
-    if (zone === 'legs') banner('LEGS CRIPPLED', 'Half speed and no jumping until you find new legs', 1.6);
+    if (zone === 'legs') { banner('LEGS BLOWN OFF', 'Crawling on your stumps. Bolt on new legs', 1.8); FX.shake = 1.2; sfx('smash', 1.2); sfx('alarm'); sparks(me.x, me.y + 1, me.z, 30, 10); for (let i = 0; i < 4; i++) debris(me.x + rnd(-1, 1), me.y + 1.5, me.z + rnd(-1, 1), 0x3a3d42, rnd(0.6, 1.1)); }
     sendInfo();
   }
   G.hurtT = 0.35; G.lastHurt = G.t; sfx('hurt', 0.7); FX.shake = Math.max(FX.shake, Math.min(0.7, a / 25));
@@ -381,6 +382,7 @@ function applySnap(m) {
     let E = G.ev.get(id);
     if (!E) { const D = ENEMIES[type]; const M = buildMech({ la: D.la, ra: D.ra, legs: D.legs, core: D.core, color: D.col, scale: sc, enemy: true }); M.root.userData.eid = id; M.root.position.set(x, y, z); R.scene.add(M.root); E = { id, type, M, x, y, z, yaw, s: sc, tx: x, ty: y, tz: z, tyaw: yaw, flags: 7, hpf: 1, charge: 0 }; G.ev.set(id, E); }
     E.tx = x; E.ty = y; E.tz = z; E.tyaw = yaw; E.hpf = hpf;
+    if ((E.flags & 4) && !(flags & 4)) dropLegsM(E.M);
     if ((E.flags & 1) && !(flags & 1)) dropLimb(E, 'la'); if ((E.flags & 2) && !(flags & 2)) dropLimb(E, 'ra');
     E.flags = flags;
   }
@@ -438,6 +440,7 @@ function viewsUpdate(dt) {
   for (const v of G.rv.values()) {
     v.x = lerp(v.x, v.tx, k); v.y = lerp(v.y, v.ty, k); v.z = lerp(v.z, v.tz, k); v.yaw += angDiff(v.yaw, v.tyaw) * k;
     v.M.root.position.set(v.x, v.y, v.z); v.M.root.rotation.set(v.down ? 0.5 : 0, v.yaw, 0);
+    if (!(v.fl & 4) && !v.M.crawl && !v.down) dropLegsM(v.M); else if ((v.fl & 4) && v.M.crawl) updateRemoteInfo(v.info);
     if (v.M.arms.la) v.M.arms.la.visible = !!(v.fl & 1); if (v.M.arms.ra) v.M.arms.ra.visible = !!(v.fl & 2);
     animMech(v.M, dt, v.down ? 0 : (v.spd || 0), G.t);
     if (v.down && Math.random() < 0.2) { smoke(v.x, v.y + 2, v.z, 1, 0.5, 0.15, 1.5); if (Math.random() < 0.2) sparks(v.x, v.y + 2.5, v.z, 3, 4); }
