@@ -22,6 +22,14 @@ function weaponModel(id, paint) {
     g.add(box(0.95, 0.85, 1.2, pt, 0, 0, 0));
     for (const [x, y] of [[-0.25, 0.15], [0.25, 0.15], [0, -0.2]]) { const b = cyl(0.17, 0.2, 1.3, dk, 8); b.rotation.x = Math.PI / 2; b.position.set(x, y, -1.2); g.add(b); }
     g.add(box(1.0, 0.15, 0.15, glow(P.col), 0, 0.5, -0.3));
+  } else if (id === 'hammer') {
+    const h = cyl(0.13, 0.13, 3.2, dk, 8); h.rotation.x = Math.PI / 2; h.position.set(0, 0, -1.3); g.add(h);
+    g.add(box(1.5, 1.1, 1.1, pt, 0, 0, -2.9)); g.add(box(1.56, 0.22, 1.16, mat(0x1a1a1a), 0, 0.25, -2.9)); g.add(box(1.56, 0.22, 1.16, mat(0x1a1a1a), 0, -0.25, -2.9));
+    g.add(box(0.5, 0.5, 0.5, dk, 0, 0, 0.2));
+  } else if (id === 'grapple') {
+    g.add(box(0.6, 0.6, 1.5, pt, 0, 0, -0.2)); const sp = cyl(0.3, 0.3, 0.4, dk, 12); sp.rotation.z = Math.PI / 2; sp.position.set(0, 0.1, 0.2); g.add(sp);
+    const b = cyl(0.12, 0.12, 1.2, dk, 8); b.rotation.x = Math.PI / 2; b.position.set(0, 0, -1.4); g.add(b);
+    for (const a of [0, 2.1, 4.2]) { const c = box(0.08, 0.5, 0.08, glow(P.col), Math.cos(a) * 0.22, Math.sin(a) * 0.22, -2.05); c.rotation.x = 0.5; g.add(c); }
   } else {
     g.add(box(1.1, 1.0, 1.4, pt, 0, 0, -0.2));
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const t = cyl(0.14, 0.14, 0.1, glow(P.col), 8); t.rotation.x = Math.PI / 2; t.position.set(-0.32 + i * 0.32, -0.2 + j * 0.4, -0.92); g.add(t); }

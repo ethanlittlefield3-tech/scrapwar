@@ -70,7 +70,7 @@ function musicTick() {
   const C = AU.ctx, spb = 60 / 112 / 2; // eighth notes at 112 bpm
   if (MUS.next < C.currentTime) MUS.next = C.currentTime + 0.05;
   while (MUS.next < C.currentTime + 0.2) {
-    const t = MUS.next, st = MUS.step % 16, inten = clamp((G.wave || 1) / WAVES, 0.1, 1), fight = G.wstate === 'fight' || G.vs;
+    const t = MUS.next, st = MUS.step % 16, inten = clamp((G.wave || 1) / 12, 0.1, 1), fight = G.wstate === 'fight' || G.vs;
     const v = (CFG.music ?? 0.6) * (fight ? 1 : 0.45);
     if (v > 0.01) {
       if (st % 4 === 0 || (st === 10 && inten > 0.3)) { tone(t, 0.25, 'sine', 120, 38, 0.5 * v); }

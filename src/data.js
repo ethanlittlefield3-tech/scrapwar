@@ -4,6 +4,8 @@ const PARTS = {
     autocannon: { name: 'Autocannon', kind: 'hit', dmg: 9, rate: 0.11, heat: 3.2, spread: 0.012, range: 130, armor: 80, col: 0xffc24a, desc: 'Fast and steady, low heat' },
     rail: { name: 'Rail Laser', kind: 'hit', dmg: 75, rate: 1.05, heat: 24, spread: 0, range: 240, pierce: true, armor: 65, col: 0x6ff6ff, desc: 'Huge hit that pierces, runs hot' },
     scatter: { name: 'Scatter Cannon', kind: 'hit', dmg: 9, pellets: 9, rate: 0.68, heat: 13, spread: 0.065, range: 48, armor: 95, col: 0xff8a3d, desc: 'Shreds anything up close' },
+    hammer: { name: 'Wrecking Hammer', kind: 'melee', dmg: 95, rate: 0.95, heat: 9, reach: 6, armor: 120, col: 0xffc21a, desc: 'Giant melee swing. Smashes limbs, cars and pillars' },
+    grapple: { name: 'Grapple Hook', kind: 'hook', dmg: 15, rate: 1.1, heat: 6, range: 75, armor: 90, col: 0x9fd0ff, desc: 'Zip across the yard, yank enemies, steal cars from afar' },
     rockets: { name: 'Rocket Pod', kind: 'proj', dmg: 48, splash: 6.5, rate: 0.72, heat: 15, speed: 62, armor: 85, col: 0xff5a2a, desc: 'Splash damage, knocks back' },
   },
   legs: {
@@ -33,7 +35,7 @@ const ENEMIES = {
   boss: { name: 'Juggernaut', scale: 2.7, hp: { core: 2600, la: 520, ra: 520, legs: 900 }, speed: 3.4, range: 70, la: 'rockets', ra: 'rail', legs: 'tread', core: 'bulwark', col: 0x3d2b25, wreck: true, thrower: true },
 };
 // damage enemy weapons deal to players, per projectile
-const EDMG = { autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
+const EDMG = { hammer: 0, grapple: 0, autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
 const ESPEED = { autocannon: 58, scatter: 52, rockets: 30, rail: 190 };
 const EREST = { autocannon: 0.55, scatter: 1.9, rockets: 2.8, rail: 4.2 };
 

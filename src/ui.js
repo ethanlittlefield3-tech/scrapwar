@@ -41,7 +41,7 @@ function hudUpdate(dt) {
   $('xh').className = G.aimE ? 'lock' : '';
   // wave readout
   if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; $('wv').textContent = 'SCRAPYARD · FIRST TO 10'; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
-  else { $('wv').textContent = G.wave ? `WAVE ${G.wave} / ${WAVES}` : 'GET READY';
+  else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
   $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : '';
     if (G.wstate !== 'fight') $('ws').textContent += ' · Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length]; }
   radar();
@@ -67,7 +67,7 @@ function tagsUpdate() {
     const show = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
     v.tag.style.display = show ? '' : 'none'; if (!show) continue;
     v.tag.style.left = ((v3.x + 1) / 2 * w) + 'px'; v.tag.style.top = ((1 - v3.y) / 2 * h) + 'px';
-    const t = esc(v.name) + (v.down ? '<em>DOWN: hold E near them</em>' : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
+    const t = esc(v.name) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
   }
 }
 const EBARS = [];
@@ -168,7 +168,7 @@ function wireMenu() {
     else if (b.classList.contains('dc')) { CFG.decal = +b.dataset.d; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
     else if (b.dataset.s) cycle(b.dataset.s, +b.dataset.d);
   });
-  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['Q', 'Overdrive when the meter is full'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
+  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   $('bHost').onclick = () => {
     audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
@@ -204,6 +204,7 @@ function hostStart() {
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
+  for (const s of ['la', 'ra']) if (G.fpArms[s]) G.fpArms[s].visible = true; G.spec = null;
   for (const b of EBARS) b.style.display = 'none';
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
@@ -236,7 +237,7 @@ function gameOver(m) {
   $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   $('otitle').textContent = m.vs ? (m.winner || 'NOBODY').toUpperCase() + ' WINS' : m.win ? 'YARD HELD' : 'SCRAPPED';
-  $('osub').textContent = m.vs ? 'First to 10 scraps in the Scrapyard.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew went down on wave ${m.wave} of ${WAVES}.`;
+  $('osub').textContent = m.vs ? 'First to 10 scraps in the Scrapyard.' : m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew held out until wave ${m.wave}.`;
   $('awards').innerHTML = m.aw.map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   $('ostats').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--hz)"><th align="left">Pilot</th><th>Kills</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${m.rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(v => `<td align="center">${v}</td>`).join('')}</tr>`).join('')}</table>`;
   $('over').classList.remove('hide');
@@ -253,6 +254,7 @@ function wireInput() {
     if (!G.keys[e.code]) {
       if (e.code === 'KeyE') interactPress();
       if (e.code === 'KeyF') dropHeld();
+      if (e.code === 'KeyV') bash();
       if (e.code === 'KeyQ') overdrive();
       if (e.code === 'KeyR') vent();
       if (e.code === 'KeyH') { sfx('horn'); toHost({ t: 'snd', n: 'horn' }); }
@@ -266,6 +268,7 @@ function wireInput() {
   cv.addEventListener('mousedown', e => {
     if (G.mode !== 'game') return; audioInit();
     if (!G.locked) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } }
+    if (G.me && G.me.dead) { specNext(); return; }
     if (e.button === 0) G.mouse.l = true; if (e.button === 2) G.mouse.r = true;
   });
   addEventListener('mouseup', e => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
