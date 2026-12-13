@@ -1,0 +1,266 @@
+// ---------- cockpit HUD ----------
+const CRACKS = [];
+function drawCracks() {
+  const c = $('glass'), x = c.getContext('2d'), w = c.width, h = c.height; x.clearRect(0, 0, w, h);
+  const lvl = Math.max(0, G.crack);
+  for (let i = 0; i < lvl && i < CRACKS.length; i++) {
+    const k = CRACKS[i], cx = k.x * w, cy = k.y * h;
+    x.strokeStyle = 'rgba(230,245,255,.55)'; x.lineWidth = 1.4; x.shadowColor = '#000'; x.shadowBlur = 3;
+    for (const ray of k.rays) { x.beginPath(); x.moveTo(cx, cy); let px = cx, py = cy; for (const [a, l] of ray) { px += Math.cos(a) * l * w; py += Math.sin(a) * l * w; x.lineTo(px, py); } x.stroke(); }
+    x.beginPath(); x.arc(cx, cy, 6 + i * 2, 0, 7); x.stroke();
+    x.strokeStyle = 'rgba(230,245,255,.25)'; for (const r of [0.03, 0.06]) { x.beginPath(); x.arc(cx, cy, r * w, k.a0, k.a0 + 2); x.stroke(); }
+  }
+}
+function seedCracks() { CRACKS.length = 0; const r = mulberry(99); const spots = [[0.22, 0.25], [0.8, 0.3], [0.65, 0.65], [0.3, 0.62], [0.5, 0.18]]; for (const [sx, sy] of spots) { const rays = []; for (let i = 0; i < 7; i++) { let a = r() * 6.28; const seg = []; for (let j = 0; j < 5; j++) { a += (r() - 0.5) * 0.7; seg.push([a, 0.015 + r() * 0.03]); } rays.push(seg); } CRACKS.push({ x: sx, y: sy, rays, a0: r() * 6 }); } }
+let hudT = 0;
+function hudUpdate(dt) {
+  const me = G.me; if (!me) return;
+  const C = PARTS.core[me.core];
+  // glass cracks follow core armor
+  const f = me.hp.core / me.max.core, lvl = f > 0.8 ? 0 : f > 0.6 ? 1 : f > 0.4 ? 2 : f > 0.2 ? 4 : 5;
+  if (lvl !== G.crack) { G.crack = lvl; drawCracks(); }
+  G.hurtT = Math.max(0, G.hurtT - dt); $('vign').style.opacity = Math.min(1, G.hurtT * 2.4 + (f < 0.25 && !me.down ? 0.25 + Math.sin(G.t * 6) * 0.15 : 0));
+  $('od').style.opacity = me.od > 0 ? 0.8 : 0;
+  $('steam').style.opacity = me.lock > 0 ? 0.85 : Math.max(+$('steam').style.opacity - dt, clamp((me.heat / C.heatCap - 0.7) * 1.2, 0, 0.35));
+  hudT -= dt; if (hudT > 0) return; hudT = 0.08;
+  const col = (k) => { if (!me.max[k] || me.hp[k] <= 0) return '#3a1010'; const v = me.hp[k] / me.max[k]; return v > 0.6 ? '#3fd6c8' : v > 0.3 ? '#ffc21a' : '#ff3b2f'; };
+  $('lC').setAttribute('fill', col('core')); $('lLA').setAttribute('fill', col('la')); $('lRA').setAttribute('fill', col('ra')); $('lLG').setAttribute('fill', col('legs'));
+  const pc = k => me.max[k] ? Math.max(0, Math.round(me.hp[k] / me.max[k] * 100)) + '%' : '--';
+  const lt = `<span>CORE ${pc('core')} · ${esc(PARTS.core[me.core].name)}</span><span>L ARM ${me.hp.la > 0 ? pc('la') : 'LOST'}</span><span>R ARM ${me.hp.ra > 0 ? pc('ra') : 'LOST'}</span><span>LEGS ${me.hp.legs > 0 ? pc('legs') : 'CRIPPLED'} · ${esc(PARTS.legs[me.legs].name)}</span>`;
+  if ($('ltxt')._h !== lt) { $('ltxt').innerHTML = lt; $('ltxt')._h = lt; }
+  $('wL').textContent = me.hp.la > 0 && me.la ? 'L-click · ' + PARTS.arm[me.la].name : 'Left arm LOST';
+  $('wR').textContent = me.hp.ra > 0 && me.ra ? PARTS.arm[me.ra].name + ' · R-click' : 'Right arm LOST';
+  const hp = clamp(me.heat / C.heatCap, 0, 1); $('heat').firstChild.style.width = hp * 100 + '%'; $('htx').textContent = me.lock > 0 ? 'LOCKED' : me.od > 0 ? 'OVERDRIVE' : Math.round(hp * 100) + '%';
+  $('ult').firstChild.style.width = me.ult + '%'; $('utx').textContent = me.ult >= 100 ? 'READY' : Math.floor(me.ult) + '%';
+  $('led1').className = 'led' + (f < 0.3 || me.hp.la <= 0 || me.hp.ra <= 0 ? ' on' : '');
+  $('led2').className = 'led' + (me.lock > 0 || hp > 0.85 ? ' on' : '');
+  for (const id of ['sL', 'sC', 'sR']) $(id).classList.toggle('flk', f < 0.25 && !me.down);
+  $('xh').className = G.aimE ? 'lock' : '';
+  // wave readout
+  $('wv').textContent = G.wave ? `WAVE ${G.wave} / ${WAVES}` : 'GET READY';
+  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : '';
+  radar();
+}
+function radar() {
+  const c = $('radar'), x = c.getContext('2d'), W = c.width, me = G.me, sc = W / 2 / 60;
+  x.clearRect(0, 0, W, W); x.save(); x.translate(W / 2, W / 2);
+  x.strokeStyle = '#1d5a5a'; x.lineWidth = 1; for (const r of [0.33, 0.66, 1]) { x.beginPath(); x.arc(0, 0, r * W / 2 - 2, 0, 7); x.stroke(); }
+  const sweep = (G.t * 2) % 6.283; x.fillStyle = 'rgba(111,246,255,.08)'; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, W / 2 - 2, sweep, sweep + 0.6); x.fill();
+  x.rotate(me.yaw);
+  const dot = (wx, wz, col, r) => { const dx = (wx - me.x) * sc, dz = (wz - me.z) * sc; if (dx * dx + dz * dz > (W / 2 - 4) ** 2) return; x.fillStyle = col; x.beginPath(); x.arc(dx, dz, r, 0, 7); x.fill(); };
+  for (const P of G.pv.values()) if (PROPS[P.type].grab && P.type !== 'barrel') dot(P.x, P.z, '#5a6a6a', 2.5);
+  for (const K of G.kv.values()) dot(K.x, K.z, '#ffc21a', 4);
+  for (const E of G.ev.values()) dot(E.x, E.z, '#ff3b2f', 3 + E.s * 1.5);
+  for (const v of G.rv.values()) dot(v.x, v.z, PAINTCSS[v.color], 4);
+  x.restore();
+  x.fillStyle = PAINTCSS[me.color]; x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
+}
+function tagsUpdate() {
+  const v3 = new THREE.Vector3(), w = innerWidth, h = innerHeight;
+  for (const v of G.rv.values()) {
+    v3.set(v.x, v.y + 6.2, v.z).project(R.cam);
+    const show = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
+    v.tag.style.display = show ? '' : 'none'; if (!show) continue;
+    v.tag.style.left = ((v3.x + 1) / 2 * w) + 'px'; v.tag.style.top = ((1 - v3.y) / 2 * h) + 'px';
+    const t = esc(v.name) + (v.down ? '<em>DOWN: hold E near them</em>' : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
+  }
+}
+function feed(html) { const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); while ($('feed').children.length > 6) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 6200); }
+let bannerTO;
+function banner(t, sub, dur = 1.6) { const b = $('banner'); b.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.opacity = 1; clearTimeout(bannerTO); bannerTO = setTimeout(() => b.style.opacity = 0, dur * 1000); }
+function crewTable() {
+  const rows = [[G.me.name, G.me]].concat([...G.rv.values()].map(v => [v.name, v]));
+  $('tab').innerHTML = `<table><tr><th>Pilot</th><th>Status</th><th>Left</th><th>Right</th><th>Legs</th><th>Core</th></tr>${rows.map(([n, v]) => { const i = v.info || v; return `<tr><td style="color:${PAINTCSS[v.color]}">${esc(n)}</td><td>${v.down ? 'DOWN' : 'OK'}</td><td>${esc(partName('la', i.la))}</td><td>${esc(partName('ra', i.ra))}</td><td>${esc(partName('legs', i.legs))}</td><td>${esc(partName('core', i.core))}</td></tr>`; }).join('')}</table>`;
+}
+function bootSequence() {
+  const b = $('boot'); b.style.opacity = 1; b.classList.remove('hide');
+  ['sL', 'sC', 'sR'].forEach(id => $(id).classList.add('off'));
+  const lines = ['SCRAPWAR OS 0.9 ............ OK', 'REACTOR IGNITION ........... OK', 'LIMB SERVOS ................ OK', 'WEAPON BUS ................. ARMED', 'GLASS INTEGRITY ............ 100%', '', 'PILOT ' + G.me.name.toUpperCase() + ', THE YARD IS YOURS.'];
+  let i = 0; b.textContent = '';
+  const step = () => {
+    if (i < lines.length) { b.textContent += lines[i] + '\n'; sfx('boot', 0.6); if (i === 1) $('sL').classList.remove('off'); if (i === 2) $('sC').classList.remove('off'); if (i === 3) $('sR').classList.remove('off'); i++; setTimeout(step, 230); }
+    else { b.style.opacity = 0; setTimeout(() => b.classList.add('hide'), 600); }
+  };
+  step();
+}
+
+// ---------- garage / menu ----------
+const MENU = { scene: null, cam: null, peds: [], t: 0 };
+function menuInit() {
+  const S = new THREE.Scene(); MENU.scene = S; S.background = skyTexture(); S.fog = new THREE.Fog(0x6a3226, 20, 90);
+  S.add(new THREE.HemisphereLight(0xffb27a, 0x2a1d18, 0.9));
+  const d = new THREE.DirectionalLight(0xffa060, 1.4); d.position.set(-10, 14, 8); d.castShadow = true; d.shadow.mapSize.set(1024, 1024); S.add(d);
+  const sp = new THREE.SpotLight(0xffe0b0, 1.2, 60, 0.5, 0.6); sp.position.set(0, 22, 12); S.add(sp);
+  const g = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 1 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; S.add(g);
+  for (let i = 0; i < 20; i++) { const a = i / 20 * 6.28, r = 28 + rnd(10); const m = new THREE.Mesh(new THREE.ConeGeometry(rnd(3, 8), rnd(4, 12), 5), mat(0x2a1a14)); m.position.set(Math.cos(a) * r, 2, Math.sin(a) * r - 10); S.add(m); }
+  MENU.cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200); R.menuCam = MENU.cam;
+}
+function menuMechs(list) {
+  for (const p of MENU.peds) { disposeMech(p.M); MENU.scene.remove(p.ped); }
+  MENU.peds = [];
+  const n = list.length, gap = 7;
+  list.forEach((c, i) => {
+    const M = buildMech({ la: c.la, ra: c.ra, legs: c.legs, core: c.core, color: PAINTS[c.color], decal: c.decal });
+    const x = (i - (n - 1) / 2) * gap; M.root.position.set(x, 0.6, 0); MENU.scene.add(M.root);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3, 0.6, 24), mat(0x2a2c30, { metalness: 0.7 })); ped.position.set(x, 0.3, 0); ped.receiveShadow = true; MENU.scene.add(ped);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.08, 6, 40), glow(PAINTS[c.color])); ring.rotation.x = Math.PI / 2; ring.position.y = 0.62; ped.add(ring); ring.position.set(0, 0.31, 0);
+    MENU.peds.push({ M, ped });
+  });
+  MENU.span = Math.max(1, n);
+}
+function menuRender(dt) {
+  MENU.t += dt; const span = MENU.span || 1, narrow = innerWidth < 760;
+  const dist = 15 + span * 3.2, a = Math.sin(MENU.t * 0.15) * 0.35;
+  const off = narrow ? 0 : 0.32 * dist * (innerWidth / innerHeight) * 0.35;
+  MENU.cam.position.set(Math.sin(a) * dist + off, 5.5 + span * 0.4, Math.cos(a) * dist);
+  MENU.cam.lookAt(off, 3.2, 0);
+  MENU.peds.forEach((p, i) => { p.M.root.rotation.y = MENU.t * 0.4 + i; animMech(p.M, dt, 0, MENU.t); });
+  R.r.render(MENU.scene, MENU.cam);
+}
+function slotsHtml() {
+  return SLOTS.map(([slot, kind, label]) => { const P = PARTS[kind][CFG[slot]]; return `<div class="slot"><b>${label}</b><button data-s="${slot}" data-d="-1" aria-label="Previous ${label}">‹</button><div class="nm">${esc(P.name)}<small>${esc(P.desc)}</small></div><button data-s="${slot}" data-d="1" aria-label="Next ${label}">›</button></div>`; }).join('');
+}
+function renderGarage() {
+  $('paints').innerHTML = PAINTCSS.map((c, i) => `<button class="sw${i === CFG.color ? ' on' : ''}" data-c="${i}" style="background:${c}" aria-label="Paint ${i + 1}"></button>`).join('');
+  $('decals').innerHTML = DECALS.map((d, i) => `<button class="dc${i === CFG.decal ? ' on' : ''}" data-d="${i}" aria-label="Decal ${i + 1}">${d}</button>`).join('');
+  $('slots').innerHTML = slotsHtml(); $('slots2').innerHTML = slotsHtml();
+  if (G.mode === 'menu') menuMechs([CFG]);
+}
+function cycle(slot, d) { const kind = SLOTKIND[slot], ks = Object.keys(PARTS[kind]); CFG[slot] = ks[(ks.indexOf(CFG[slot]) + d + ks.length) % ks.length]; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
+function renderLobby() {
+  if (G.mode !== 'lobby') return;
+  $('plist').innerHTML = G.roster.map(p => `<li><i style="background:${PAINTCSS[p.color]}"></i>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}<small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`).join('');
+  $('pcount').textContent = `${G.roster.length} / 6`;
+  $('bStart').classList.toggle('hide', !NET.host);
+  $('lmsg').textContent = NET.host ? 'Share the code or the invite link. Start when your crew is in.' : 'Waiting for the host to start the match.';
+  menuMechs(G.roster.length ? G.roster : [CFG]);
+}
+function msg(t) { $('msg').textContent = t; }
+function toLobby() { G.mode = 'lobby'; $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderLobby(); }
+function toMenu() {
+  netLeave(); G.mode = 'menu'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
+  if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
+  cleanupMatch(); renderGarage();
+}
+function wireMenu() {
+  $('name').value = CFG.name || ''; $('name').addEventListener('input', e => { CFG.name = e.target.value.replace(/[<>]/g, ''); saveCfg(); });
+  $('panel').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; audioInit();
+    if (b.dataset.c !== undefined) { CFG.color = +b.dataset.c; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
+    else if (b.classList.contains('dc')) { CFG.decal = +b.dataset.d; saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
+    else if (b.dataset.s) cycle(b.dataset.s, +b.dataset.d);
+  });
+  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp or jets'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['Q', 'Overdrive when the meter is full'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
+  $('bSolo').onclick = () => { audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
+  $('bHost').onclick = () => {
+    audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open the game from its public link to host a room.');
+    msg('Opening a room...'); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.onPeerLeave = id => { H.pl.delete(id); if (G.mode === 'game') emitAll({ t: 'gone', id }); else lobbyBroadcast(); };
+    hostRoom((err) => { if (err) return msg('Could not open a room: ' + err); H.pl.clear(); G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+  };
+  const join = () => {
+    audioInit(); const code = $('code').value.trim().toUpperCase(); if (code.length !== 5) return msg('Room codes have 5 letters.');
+    if (!netSupported()) return msg('Multiplayer is off on this page. Open the game from its public link to join a room.');
+    msg('Joining ' + code + '...'); NET.onClientMsg = onClient; NET.onClose = () => { if (G.mode !== 'menu') { toMenu(); msg('The host left, so the match ended.'); } };
+    joinRoom(code, err => { if (err) { netLeave(); return msg(err); } G.mode = 'lobby'; toHost({ t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+  };
+  $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
+  $('bStart').onclick = () => { if (NET.host) hostStart(); };
+  $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
+  $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
+  $('bAgain').onclick = () => toMenu();
+  const h = location.hash.slice(1).toUpperCase(); if (/^[A-Z0-9]{5}$/.test(h)) { $('code').value = h; msg('Invite found. Pick your loadout, then press Join.'); }
+}
+
+// ---------- match lifecycle ----------
+function hostStart() {
+  const seed = (Math.random() * 1e9) | 0;
+  const roster = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, la: p.la, ra: p.ra, legs: p.legs, core: p.core }));
+  H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
+  buildArena(seed); hostSpawnProps(seed);
+  const m = { t: 'start', seed, roster, props: propList() };
+  toAll(m); startMatch(m, true);
+}
+function cleanupMatch() {
+  for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
+  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null;
+}
+function startMatch(m, already) {
+  cleanupMatch();
+  if (!already) buildArena(m.seed);
+  fxInit();
+  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1;
+  for (const p of m.props) addPropView(p);
+  const idx = m.roster.findIndex(p => p.id === NET.myId);
+  const mine = m.roster[idx] || myInfo();
+  G.me = makeMe(Object.assign({}, mine, { id: NET.myId }), Math.max(0, idx));
+  G.me.y = groundAt(G.me.x, G.me.z, 10);
+  for (const p of m.roster) if (p.id !== NET.myId) updateRemoteInfo(p);
+  buildFpArms();
+  G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
+  seedCracks(); R.fit(); bootSequence();
+  if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
+  setTimeout(() => { if (G.mode === 'game') banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); }, 1900);
+}
+function gameOver(m) {
+  G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
+  $('otitle').textContent = m.win ? 'YARD HELD' : 'SCRAPPED';
+  $('osub').textContent = m.win ? 'The Juggernaut is scrap. Your crew owns the yard.' : `Your crew went down on wave ${m.wave} of ${WAVES}.`;
+  $('awards').innerHTML = m.aw.map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
+  $('ostats').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--hz)"><th align="left">Pilot</th><th>Kills</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${m.rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(v => `<td align="center">${v}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('over').classList.remove('hide');
+}
+
+// ---------- input ----------
+function wireInput() {
+  const cv = $('cv');
+  addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (G.mode !== 'game') return;
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+    audioInit();
+    if (!G.keys[e.code]) {
+      if (e.code === 'KeyE') interactPress();
+      if (e.code === 'KeyF') dropHeld();
+      if (e.code === 'KeyQ') overdrive();
+      if (e.code === 'KeyR') vent();
+      if (e.code === 'KeyH') { sfx('horn'); toHost({ t: 'snd', n: 'horn' }); }
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') boostPress();
+      if (e.code === 'Tab') { crewTable(); $('tab').classList.remove('hide'); }
+    }
+    G.keys[e.code] = true;
+  });
+  addEventListener('keyup', e => { G.keys[e.code] = false; if (e.code === 'Tab') $('tab').classList.add('hide'); });
+  addEventListener('blur', () => { G.keys = {}; G.mouse.l = G.mouse.r = false; });
+  cv.addEventListener('mousedown', e => {
+    if (G.mode !== 'game') return; audioInit();
+    if (!G.locked) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } }
+    if (e.button === 0) G.mouse.l = true; if (e.button === 2) G.mouse.r = true;
+  });
+  addEventListener('mouseup', e => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
+  addEventListener('contextmenu', e => { if (G.mode === 'game') e.preventDefault(); });
+  document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; });
+  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022; G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s, -1.1, 1.1); });
+}
+
+// ---------- main loop ----------
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (G.mode === 'game' || G.mode === 'over') {
+    G.t += dt;
+    if (G.me && G.mode === 'game') updateMe(dt);
+    if (NET.host) hostStep(dt);
+    viewsUpdate(dt); fxUpdate(dt);
+    if (G.me) { hudUpdate(dt); tagsUpdate(); }
+    R.r.render(R.scene, R.cam);
+  } else menuRender(dt);
+}
+function boot() {
+  initRenderer(); menuInit(); R.fit();
+  NET.onClientMsg = onClient; NET.onMsg = hostMsg;
+  wireMenu(); wireInput(); renderGarage();
+  requestAnimationFrame(frame);
+  window.__SW = { G, H, NET, CFG };
+}
+boot();

@@ -1,0 +1,146 @@
+// ---------- mech models built from parts ----------
+const DECALTEX = {};
+function decalTex(i) {
+  if (DECALTEX[i]) return DECALTEX[i];
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.font = 'bold 48px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(DECALS[i] || '★', 32, 35);
+  const t = new THREE.CanvasTexture(c); return DECALTEX[i] = t;
+}
+function tagMesh(o, zone) { o.traverse(m => { if (m.isMesh) m.userData.zone = zone; }); return o; }
+
+// weapon model, barrel points down -z
+function weaponModel(id, paint) {
+  const g = new THREE.Group(), dk = mat(0x2a2c30, { metalness: 0.7, roughness: 0.4 }), pt = mat(paint), P = PARTS.arm[id];
+  if (id === 'autocannon') {
+    g.add(box(0.7, 0.7, 1.4, pt, 0, 0, 0)); const b = cyl(0.14, 0.14, 2.2, dk, 8); b.rotation.x = Math.PI / 2; b.position.set(0, 0.05, -1.7); g.add(b);
+    const d = cyl(0.35, 0.35, 0.5, dk, 10); d.rotation.z = Math.PI / 2; d.position.set(0, -0.35, 0.1); g.add(d);
+    g.add(box(0.16, 0.16, 0.2, glow(P.col), 0, 0.05, -2.8));
+  } else if (id === 'rail') {
+    g.add(box(0.55, 0.8, 2.8, pt, 0, 0, -0.8)); g.add(box(0.12, 0.12, 2.6, glow(P.col), 0.3, 0.1, -0.9)); g.add(box(0.12, 0.12, 2.6, glow(P.col), -0.3, 0.1, -0.9));
+    g.add(box(0.3, 0.3, 0.6, dk, 0, 0.1, -2.4)); g.add(box(0.2, 0.2, 0.1, glow(P.col), 0, 0.1, -2.75));
+  } else if (id === 'scatter') {
+    g.add(box(0.95, 0.85, 1.2, pt, 0, 0, 0));
+    for (const [x, y] of [[-0.25, 0.15], [0.25, 0.15], [0, -0.2]]) { const b = cyl(0.17, 0.2, 1.3, dk, 8); b.rotation.x = Math.PI / 2; b.position.set(x, y, -1.2); g.add(b); }
+    g.add(box(1.0, 0.15, 0.15, glow(P.col), 0, 0.5, -0.3));
+  } else {
+    g.add(box(1.1, 1.0, 1.4, pt, 0, 0, -0.2));
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const t = cyl(0.14, 0.14, 0.1, glow(P.col), 8); t.rotation.x = Math.PI / 2; t.position.set(-0.32 + i * 0.32, -0.2 + j * 0.4, -0.92); g.add(t); }
+  }
+  return g;
+}
+
+// cfg: {la,ra,legs,core,color,decal,scale,enemy}
+function buildMech(cfg) {
+  const s = cfg.scale || 1, paint = cfg.color, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const pt = mat(paint, { metalness: 0.45, roughness: 0.55 }), dk = mat(0x2b2d31, { metalness: 0.6, roughness: 0.5 }), mid = mat(cfg.enemy ? 0x3a3532 : 0x4a4d52, { metalness: 0.5, roughness: 0.6 });
+  const M = { root, body, cfg, legs: [], arms: {}, phase: 0, hipY: 2.4 };
+  // legs
+  const L = new THREE.Group(); body.add(L); tagMesh(L, 'legs'); M.legG = L;
+  const legType = cfg.legs;
+  if (legType === 'tread') {
+    M.hipY = 1.9;
+    for (const sx of [-1, 1]) { const t = new THREE.Group(); t.position.set(sx * 1.0, 0, 0); t.add(box(0.9, 1.3, 3, dk, 0, 0.65, 0)); t.add(box(1.0, 0.3, 3.2, mat(0x151515), 0, 0.15, 0)); t.add(box(0.6, 0.8, 1.6, pt, 0, 1.4, 0)); L.add(t); M.legs.push(t); }
+    L.add(box(1.6, 0.6, 1.2, mid, 0, 1.7, 0));
+  } else {
+    const rev = legType === 'sprinter', thin = rev ? 0.75 : 1;
+    for (const sx of [-1, 1]) {
+      const hip = new THREE.Group(); hip.position.set(sx * 0.8, 2.4, 0); L.add(hip);
+      const th = box(0.55 * thin, 1.3, 0.6 * thin, pt, 0, -0.6, rev ? 0.25 : -0.1); th.rotation.x = rev ? -0.35 : 0.15; hip.add(th);
+      const knee = new THREE.Group(); knee.position.set(0, -1.2, rev ? 0.45 : -0.2); hip.add(knee);
+      const sh = box(0.45 * thin, 1.3, 0.5 * thin, mid, 0, -0.6, rev ? -0.3 : 0.1); sh.rotation.x = rev ? 0.45 : -0.15; knee.add(sh);
+      knee.add(box(0.85 * thin, 0.25, 1.3, dk, 0, -1.15, -0.15));
+      if (legType === 'hopper') { const j = cyl(0.22, 0.3, 0.6, dk, 8); j.position.set(0, -0.4, 0.45); knee.add(j); const f = cyl(0.18, 0.05, 0.4, glow(0xff8a2a), 8); f.position.set(0, -0.85, 0.45); f.rotation.x = Math.PI; knee.add(f); }
+      M.legs.push(hip); tagMesh(hip, 'legs');
+    }
+    L.add(box(1.5, 0.5, 1, mid, 0, 2.5, 0));
+  }
+  // core
+  const C = new THREE.Group(); C.position.y = M.hipY + 0.9; body.add(C); M.core = C;
+  const core = cfg.core;
+  const cw = core === 'bulwark' ? 2.6 : 2.2, ch = core === 'bulwark' ? 1.8 : 1.6;
+  C.add(box(cw, ch, 2, pt, 0, 0.3, 0));
+  C.add(box(cw * 0.8, 0.6, 1.4, mid, 0, -0.6, 0.1));
+  const glass = box(1.3, 0.55, 0.1, mat(cfg.enemy ? 0x330000 : 0x0d2630, { emissive: cfg.enemy ? 0xff2010 : 0x1a6a80, emissiveIntensity: cfg.enemy ? 0.9 : 0.6, metalness: 0.9, roughness: 0.1 }), 0, 0.6, -1.02); C.add(glass);
+  if (core === 'reactor') { for (const sx of [-0.5, 0.5]) { const t = cyl(0.35, 0.35, 1.5, mid, 10); t.position.set(sx, 0.4, 1.2); C.add(t); C.add(box(0.15, 1.2, 0.15, glow(0x6ff6ff), sx, 0.4, 1.58)); } }
+  if (core === 'bulwark') { C.add(box(cw + 0.3, 0.3, 2.3, dk, 0, 1.25, 0)); C.add(box(0.3, ch, 2.2, dk, cw / 2 + 0.1, 0.3, 0)); C.add(box(0.3, ch, 2.2, dk, -cw / 2 - 0.1, 0.3, 0)); }
+  if (core === 'overclock') { for (let i = 0; i < 4; i++) { const f = box(0.1, 0.8, 1, mid, -0.45 + i * 0.3, 1.4, 0.4); C.add(f); } C.add(box(1.2, 0.1, 0.1, glow(0x7dff6a), 0, 0.9, 1.02)); }
+  if (core === 'magnet') { const r = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.16, 8, 20), mat(0xb03030, { metalness: 0.8 })); r.position.set(0, 0.5, 1.15); C.add(r); C.add(box(0.5, 0.5, 0.3, glow(0x9fd0ff), 0, 0.5, 1.15)); }
+  tagMesh(C, 'core');
+  // weak point vent: glowing chest grille
+  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; C.add(vent); M.vent = vent;
+  // antenna / head lamp
+  C.add(box(0.08, 1, 0.08, dk, cw / 2 - 0.3, 1.6, 0.6));
+  if (!cfg.enemy) { const dm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: decalTex(cfg.decal || 0), transparent: true, color: 0x111111 })); dm.position.set(cw / 2 + 0.01, 0.35, 0.2); dm.rotation.y = Math.PI / 2; C.add(dm); const dm2 = dm.clone(); dm2.position.x = -cw / 2 - 0.01; dm2.rotation.y = -Math.PI / 2; C.add(dm2); }
+  // arms
+  for (const side of ['la', 'ra']) {
+    const id = cfg[side]; const A = new THREE.Group(); const sx = side === 'la' ? -1 : 1;
+    A.position.set(sx * (cw / 2 + 0.55), 0.4, 0); C.add(A);
+    if (id) { A.add(box(0.7, 0.7, 0.9, mid, 0, 0.35, 0)); const w = weaponModel(id, paint); w.position.set(0, -0.2, -0.3); A.add(w); M.arms[side] = A; tagMesh(A, side); A.userData.wpn = w; }
+  }
+  root.scale.setScalar(s); M.scale = s;
+  root.traverse(m => { if (m.isMesh) { m.castShadow = true; } });
+  return M;
+}
+function animMech(M, dt, speed, t) {
+  M.phase += dt * speed * 0.9;
+  const a = Math.min(speed / 8, 1) * 0.55, ph = M.phase;
+  if (M.cfg.legs === 'tread') { M.body.position.y = Math.sin(t * 30) * 0.02 * Math.min(speed, 1); }
+  else {
+    M.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + i * Math.PI) * a; });
+    M.body.position.y = Math.abs(Math.cos(ph)) * 0.18 * Math.min(speed / 6, 1);
+  }
+  if (M.core) M.core.rotation.z = Math.sin(ph) * 0.03 * Math.min(speed / 6, 1);
+}
+function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); }
+
+// first-person arm on the camera rig
+function fpArm(id, side, paint) {
+  const g = new THREE.Group(); if (!id) return g;
+  const w = weaponModel(id, paint); g.add(w);
+  g.position.set(side === 'la' ? -1.15 : 1.15, -0.95, -2.3); g.rotation.y = side === 'la' ? -0.04 : 0.04;
+  g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.renderOrder = 2; } });
+  return g;
+}
+
+// pickup model: part floating with a light beam
+function pickupModel(slot, part) {
+  const g = new THREE.Group(), kind = SLOTKIND[slot] || slot, inner = new THREE.Group(); g.add(inner);
+  let m;
+  if (kind === 'arm') { m = weaponModel(part, 0x8a8f96); m.scale.setScalar(0.8); }
+  else if (kind === 'legs') { const T = buildMech({ legs: part, core: 'reactor', color: 0x8a8f96 }); m = T.legG; m.scale.setScalar(0.5); m.position.y = -0.6; }
+  else { const T = buildMech({ legs: 'strider', core: part, color: 0x8a8f96 }); m = T.core; m.position.y = 0; m.scale.setScalar(0.55); }
+  inner.add(m); inner.position.y = 1.4;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 14, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  beam.position.y = 7; g.add(beam);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 24), glow(0xffc21a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
+  g.userData.inner = inner;
+  return g;
+}
+
+// props
+function propModel(type, seed) {
+  const g = new THREE.Group(), r = mulberry(seed);
+  if (type === 'car' || type === 'van') {
+    const cols = [0x8a2a1e, 0x2a4a7a, 0x6a6a5a, 0x3a5a3a, 0x7a6a2a, 0x4a4a4a]; const c = mat(cols[Math.floor(r() * cols.length)], { roughness: 0.6, metalness: 0.5 });
+    const L = type === 'van' ? 4.8 : 4.2, H = type === 'van' ? 1.9 : 1.0;
+    g.add(box(2, H, L, c, 0, 0.45 + H / 2, 0));
+    if (type === 'car') g.add(box(1.8, 0.75, 2.1, c, 0, 1.75, 0.2)); else g.add(box(1.9, 0.2, 1, c, 0, 2.5, -1.8));
+    const gl = mat(0x101820, { metalness: 0.9, roughness: 0.15 });
+    g.add(box(1.7, 0.55, 0.06, gl, 0, type === 'car' ? 1.75 : 2.0, type === 'car' ? -0.88 : -2.42));
+    for (const [x, z] of [[-1, 1.3], [1, 1.3], [-1, -1.3], [1, -1.3]]) { const w = cyl(0.45, 0.45, 0.35, mat(0x111111), 10); w.rotation.z = Math.PI / 2; w.position.set(x, 0.45, z); g.add(w); }
+    // rust patches
+    for (let i = 0; i < 3; i++) g.add(box(0.05, rnd(0.3, 0.7), rnd(0.4, 1), mat(0x6a3a1a), (r() < 0.5 ? -1 : 1) * 1.01, 0.7 + r() * 0.4, rnd(-1.5, 1.5)));
+  } else if (type === 'barrel') {
+    const b = cyl(0.6, 0.6, 1.3, mat(0xc92a1a, { roughness: 0.5 }), 12); b.position.y = 0.65; g.add(b);
+    g.add(cyl(0.62, 0.62, 0.15, mat(0xffc21a), 12).translateY(0.95)); g.add(cyl(0.62, 0.62, 0.15, mat(0xffc21a), 12).translateY(0.35));
+  } else if (type === 'crate') {
+    const c = mat(0x7a5a32, { roughness: 0.9, metalness: 0.1 }); g.add(box(1.8, 1.6, 1.8, c, 0, 0.8, 0)); g.add(box(1.85, 0.2, 1.85, mat(0x4a3520), 0, 1.4, 0)); g.add(box(1.85, 0.2, 1.85, mat(0x4a3520), 0, 0.2, 0));
+  } else if (type === 'pillar') {
+    const c = mat(0x8a8580, { roughness: 0.95, metalness: 0 }); g.add(box(2.6, 9, 2.6, c, 0, 4.5, 0)); g.add(box(2.9, 0.6, 2.9, mat(0x6a6560), 0, 0.3, 0)); g.add(box(0.2, 9, 0.2, mat(0xffc21a), 1.31, 4.5, 1.31));
+  } else if (type === 'wreck') {
+    const c = mat(0x2a2522, { roughness: 0.9 }); g.add(box(2.4, 1.6, 2, c, 0, 0.9, 0)); g.add(box(0.7, 0.7, 2.2, mat(0x1a1a1a), 1.4, 0.5, 0.2)); const f = box(0.5, 0.3, 0.1, glow(0x662200), 0, 1.0, -1.02); g.add(f);
+    g.rotation.z = rnd(-0.3, 0.3);
+  }
+  g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  return g;
+}

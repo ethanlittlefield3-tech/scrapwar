@@ -1,0 +1,8 @@
+{
+  "name": "scrapwar",
+  "private": true,
+  "description": "First-person co-op mech shooter for up to six friends, one HTML file.",
+  "scripts": { "build": "bash tools/build.sh" },
+  "dependencies": { "three": "0.128.0", "peerjs": "1.5.4" },
+  "devDependencies": { "peer": "1.0.2" }
+}
