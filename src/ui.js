@@ -132,7 +132,7 @@ function menuRender(dt) {
   MENU.cam.position.set(Math.sin(a) * dist + off, 5.5 + span * 0.4, Math.cos(a) * dist);
   MENU.cam.lookAt(off, 3.2, 0);
   MENU.peds.forEach((p, i) => { p.M.root.rotation.y = MENU.t * 0.4 + i; animMech(p.M, dt, 0, MENU.t); });
-  R.r.render(MENU.scene, MENU.cam);
+  post(MENU.scene, MENU.cam);
 }
 function slotsHtml() {
   return SLOTS.map(([slot, kind, label]) => { const P = PARTS[kind][CFG[slot]]; return `<div class="slot"><b>${label}</b><button data-s="${slot}" data-d="-1" aria-label="Previous ${label}">‹</button><div class="nm">${esc(P.name)}<small>${esc(P.desc)}</small></div><button data-s="${slot}" data-d="1" aria-label="Next ${label}">›</button></div>`; }).join('');
@@ -256,6 +256,7 @@ function wireInput() {
       if (e.code === 'KeyE') interactPress();
       if (e.code === 'KeyF') toggleFull();
       if (e.code === 'KeyV') bash();
+      if (e.code === 'KeyC') fcToggle();
       if (e.code === 'KeyQ') overdrive();
       if (e.code === 'KeyR') vent();
       if (e.code === 'KeyH') { sfx('horn'); toHost({ t: 'snd', n: 'horn' }); }
@@ -269,7 +270,7 @@ function wireInput() {
   cv.addEventListener('mousedown', e => {
     if (G.mode !== 'game') return; audioInit();
     if (!G.locked) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } }
-    if (G.me && G.me.dead) { specNext(); return; }
+    if (G.me && G.me.dead) { if (FC.on) fcExit(); else specNext(); return; }
     if (e.button === 0) G.mouse.l = true; if (e.button === 2) G.mouse.r = true;
   });
   addEventListener('mouseup', e => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
@@ -283,7 +284,7 @@ function wireInput() {
   for (const id of ['qual', 'qual2']) { $(id).value = CFG.q || 'auto'; $(id).addEventListener('change', e => { CFG.q = e.target.value; $('qual').value = $('qual2').value = CFG.q; saveCfg(); applyQuality(CFG.q === 'auto' ? 'high' : CFG.q); }); }
   $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
   $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
-  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s, -1.1, 1.1); });
+  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); if (FC.on) { FC.yaw -= e.movementX * s; FC.pitch = clamp(FC.pitch - e.movementY * s, -1.45, 1.45); return; } G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s, -1.1, 1.1); });
 }
 
 // ---------- main loop ----------
@@ -316,7 +317,7 @@ function frame(now) {
     if (NET.host) hostStep(dt);
     viewsUpdate(dt); fxUpdate(dt);
     if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); }
-    R.r.render(R.scene, R.cam);
+    post(R.scene, R.cam);
   } else menuRender(dt);
 }
 function splash() {

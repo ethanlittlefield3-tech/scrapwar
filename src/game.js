@@ -39,7 +39,7 @@ function updateMe(dt) {
     me.bleed -= dt; const d = $('downed').firstChild, t = `SYSTEMS DOWN<small>A crewmate can reboot you once: they stand close and hold E. ${Math.max(0, Math.ceil(me.bleed))}s left</small>`; if (d._h !== t) { d.innerHTML = t; d._h = t; }
     if (me.bleed <= 0) die();
   }
-  if (me.dead && !G.vs) { G.sendT -= dt; if (G.sendT <= 0) { G.sendT = 0.25; toHost({ t: 'st', s: [me.x, me.y, me.z, me.yaw, me.pitch, 2, 0, 0, 0, 0, 0] }); } if (spectate(dt)) return; }
+  if (me.dead && !G.vs) { G.sendT -= dt; if (G.sendT <= 0) { G.sendT = 0.25; toHost({ t: 'st', s: [me.x, me.y, me.z, me.yaw, me.pitch, 2, 0, 0, 0, 0, 0] }); } if (specView(dt)) return; }
   // look (keyboard fallback)
   const tr = (K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0), tp = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0);
   me.yaw += tr * 2.3 * dt; me.pitch = clamp(me.pitch + tp * 1.6 * dt, -1.1, 1.1);
@@ -110,6 +110,7 @@ function updateMe(dt) {
   // send state
   G.sendT -= dt;
   if (G.sendT <= 0) { G.sendT = 0.05; toHost({ t: 'st', s: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +me.yaw.toFixed(3), +me.pitch.toFixed(3), me.dead ? 2 : me.down ? 1 : 0, me.held || 0, me.od > 0 ? 1 : 0, (me.hp.la > 0 ? 1 : 0) | (me.hp.ra > 0 ? 2 : 0) | (me.hp.legs > 0 ? 4 : 0), +hs.toFixed(1), +(me.hp.core / me.max.core).toFixed(2)] }); }
+  fcTail(dt);
 }
 
 function ramCheck() {

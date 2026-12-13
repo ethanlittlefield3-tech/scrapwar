@@ -11,13 +11,14 @@ function dotTex() {
 }
 const HALO = {};
 function halo(col, size, op = 0.8) {
-  const k = col + '|' + op; const m = HALO[k] || (HALO[k] = new THREE.SpriteMaterial({ map: dotTex(), color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const k = col + '|' + op; const m = HALO[k] || (HALO[k] = new THREE.SpriteMaterial({ map: dotTex(), color: lin(col).multiplyScalar(1.15), transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
   const sp = new THREE.Sprite(m); sp.scale.set(size, size, 1); return sp;
 }
 function makePsys(n, blending, size) {
   const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const m = new THREE.PointsMaterial({ size, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending, sizeAttenuation: true, opacity: blending === THREE.NormalBlending ? 0.55 : 0.95 });
+  if (blending === THREE.AdditiveBlending) m.color.setScalar(2.4); // hot sparks bloom
   const p = new THREE.Points(g, m); p.frustumCulled = false;
   const P = { pts: p, n, pos, col, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), base: new Float32Array(n * 3), grav: new Float32Array(n), i: 0 };
   for (let i = 0; i < n; i++) pos[i * 3 + 1] = -999;
@@ -68,7 +69,7 @@ function debris(x, y, z, col, s, vx, vy, vz, mesh) {
 function tracer(x, y, z, x2, y2, z2, col = 0xffc24a, w = 0.08, t = 0.07) {
   const T = FX.tracers.find(o => o.t <= 0) || FX.tracers[0];
   const d = Math.hypot(x2 - x, y2 - y, z2 - z); T.m.position.set(x, y, z); T.m.lookAt(x2, y2, z2); T.m.scale.set(w, w, d);
-  T.m.material.color.setHex(col); T.m.material.opacity = 1; T.m.visible = true; T.t = t; T.max = t;
+  T.m.material.color.setHex(col).convertSRGBToLinear().multiplyScalar(3); T.m.material.opacity = 1; T.m.visible = true; T.t = t; T.max = t;
 }
 function fxUpdate(dt) {
   for (const s of FX.sys) {
@@ -91,7 +92,7 @@ function fxUpdate(dt) {
     if (d.smoke > 0) { d.smoke -= dt; if (Math.random() < 0.4) smoke(m.position.x, m.position.y, m.position.z, 1, 0.5, 0.15, 1.2); if (Math.random() < 0.3) sparks(m.position.x, m.position.y, m.position.z, 2, 4); }
     if (d.t <= 0) { R.scene.remove(m); FX.debris.splice(i, 1); }
   }
-  for (const b of BALLS) if (b.t > 0) { b.t -= dt; const f = 1 - b.t / b.max; b.s.scale.setScalar(b.size * (0.4 + f * 0.9)); b.s.material.opacity = Math.max(0, 1 - f * f); b.s.material.color.setRGB(1, 0.75 - f * 0.4, 0.35 - f * 0.3); if (b.t <= 0) b.s.visible = false; }
+  for (const b of BALLS) if (b.t > 0) { b.t -= dt; const f = 1 - b.t / b.max; b.s.scale.setScalar(b.size * (0.4 + f * 0.9)); b.s.material.opacity = Math.max(0, 1 - f * f); b.s.material.color.setRGB(1, 0.75 - f * 0.4, 0.35 - f * 0.3).multiplyScalar(2.2 - f * 1.2); if (b.t <= 0) b.s.visible = false; }
   for (const T of FX.tracers) if (T.t > 0) { T.t -= dt; T.m.material.opacity = Math.max(0, T.t / T.max); if (T.t <= 0) T.m.visible = false; }
   for (const L of FX.lights) if (L.t > 0) { L.t -= dt; L.l.intensity = Math.max(0, L.t / L.max) * L.int; if (L.t <= 0) L.l.intensity = 0; }
 }

@@ -4,8 +4,11 @@ const COL = []; // static boxes {x0,x1,z0,z1,y0,y1,pid?}
 const RAMPS = []; // {x0,x1,z0,z1,axis,h0,h1}
 const STATIC_MESHES = []; // for hitscan blocking
 const MAT = {};
-function mat(c, o = {}) { const k = c + JSON.stringify(o); return MAT[k] || (MAT[k] = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.75, metalness: 0.35 }, o))); }
-function glow(c) { const k = 'g' + c; return MAT[k] || (MAT[k] = new THREE.MeshBasicMaterial({ color: c })); }
+// hex colors are authored as sRGB: convert to linear so they render as picked (three r128 takes hex as linear)
+function lin(c) { return new THREE.Color(c).convertSRGBToLinear(); }
+function mat(c, o = {}) { const k = c + JSON.stringify(o); if (MAT[k]) return MAT[k]; const m = new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.75, metalness: 0.35 }, o)); m.color = lin(c); if (o.emissive !== undefined) m.emissive = lin(o.emissive); return MAT[k] = m; }
+// glowing parts are HDR so the bloom (post.js) picks them out and nothing else
+function glow(c) { const k = 'g' + c; return MAT[k] || (MAT[k] = new THREE.MeshBasicMaterial({ color: lin(c).multiplyScalar(HDR_GLOW) })); }
 function box(w, h, d, m, x = 0, y = 0, z = 0) { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; me.receiveShadow = true; return me; }
 function cyl(rt, rb, h, m, seg = 10) { const me = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); me.castShadow = true; return me; }
 
@@ -55,11 +58,12 @@ function buildArena(seed) {
   const S = new THREE.Scene(); R.scene = S; COL.length = 0; RAMPS.length = 0; STATIC_MESHES.length = 0;
   S.background = skyTexture();
   S.fog = new THREE.Fog(0x8a4630, 40, 190);
-  S.add(new THREE.HemisphereLight(0xffb27a, 0x2a1d18, 0.75));
-  const sun = new THREE.DirectionalLight(0xffa060, 1.5); sun.position.set(-60, 45, -40); sun.castShadow = true;
-  sun.shadow.mapSize.set(QL[QCUR].map, QL[QCUR].map); sun.castShadow = QL[QCUR].sh; const sc = sun.shadow.camera; sc.left = sc.bottom = -85; sc.right = sc.top = 85; sc.far = 220; sun.shadow.bias = -0.0008;
+  // warm low sun for the key, a dusky violet sky fill so shade reads cool, warm bounce off the dirt
+  S.add(new THREE.HemisphereLight(0xc8b4c8, 0x4a2c1c, 0.85));
+  const sun = new THREE.DirectionalLight(0xffa060, 1.8); sun.position.set(-60, 45, -40); sun.castShadow = true;
+  sun.shadow.mapSize.set(QL[QCUR].map, QL[QCUR].map); sun.castShadow = QL[QCUR].sh; const sc = sun.shadow.camera; sc.left = sc.bottom = -85; sc.right = sc.top = 85; sc.far = 220; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   S.add(sun); S.add(sun.target); R.sun = sun;
-  const rim = new THREE.DirectionalLight(0x6a7cff, 0.35); rim.position.set(50, 30, 60); S.add(rim);
+  const rim = new THREE.DirectionalLight(0x6a8cff, 0.55); rim.position.set(50, 30, 60); S.add(rim);
   // ground
   const gnd = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.95, metalness: 0.05 }));
   gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; S.add(gnd); STATIC_MESHES.push(gnd);

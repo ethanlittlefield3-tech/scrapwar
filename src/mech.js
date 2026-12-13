@@ -139,7 +139,7 @@ function pickupModel(slot, part) {
   else if (kind === 'legs') { const T = buildMech({ legs: part, core: 'reactor', color: 0x8a8f96 }); m = T.legG; m.scale.setScalar(0.5); m.position.y = -0.6; }
   else { const T = buildMech({ legs: 'strider', core: part, color: 0x8a8f96 }); m = T.core; m.position.y = 0; m.scale.setScalar(0.55); }
   inner.add(m); inner.position.y = 1.4;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.15, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: lin(0xffc21a), transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   beam.position.y = 7; g.add(beam);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 24), glow(0xffc21a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
   g.userData.inner = inner;
