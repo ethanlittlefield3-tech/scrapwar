@@ -27,7 +27,7 @@ Every part is open from the start. Pick a **class** for a ready-made loadout and
 | Class | Loadout | Perk |
 | --- | --- | --- |
 | Assault | Autocannon, Rocket Pod, Strider Legs, Cold Reactor | Weapons run 15% cooler |
-| Brawler | Wrecking Hammer, Flamer, Sprinter Legs, Overclock Core | Hammer and bash hit 25% harder |
+| Brawler | Wrecking Hammer, Flamer, Sprinter Legs, Overclock Core | Hammer and bash hit 20% harder |
 | Sniper | Autocannon, Rail Laser, Hopper Jets, Cold Reactor | +20% damage on hits past 40 m |
 | Tank | Riot Shield, Rocket Pod, Tread Walker, Bulwark Core | Takes 10% less damage |
 | Scout | Grapple Hook, Autocannon, Hover Skids, Overclock Core | Boost recharges 30% faster |
@@ -70,7 +70,9 @@ One big map: the gritty junkyard in the west and middle, and a clean district of
 - Shoot the glowing orange chest vent for triple damage.
 - Shoot arms off enemies to disarm them. A mech with no arms charges at you and blows itself up.
 - Lancers paint you with a red laser before they fire. Get behind something, or hold up a car.
-- Bruisers and the Juggernaut throw cars too.
+- Bruisers and the Juggernaut walk to a nearby car, carry it in front of them as a shield while they close in, then throw it.
+- Enemies route through the district gates, climb the deck by its ramps, and keep out of the molten pit and the compactor on their own: knock or throw them in.
+- Enemies only shoot what they can see. Breaking line of sight stops the fire, and a Lancer's charged shot hits whatever you ducked behind.
 - Overheating locks your weapons and fogs the glass. Watch the heat bar.
 
 ## Building

@@ -4,19 +4,19 @@ const PARTS = {
     autocannon: { name: 'Autocannon', kind: 'hit', dmg: 9, rate: 0.11, heat: 3.2, spread: 0.012, range: 130, armor: 80, col: 0xffc24a, desc: 'Fast and steady, low heat' },
     rail: { name: 'Rail Laser', kind: 'hit', dmg: 75, rate: 1.05, heat: 24, spread: 0, range: 240, pierce: true, armor: 65, col: 0x6ff6ff, desc: 'Huge hit that pierces, runs hot' },
     scatter: { name: 'Scatter Cannon', kind: 'hit', dmg: 9, pellets: 9, rate: 0.68, heat: 13, spread: 0.065, range: 48, armor: 95, col: 0xff8a3d, desc: 'Shreds anything up close' },
-    hammer: { name: 'Wrecking Hammer', kind: 'melee', dmg: 95, rate: 0.95, heat: 9, reach: 6, armor: 120, col: 0xffc21a, desc: 'Giant melee swing. Smashes limbs, cars and pillars' },
+    hammer: { name: 'Wrecking Hammer', kind: 'melee', dmg: 95, rate: 1.05, heat: 9, reach: 6, armor: 120, col: 0xffc21a, desc: 'Giant melee swing. Smashes limbs, cars and pillars' },
     grapple: { name: 'Grapple Hook', kind: 'hook', dmg: 15, rate: 1.1, heat: 6, range: 75, armor: 90, col: 0x9fd0ff, desc: 'Zip across the yard, yank enemies, steal cars from afar' },
     rockets: { name: 'Rocket Pod', kind: 'proj', dmg: 48, splash: 6.5, rate: 0.72, heat: 15, speed: 62, armor: 85, col: 0xff5a2a, desc: 'Splash damage, knocks back' },
-    flamer: { name: 'Flamer', kind: 'flame', dmg: 6, rate: 0.08, heat: 2.5, range: 17, cone: 0.4, armor: 100, col: 0xff7a1a, desc: 'Close cone of fire. Hits everything in front' },
-    arc: { name: 'Arc Coil', kind: 'hit', dmg: 22, rate: 0.42, heat: 8, spread: 0.004, range: 60, chain: 2, armor: 80, col: 0x8fb8ff, desc: 'Lightning that jumps to 2 more enemies' },
-    shield: { name: 'Riot Shield', kind: 'shield', dmg: 0, rate: 0.5, heat: 0, block: 0.8, armor: 170, col: 0x9fd0ff, desc: 'Hold fire to raise. Blocks 80% from the front' },
+    flamer: { name: 'Flamer', kind: 'flame', dmg: 5.5, rate: 0.08, heat: 2.5, range: 17, cone: 0.4, armor: 100, col: 0xff7a1a, desc: 'Close cone of fire. Hits everything in front' },
+    arc: { name: 'Arc Coil', kind: 'hit', dmg: 26, rate: 0.4, heat: 8, spread: 0.004, range: 60, chain: 2, armor: 80, col: 0x8fb8ff, desc: 'Lightning that jumps to 2 more enemies' },
+    shield: { name: 'Riot Shield', kind: 'shield', dmg: 0, rate: 0.5, heat: 0, block: 0.8, wear: 0.6, armor: 170, col: 0x9fd0ff, desc: 'Hold fire to raise. Blocks 80% from the front' },
   },
   legs: {
     strider: { name: 'Strider Legs', speed: 11, jump: 11, armor: 100, eye: 4.4, acc: 7, dec: 8, stride: 3.4, bob: 0.11, desc: 'Balanced. Shift sprints' },
     sprinter: { name: 'Sprinter Legs', speed: 14.5, jump: 10, armor: 75, eye: 4.5, acc: 11, dec: 10, stride: 3.2, bob: 0.08, desc: 'Fast and snappy. Shift dashes and rams' },
     tread: { name: 'Tread Walker', speed: 8.2, jump: 5, armor: 170, eye: 3.9, acc: 3.2, dec: 4.5, stride: 2, bob: 0.03, desc: 'Slow, heavy tank. Shift stomps' },
     hopper: { name: 'Hopper Jets', speed: 10.5, jump: 13, armor: 85, eye: 4.4, acc: 6.5, dec: 6.5, air: 4, stride: 3.2, bob: 0.1, desc: 'Shift fires jump jets' },
-    hover: { name: 'Hover Skids', speed: 12.5, jump: 8, armor: 70, eye: 4.1, acc: 3, dec: 1.5, air: 2, stride: 0, bob: 0.03, desc: 'Glides and drifts. Shift fires a boost' },
+    hover: { name: 'Hover Skids', speed: 12.5, jump: 8, armor: 80, eye: 4.1, acc: 3, dec: 1.5, air: 2, stride: 0, bob: 0.03, desc: 'Glides and drifts. Shift fires a boost' },
   },
   core: {
     reactor: { name: 'Cold Reactor', armor: 120, heatCap: 150, cool: 44, ult: 1, grab: 1, desc: 'Big heat sink, runs cool' },
@@ -37,7 +37,7 @@ function paintOf(c) { return parseInt(paintCss(c).slice(1), 16); }
 // classes: a quick-pick loadout plus one small pilot perk. Everything stays editable after picking
 const CLASSES = {
   assault: { name: 'Assault', la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor', perk: 'Weapons run 15% cooler' },
-  brawler: { name: 'Brawler', la: 'hammer', ra: 'flamer', legs: 'sprinter', core: 'overclock', perk: 'Hammer and bash hit 25% harder' },
+  brawler: { name: 'Brawler', la: 'hammer', ra: 'flamer', legs: 'sprinter', core: 'overclock', perk: 'Hammer and bash hit 20% harder' },
   sniper: { name: 'Sniper', la: 'autocannon', ra: 'rail', legs: 'hopper', core: 'reactor', perk: '+20% damage on hits past 40 m' },
   tank: { name: 'Tank', la: 'shield', ra: 'rockets', legs: 'tread', core: 'bulwark', perk: 'Takes 10% less damage' },
   scout: { name: 'Scout', la: 'grapple', ra: 'autocannon', legs: 'hover', core: 'overclock', perk: 'Boost recharges 30% faster' },
@@ -50,13 +50,15 @@ const ENEMIES = {
   gunner: { name: 'Gunner', scale: 1, hp: { core: 95, la: 36, ra: 36, legs: 55 }, speed: 6.8, range: 38, la: 'autocannon', ra: 'autocannon', legs: 'strider', core: 'reactor', col: 0x5d6660, wreck: true },
   bruiser: { name: 'Bruiser', scale: 1.25, hp: { core: 230, la: 70, ra: 70, legs: 110 }, speed: 4.8, range: 30, la: 'rockets', ra: 'scatter', legs: 'tread', core: 'bulwark', col: 0x6e4a3a, wreck: true, thrower: true },
   lancer: { name: 'Lancer', scale: 1, hp: { core: 75, la: 30, ra: 30, legs: 40 }, speed: 6.2, range: 80, la: 'rail', ra: null, legs: 'hopper', core: 'overclock', col: 0x4d4f63, wreck: true },
-  boss: { name: 'Juggernaut', scale: 2.7, hp: { core: 2600, la: 520, ra: 520, legs: 900 }, speed: 3.4, range: 70, la: 'rockets', ra: 'rail', legs: 'tread', core: 'bulwark', col: 0x3d2b25, wreck: true, thrower: true },
+  boss: { name: 'Juggernaut', scale: 2.7, hp: { core: 1000, la: 280, ra: 280, legs: 460 }, speed: 3.4, range: 70, dmgM: 1.3, rof: 0.75, la: 'rockets', ra: 'rail', legs: 'tread', core: 'bulwark', col: 0x3d2b25, wreck: true, thrower: true },
 };
 // damage enemy weapons deal to players, per projectile
 // flamer, arc and shield are player-only parts: no enemy carries them
 const EDMG = { hammer: 0, grapple: 0, flamer: 0, arc: 0, shield: 0, autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
 const ESPEED = { autocannon: 58, scatter: 52, rockets: 30, rail: 190 };
 const EREST = { autocannon: 0.55, scatter: 1.9, rockets: 2.8, rail: 4.2 };
+// how waves grow, per wave (W) and per extra pilot (P). Counts and toughness scale with the crew; enemy damage only with the wave
+const WAVE = { cnt0: 4, cntW: 1.2, cntP: 0.5, hpW: 0.06, hpP: 0.12, bossP: 1.1, dmg0: 0.65, dmgW: 0.05, cap0: 4, capP: 2, capLate: 2 };
 
 const PROPS = {
   car: { hp: 130, r: 2.0, mass: 2, grab: true, boom: 7, bdmg: 55, h: 1.5 },
