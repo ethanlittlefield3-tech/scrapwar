@@ -22,7 +22,10 @@ function hudUpdate(dt) {
   G.hurtT = Math.max(0, G.hurtT - dt); $('vign').style.opacity = Math.min(1, G.hurtT * 2.4 + (f < 0.25 && !me.down ? 0.25 + Math.sin(G.t * 6) * 0.15 : 0));
   $('od').style.opacity = me.od > 0 ? 0.8 : 0;
   $('steam').style.opacity = me.lock > 0 ? 0.85 : Math.max(+$('steam').style.opacity - dt, clamp((me.heat / C.heatCap - 0.7) * 1.2, 0, 0.35));
+  const hd = $('hdir'); if (G.t - G.lastHurt < 0.9 && G.hurtDir !== undefined) { hd.style.opacity = 1 - (G.t - G.lastHurt) / 0.9; hd.style.transform = `rotate(${(-(G.hurtDir) + me.yaw + Math.PI) }rad)`; } else hd.style.opacity = 0;
   hudT -= dt; if (hudT > 0) return; hudT = 0.08;
+  let boss = null; for (const E of G.ev.values()) if (E.type === 'boss') boss = E;
+  $('boss').classList.toggle('hide', !boss); if (boss) $('bossbar').style.width = boss.hpf * 100 + '%';
   const col = (k) => { if (!me.max[k] || me.hp[k] <= 0) return '#3a1010'; const v = me.hp[k] / me.max[k]; return v > 0.6 ? '#3fd6c8' : v > 0.3 ? '#ffc21a' : '#ff3b2f'; };
   $('lC').setAttribute('fill', col('core')); $('lLA').setAttribute('fill', col('la')); $('lRA').setAttribute('fill', col('ra')); $('lLG').setAttribute('fill', col('legs'));
   const pc = k => me.max[k] ? Math.max(0, Math.round(me.hp[k] / me.max[k] * 100)) + '%' : '--';
@@ -138,6 +141,7 @@ function renderLobby() {
 function msg(t) { $('msg').textContent = t; }
 function toLobby() { G.mode = 'lobby'; $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderLobby(); }
 function toMenu() {
+  $('pause').classList.add('hide'); G.wasLocked = false;
   netLeave(); G.mode = 'menu'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
   if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   cleanupMatch(); renderGarage();
@@ -238,15 +242,24 @@ function wireInput() {
   });
   addEventListener('mouseup', e => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
   addEventListener('contextmenu', e => { if (G.mode === 'game') e.preventDefault(); });
-  document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; });
-  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022; G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s, -1.1, 1.1); });
+  document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; $('pause').classList.toggle('hide', G.locked || G.mode !== 'game' || !G.wasLocked); if (G.locked) G.wasLocked = true; });
+  $('sens').value = CFG.sens || 1; $('sens2').value = CFG.sens || 1;
+  for (const id of ['sens', 'sens2']) $(id).addEventListener('input', e => { CFG.sens = +e.target.value; $('sens').value = $('sens2').value = CFG.sens; saveCfg(); });
+  $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
+  $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
+  addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s, -1.1, 1.1); });
 }
 
 // ---------- main loop ----------
-let last = performance.now();
+let last = performance.now(), qT = 0, qN = 0, lowQ = false;
+function autoQuality(dt) {
+  qT += dt; qN++;
+  if (qT > 4) { const fps = qN / qT; qT = 0; qN = 0; if (fps < 38 && !lowQ) { lowQ = true; R.r.setPixelRatio(1); R.r.shadowMap.enabled = false; R.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); R.fit(); } }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (G.mode === 'game' && G.t > 3) autoQuality(dt);
   if (G.mode === 'game' || G.mode === 'over') {
     G.t += dt;
     if (G.me && G.mode === 'game') updateMe(dt);
@@ -256,10 +269,19 @@ function frame(now) {
     R.r.render(R.scene, R.cam);
   } else menuRender(dt);
 }
+function splash() {
+  const sp = $('splash'); if (!sp) return;
+  const go = () => { if (sp.classList.contains('out')) return; sp.classList.add('out'); setTimeout(() => sp.remove(), 800); };
+  sp.addEventListener('click', go); addEventListener('keydown', go, { once: true });
+  setTimeout(go, QS.get('nosplash') ? 0 : 3400);
+}
 function boot() {
-  initRenderer(); menuInit(); R.fit();
+  splash();
   NET.onClientMsg = onClient; NET.onMsg = hostMsg;
-  wireMenu(); wireInput(); renderGarage();
+  wireMenu(); wireInput();
+  try { initRenderer(); menuInit(); R.fit(); }
+  catch (e) { $('panel').insertAdjacentHTML('afterbegin', '<p style="background:#5a1a10;padding:10px;border-radius:6px">This browser could not start 3D graphics (WebGL). Try Chrome or Edge, and turn on hardware acceleration in its settings.</p>'); $('bSolo').disabled = $('bHost').disabled = $('bJoin').disabled = true; return; }
+  renderGarage();
   requestAnimationFrame(frame);
   window.__SW = { G, H, NET, CFG };
 }

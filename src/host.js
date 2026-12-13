@@ -153,7 +153,9 @@ function killEnemy(E) {
   opts.push(['legs', D.legs], ['core', D.core]);
   const n = E.type === 'boss' ? 4 : E.type === 'scrapper' ? (Math.random() < 0.3 ? 1 : 0) : (Math.random() < 0.75 ? 1 : 0);
   for (let i = 0; i < n; i++) { const o = E.type === 'boss' ? [['arm', 'rail'], ['arm', 'rockets'], ['legs', 'tread'], ['core', 'bulwark']][i] : pick(opts); spawnPickup(o[0], o[1], E.x + rnd(-2.5, 2.5), E.z + rnd(-2.5, 2.5)); }
-  if (D.wreck) { const id = H.nextProp++; const P = { id, type: 'wreck', x: E.x, y: groundAt(E.x, E.z, E.y + 2), z: E.z, rx: 0, ry: E.yaw, rz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, hp: PROPS.wreck.hp * (E.s > 2 ? 3 : 1), held: 0, rest: true, dirty: true }; H.pr.set(id, P); emitAll({ t: 'ps', p: [id, 'wreck', P.x, P.y, P.z, P.ry] }); }
+  if (D.wreck) {
+    const wr = [...H.pr.values()].filter(P => P.type === 'wreck' && P.rest && !P.held); if (wr.length >= 12) { H.pr.delete(wr[0].id); emitAll({ t: 'pd', id: wr[0].id, q: 1 }); }
+    const id = H.nextProp++; const P = { id, type: 'wreck', x: E.x, y: groundAt(E.x, E.z, E.y + 2), z: E.z, rx: 0, ry: E.yaw, rz: 0, vx: 0, vy: 0, vz: 0, wx: 0, wz: 0, hp: PROPS.wreck.hp * (E.s > 2 ? 3 : 1), held: 0, rest: true, dirty: true }; H.pr.set(id, P); emitAll({ t: 'ps', p: [id, 'wreck', P.x, P.y, P.z, P.ry] }); }
   if (H.carry) { }
   for (const P of H.pr.values()) if (P.held === 'e' + E.id) { P.held = 0; P.rest = false; }
 }

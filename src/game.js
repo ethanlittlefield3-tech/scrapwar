@@ -11,7 +11,7 @@ const G = {
 };
 const H = { pl: new Map(), en: new Map(), pr: new Map(), pk: new Map(), pj: new Map(), q: [], spawnT: 0, snapT: 0, fullT: 0, stats: {}, allDownT: 0, over: false, np: 1 };
 const LOADKEY = 'scrapwar.v1';
-let CFG = { name: '', color: 0, decal: 0, la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor' };
+let CFG = { sens: 1, name: '', color: 0, decal: 0, la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor' };
 try { const s = JSON.parse(localStorage.getItem(LOADKEY) || 'null'); if (s) CFG = Object.assign(CFG, s); } catch (e) { }
 function saveCfg() { try { localStorage.setItem(LOADKEY, JSON.stringify(CFG)); } catch (e) { } }
 function myInfo() { return { id: NET.myId, name: (CFG.name || 'Pilot').slice(0, 14), color: CFG.color, decal: CFG.decal, la: CFG.la, ra: CFG.ra, legs: CFG.legs, core: CFG.core }; }
@@ -233,7 +233,7 @@ function onClient(m) {
     case 'lobby': G.roster = m.players; renderLobby(); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
-    case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
+    case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
     case 'px': { const v = G.jv.get(m.id); if (v) { R.scene.remove(v.m); G.jv.delete(m.id); } if (m.b) explosion(m.x, m.y, m.z, m.b); else sparks(m.x, m.y, m.z, 6, 6); break; }
     case 'tr': if (m.from !== NET.myId) { const a = m.a; tracer(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], 0.07); sfxAt('autocannon', a[0], a[2], 0.3); } break;
     case 'boom': explosion(m.x, m.y, m.z, m.s); break;
@@ -244,7 +244,7 @@ function onClient(m) {
     case 'pk+': { const v = pickupModel(m.slot, m.part); v.position.set(m.x, groundAt(m.x, m.z, 30), m.z); R.scene.add(v); G.kv.set(m.id, { id: m.id, slot: m.slot, part: m.part, x: m.x, z: m.z, m: v }); break; }
     case 'pk-': { const K = G.kv.get(m.id); if (K) { R.scene.remove(K.m); G.kv.delete(m.id); } if (m.by === NET.myId && me) applyPart(m.slot, m.part); break; }
     case 'ps': addPropView(m.p); break;
-    case 'pd': { const P = G.pv.get(m.id); if (P) { if (P.type === 'pillar') { for (let i = 0; i < 14; i++) debris(P.x + rnd(-1, 1), rnd(1, 8), P.z + rnd(-1, 1), 0x8a8580, rnd(0.6, 1.4)); dust(P.x, P.z, 20, 3); sfxAt('smash', P.x, P.z, 1); } else if (!PROPS[P.type].boom) { for (let i = 0; i < 6; i++) debris(P.x, P.y + 1, P.z, 0x6a4a2a, rnd(0.4, 0.9)); sfxAt('smash', P.x, P.z, 1); } R.scene.remove(P.m); G.pv.delete(m.id); if (P.col) { const i = COL.indexOf(P.col); if (i >= 0) COL.splice(i, 1); } if (me && me.held === m.id) me.held = null; } break; }
+    case 'pd': { const P = G.pv.get(m.id); if (P && m.q) { R.scene.remove(P.m); G.pv.delete(m.id); smoke(P.x, P.y + 1, P.z, 6, 1, 0.2, 2); break; } if (P) { if (P.type === 'pillar') { for (let i = 0; i < 14; i++) debris(P.x + rnd(-1, 1), rnd(1, 8), P.z + rnd(-1, 1), 0x8a8580, rnd(0.6, 1.4)); dust(P.x, P.z, 20, 3); sfxAt('smash', P.x, P.z, 1); } else if (!PROPS[P.type].boom) { for (let i = 0; i < 6; i++) debris(P.x, P.y + 1, P.z, 0x6a4a2a, rnd(0.4, 0.9)); sfxAt('smash', P.x, P.z, 1); } R.scene.remove(P.m); G.pv.delete(m.id); if (P.col) { const i = COL.indexOf(P.col); if (i >= 0) COL.splice(i, 1); } if (me && me.held === m.id) me.held = null; } break; }
     case 'dmg': if (me && m.to === NET.myId) takeDamage(m.a, m.z, m.x, m.zz); break;
     case 'rev': if (me && m.to === NET.myId && me.down) { me.down = false; me.hp.core = me.max.core * 0.45; if (me.hp.legs <= 0) me.hp.legs = me.max.legs * 0.3; $('downed').classList.add('hide'); banner('REBOOTED', 'Back in the fight', 1.2); sfx('boot'); } break;
     case 'wave': G.wave = m.n; G.wstate = m.st; if (m.st === 'fight') { banner('WAVE ' + m.n, m.n === WAVES ? 'The Juggernaut is coming' : m.n === 1 ? 'Hold the yard' : 'Incoming drop', 2.2); sfx('wave'); } else if (m.st === 'clear') { banner('WAVE CLEARED', 'Crew patched up. Scavenge while you can', 2.4); if (me) repair(0.35); sfx('pickup'); } break;
