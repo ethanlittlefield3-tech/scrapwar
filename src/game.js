@@ -11,23 +11,25 @@ const G = {
 };
 const H = { pl: new Map(), en: new Map(), pr: new Map(), pk: new Map(), pj: new Map(), q: [], spawnT: 0, snapT: 0, fullT: 0, stats: {}, allDownT: 0, over: false, np: 1 };
 const LOADKEY = 'scrapwar.v1';
-let CFG = { sens: 1, name: '', color: 0, decal: 0, la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor' };
+let CFG = { sens: 1, inv: 0, fov: 78, name: '', color: 0, decal: 0, cls: 'assault', la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor' };
 try { const s = JSON.parse(localStorage.getItem(LOADKEY) || 'null'); if (s) CFG = Object.assign(CFG, s); } catch (e) { }
+for (const [slot, kind] of SLOTS.map(x => [x[0], x[1]])) if (!PARTS[kind][CFG[slot]]) CFG[slot] = Object.keys(PARTS[kind])[0];
+if (!CLASSES[CFG.cls]) CFG.cls = 'assault';
 function saveCfg() { try { localStorage.setItem(LOADKEY, JSON.stringify(CFG)); } catch (e) { } }
-function myInfo() { return { id: NET.myId, name: (CFG.name || 'Pilot').slice(0, 14), color: CFG.color, decal: CFG.decal, la: CFG.la, ra: CFG.ra, legs: CFG.legs, core: CFG.core }; }
+function myInfo() { return { id: NET.myId, name: (CFG.name || 'Pilot').slice(0, 14), color: CFG.color, decal: CFG.decal, cls: CFG.cls, la: CFG.la, ra: CFG.ra, legs: CFG.legs, core: CFG.core }; }
 
 // ---------- local player ----------
 function maxHp(p) { const t = G.titanMode && G.titan === p.id ? 5 : 1; const m = maxHp0(p); for (const k in m) m[k] *= t; return m; }
 function maxHp0(p) { return { la: p.la ? PARTS.arm[p.la].armor : 0, ra: p.ra ? PARTS.arm[p.ra].armor : 0, legs: PARTS.legs[p.legs].armor, core: PARTS.core[p.core].armor }; }
 function makeMe(info, idx) {
   const me = Object.assign({}, info, { x: -8 + (idx % 3) * 8, y: 0, z: 22 + Math.floor(idx / 3) * 7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.05, down: false, held: null, od: 0, heat: 0, ult: 0, cd: { la: 0, ra: 0 }, lock: 0, ground: true, stepD: 0, fuel: 100, boostCd: 0, dashT: 0, ventT: 0, bob: 0, alarmT: 0, rams: new Set() });
-  me.max = maxHp(me); me.hp = Object.assign({}, me.max);
+  me.max = maxHp(me); me.hp = Object.assign({}, me.max); if (!CLASSES[me.cls]) me.cls = CFG.cls;
   return me;
 }
 function buildFpArms() {
-  for (const s of ['la', 'ra']) { if (G.fpArms[s]) R.cam.remove(G.fpArms[s]); const a = fpArm(G.me.hp[s] > 0 ? G.me[s] : null, s, PAINTS[G.me.color]); R.cam.add(a); a.userData.base = a.position.clone(); G.fpArms[s] = a; }
+  for (const s of ['la', 'ra']) { if (G.fpArms[s]) R.cam.remove(G.fpArms[s]); const a = fpArm(G.me.hp[s] > 0 ? G.me[s] : null, s, paintOf(G.me.color)); R.cam.add(a); a.userData.base = a.position.clone(); G.fpArms[s] = a; }
 }
-function sendInfo() { toHost({ t: 'info', p: { id: NET.myId, name: G.me.name, color: G.me.color, decal: G.me.decal, la: G.me.la, ra: G.me.ra, legs: G.me.legs, core: G.me.core } }); }
+function sendInfo() { toHost({ t: 'info', p: { id: NET.myId, name: G.me.name, color: G.me.color, decal: G.me.decal, cls: G.me.cls, la: G.me.la, ra: G.me.ra, legs: G.me.legs, core: G.me.core } }); }
 
 const FWD = new THREE.Vector3(), TMP = new THREE.Vector3(), RAY = new THREE.Raycaster();
 function camFwd(out = FWD) { const me = G.me; out.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)); return out; }
@@ -40,28 +42,32 @@ function updateMe(dt) {
     if (me.bleed <= 0) die();
   }
   if (me.dead && !G.vs) { G.sendT -= dt; if (G.sendT <= 0) { G.sendT = 0.25; toHost({ t: 'st', s: [me.x, me.y, me.z, me.yaw, me.pitch, 2, 0, 0, 0, 0, 0] }); } if (spectate(dt)) return; }
-  // look (keyboard fallback)
+  // look (keyboard fallback): eases in over a few frames, so a tap nudges and a hold turns. The mouse turns the view directly (wireInput)
   const tr = (K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0), tp = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0);
-  me.yaw += tr * 2.3 * dt; me.pitch = clamp(me.pitch + tp * 1.6 * dt, -1.1, 1.1);
+  G.kTr = lerp(G.kTr || 0, tr, Math.min(1, dt * 10)); G.kTp = lerp(G.kTp || 0, tp, Math.min(1, dt * 10));
+  me.yaw += G.kTr * 2.3 * dt; me.pitch = clamp(me.pitch + G.kTp * 1.6 * dt, -1.1, 1.1);
   const busy = me.down || (G.hold && G.hold.kind === 'scav');
   const legsOk = me.hp.legs > 0;
   let f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0);
   if (busy) f = s = 0;
   const n = Math.hypot(f, s) || 1; f /= n; s /= n;
   const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
-  let sp = L.speed * (G.titan === me.id && G.titanMode ? 0.8 : 1) * (legsOk ? 1 : 0.5) * (me.od > 0 ? 1.2 : 1) * (me.held ? 0.85 : 1);
+  let sp = L.speed * (G.titan === me.id && G.titanMode ? 0.8 : 1) * (legsOk ? 1 : 0.5) * (me.od > 0 ? 1.2 : 1) * (me.held ? 0.85 : 1) * (me.shieldUp ? 0.72 : 1);
   // boost
   me.boostCd -= dt;
   const boost = K.ShiftLeft || K.ShiftRight;
   if (!busy && boost) {
     if (me.legs === 'strider' && me.ground) { sp *= 1.6; if (me.od <= 0) me.heat += 10 * dt; }
+    if (me.legs === 'hover' && me.fuel > 0 && legsOk) { sp *= 1.65; me.fuel -= 40 * dt; if (Math.random() < 0.3) emit(0, me.x + rnd(-1, 1), me.y + 0.4, me.z + rnd(-1, 1), me.vx * -0.3, rnd(0, 1), me.vz * -0.3, 0.4, 0.9, 1, 0.3, 0); }
     if (me.legs === 'hopper' && me.fuel > 0 && legsOk) { me.vy = Math.min(me.vy + 55 * dt, 10); me.fuel -= 50 * dt; if (Math.random() < 0.5) { sfx('jet', 0.4); } emit(0, me.x, me.y + 0.5, me.z, rnd(-2, 2), -10, rnd(-2, 2), 1, 0.6, 0.2, 0.3, 0); }
   }
-  if (!boost || me.legs !== 'hopper') me.fuel = Math.min(100, me.fuel + 22 * dt);
+  if (!boost || (me.legs !== 'hopper' && me.legs !== 'hover')) me.fuel = Math.min(100, me.fuel + 22 * (me.cls === 'scout' ? 1.3 : 1) * dt);
   if (me.dashT > 0) { me.dashT -= dt; sp *= 3.2; ramCheck(); }
   const tx = (-sy * f + cy * s) * sp, tz = (-cy * f - sy * s) * sp;
   me.zipT = (me.zipT || 0) - dt;
-  const acc = me.zipT > 0 ? 0.3 : me.ground ? 9 : 2.5;
+  // each leg type has its own grip: treads build speed slowly and coast, sprinters are snappy, hover skids drift
+  const tl = Math.hypot(tx, tz), vl = Math.hypot(me.vx, me.vz), speeding = tl > vl - 0.1 && tx * me.vx + tz * me.vz >= -0.01;
+  const acc = me.zipT > 0 ? 0.3 : !me.ground ? (L.air || 2.5) : (speeding ? L.acc : L.dec) * (legsOk ? 1 : 0.7) * (me.held ? 0.8 : 1);
   me.vx += (tx - me.vx) * Math.min(1, dt * acc); me.vz += (tz - me.vz) * Math.min(1, dt * acc);
   if (K.Space && me.ground && !busy && legsOk) { me.vy = L.jump; me.ground = false; sfx('jet', 0.5); }
   me.vy -= 30 * dt;
@@ -72,36 +78,60 @@ function updateMe(dt) {
   for (const E of G.ev.values()) { const r = 1.6 * E.s + 1.2, dx = me.x - E.x, dz = me.z - E.z, d = Math.hypot(dx, dz); if (d < r && d > 0.01) { me.x = E.x + dx / d * r; me.z = E.z + dz / d * r; } }
   const gy = groundAt(me.x, me.z, me.y);
   const wasAir = !me.ground;
-  if (me.y <= gy) { if (wasAir && me.vy < -14) { FX.shake = Math.max(FX.shake, 0.5); sfx('step', 1); dust(me.x, me.z, 8, 2); } me.y = gy; me.vy = 0; me.ground = true; } else me.ground = me.y - gy < 0.05;
-  // footsteps + bob
-  const hs = Math.hypot(me.vx, me.vz);
-  if (me.ground && hs > 1) { me.stepD += hs * dt; me.bob += hs * dt * 0.9; if (me.stepD > (me.legs === 'tread' ? 2 : 3.4)) { me.stepD = 0; sfx('step', me.legs === 'tread' ? 0.4 : 0.8); FX.shake = Math.max(FX.shake, me.legs === 'tread' ? 0.05 : 0.14); } }
+  if (me.y <= gy) {
+    // landing: the cockpit dips and springs back, more on heavy legs, less on hover
+    if (wasAir && me.vy < -4) { const imp = clamp(-me.vy / 28, 0, 1) * (me.legs === 'tread' ? 1.3 : me.legs === 'hover' ? 0.45 : 1); G.dipV = Math.max(G.dipV || 0, imp * 0.45); if (me.vy < -14) { FX.shake = Math.max(FX.shake, 0.5); sfx('step', 1); dust(me.x, me.z, 8, 2); } else sfx(me.legs === 'tread' ? 'tread' : 'step', 0.3 + imp * 0.5); }
+    me.y = gy; me.vy = 0; me.ground = true;
+  } else me.ground = me.y - gy < 0.05;
+  G.dip = lerp(G.dip || 0, G.dipV || 0, Math.min(1, dt * 18)); G.dipV = lerp(G.dipV || 0, 0, Math.min(1, dt * 5));
+  // footsteps + bob: one thump each time a foot plants, so the sound, the dip and the shake share the stride
+  const hs = Math.hypot(me.vx, me.vz), stride = legsOk ? L.stride : 2.6, bobK = Math.min(hs / 8, 1) * (legsOk ? L.bob : 0.12) / 0.11;
+  if (me.ground && hs > 1) {
+    if (stride) { const b0 = me.bob; me.bob += hs * dt * Math.PI / stride; if (Math.floor(me.bob / Math.PI + 0.5) !== Math.floor(b0 / Math.PI + 0.5)) footstep(me, L); }
+    else me.bob += dt * 2.2;
+  }
   if (AU.servoG) { AU.servoG.gain.setTargetAtTime(clamp(hs / 30, 0, 0.12) + (me.held ? 0.04 : 0), AU.ctx.currentTime, 0.1); AU.servo.frequency.setTargetAtTime(70 + hs * 6, AU.ctx.currentTime, 0.1); }
-  // slow self-repair of the core when out of the fight for a while
+  // slow self-repair of the core when out of the fight for a while; the Patch Core fixes every standing limb all the way
   if (!me.down && G.t - G.lastHurt > 6 && me.hp.core < me.max.core * 0.6) me.hp.core = Math.min(me.max.core * 0.6, me.hp.core + 4 * dt);
+  if (C.regen && !me.down && G.t - G.lastHurt > 3.5) for (const k of ['la', 'ra', 'legs', 'core']) if (me.max[k] && me.hp[k] > 0 && me.hp[k] < me.max[k]) me.hp[k] = Math.min(me.max[k], me.hp[k] + C.regen * dt * (k === 'core' ? 1.4 : 1));
   // heat
   me.lock -= dt; me.od -= dt;
   const cool = C.cool * (me.lock > 0 ? 1.4 : 1);
   me.heat = Math.max(0, me.heat - cool * dt);
   if (me.heat >= C.heatCap && me.lock <= 0) { me.lock = 2.6; sfx('overheat'); banner('OVERHEAT', 'Weapons locked while the vents blow', 1.4); }
   // weapons
+  let shield = null;
   for (const side of ['la', 'ra']) {
     me.cd[side] -= dt;
     const trig = side === 'la' ? (G.mouse.l || K.KeyJ) : (G.mouse.r || K.KeyK);
     if (trig && me.held && side === 'la') { if (!G.throwLatch) throwHeld(); G.throwLatch = true; continue; }
     if (trig && me.held && side === 'ra') { dropHeld(); G.mouse.r = false; continue; }
     if (!trig && side === 'la') G.throwLatch = false;
+    if (me[side] && PARTS.arm[me[side]].kind === 'shield') { if (trig && !me.held && !busy && me.hp[side] > 0) shield = shield || side; continue; }
     if (trig && !me.held && !busy && me[side] && me.hp[side] > 0 && me.cd[side] <= 0 && me.lock <= 0) fireArm(side);
   }
-  // fp arm recoil + sway
-  const t = G.t;
-  for (const s2 of ['la', 'ra']) { const a = G.fpArms[s2]; if (!a || !a.userData.base) continue; a.userData.kick = Math.max(0, (a.userData.kick || 0) - dt * 6); const b = a.userData.base; a.position.set(b.x + Math.sin(me.bob) * 0.06, b.y - Math.abs(Math.cos(me.bob)) * 0.06 - (me.held ? 0.9 : 0), b.z + a.userData.kick * 0.5); a.userData.swing = Math.max(0, (a.userData.swing || 0) - dt * 3.2); const sw = a.userData.swing, swA = sw > 0.6 ? (1 - sw) / 0.4 * 1.1 : sw * -1.6; a.rotation.x = 0.1 + a.userData.kick * 0.25 + (me.held ? 0.6 : 0) + (sw > 0 ? swA : 0); }
-  // camera
+  if (shield && !me.shieldUp) sfx('block', 0.35);
+  me.shieldUp = shield;
+  // weapon sway: the arms trail the view a little when you turn, more on slow-gripping legs
+  let dyaw = angDiff(G.pYaw ?? me.yaw, me.yaw), dpit = me.pitch - (G.pPitch ?? me.pitch); if (Math.abs(dyaw) > 0.6) dyaw = dpit = 0; // a respawn or new match, not a turn
+  const lag = 0.03 * clamp(8 / L.acc, 0.75, 1.5), idt = 1 / Math.max(dt, 1e-3); G.pYaw = me.yaw; G.pPitch = me.pitch;
+  G.swX = lerp(G.swX || 0, clamp(dyaw * idt * lag, -0.2, 0.2), Math.min(1, dt * 10)); G.swY = lerp(G.swY || 0, clamp(-dpit * idt * lag, -0.14, 0.14), Math.min(1, dt * 10));
+  // fp arm recoil + sway + bob
+  for (const s2 of ['la', 'ra']) {
+    const a = G.fpArms[s2]; if (!a || !a.userData.base) continue; a.userData.kick = Math.max(0, (a.userData.kick || 0) - dt * 6); const b = a.userData.base;
+    const up = a.userData.raise = lerp(a.userData.raise || 0, me.shieldUp === s2 ? 1 : 0, Math.min(1, dt * 12)), sg = s2 === 'la' ? 1 : -1;
+    a.position.set(b.x + Math.sin(me.bob) * 0.06 * bobK + G.swX + up * sg * 0.65, b.y - Math.abs(Math.cos(me.bob)) * 0.06 * bobK - (me.held ? 0.9 : 0) + G.swY - G.dip * 0.6 - up * 0.25, b.z + a.userData.kick * 0.5);
+    if (a.userData.plate) a.userData.plate.rotation.y = sg * 1.15 * (1 - up);
+    a.userData.swing = Math.max(0, (a.userData.swing || 0) - dt * 3.2); const sw = a.userData.swing, swA = sw > 0.6 ? (1 - sw) / 0.4 * 1.1 : sw * -1.6; a.rotation.x = 0.1 + a.userData.kick * 0.25 + (me.held ? 0.6 : 0) + (sw > 0 ? swA : 0); a.rotation.z = G.swX * 0.5;
+  }
+  // camera: look is never smoothed; the body adds a small bob, a lean into strafes and the landing dip
   const sh = FX.shake; FX.shake = Math.max(0, FX.shake - dt * 2.2);
+  const fov = clamp(CFG.fov || 78, 60, 100); if (R.cam.fov !== fov) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); }
+  const latV = me.vx * cy - me.vz * sy; G.tilt = lerp(G.tilt || 0, clamp(-latV / Math.max(L.speed, 1), -1.2, 1.2) * (me.legs === 'hover' ? 0.03 : 0.012), Math.min(1, dt * 6));
   R.cam.rotation.order = 'YXZ';
-  R.cam.rotation.set(me.pitch + rnd(-1, 1) * sh * 0.03, me.yaw + rnd(-1, 1) * sh * 0.03, Math.sin(me.bob) * 0.012 * Math.min(hs / 8, 1) + (me.down ? 0.35 : 0));
+  R.cam.rotation.set(me.pitch + rnd(-1, 1) * sh * 0.03 - G.dip * 0.05, me.yaw + rnd(-1, 1) * sh * 0.03, Math.sin(me.bob) * 0.011 * bobK + G.tilt + (me.down ? 0.35 : 0));
   G.eyeS = lerp(G.eyeS || eyeY(me), me.down ? 1.6 : me.hp.legs > 0 ? eyeY(me) : 2.2, Math.min(1, dt * 5));
-  R.cam.position.set(me.x, me.y + G.eyeS + Math.abs(Math.cos(me.bob)) * 0.13 * Math.min(hs / 8, 1), me.z);
+  R.cam.position.set(me.x, me.y + G.eyeS + Math.abs(Math.cos(me.bob)) * 0.12 * bobK - G.dip + (me.legs === 'hover' && legsOk ? Math.sin(G.t * 2.6) * 0.04 : 0), me.z);
   // interactions
   updateInteract(dt);
   // alarms
@@ -112,6 +142,13 @@ function updateMe(dt) {
   if (G.sendT <= 0) { G.sendT = 0.05; toHost({ t: 'st', s: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +me.yaw.toFixed(3), +me.pitch.toFixed(3), me.dead ? 2 : me.down ? 1 : 0, me.held || 0, me.od > 0 ? 1 : 0, (me.hp.la > 0 ? 1 : 0) | (me.hp.ra > 0 ? 2 : 0) | (me.hp.legs > 0 ? 4 : 0), +hs.toFixed(1), +(me.hp.core / me.max.core).toFixed(2)] }); }
 }
 
+// a foot plants: thump, a little shake, scaled by how heavy the legs are
+function footstep(me, L) {
+  if (me.hp.legs <= 0) { sfx('step', 0.35); return; }
+  if (me.legs === 'tread') { sfx('tread', 0.6); FX.shake = Math.max(FX.shake, 0.04); return; }
+  const w = me.legs === 'sprinter' ? 0.6 : me.legs === 'hopper' ? 0.8 : 1;
+  sfx('step', 0.75 * w); FX.shake = Math.max(FX.shake, 0.12 * w);
+}
 function ramCheck() {
   const me = G.me;
   for (const E of G.ev.values()) { if (me.rams.has(E.id)) continue; if (Math.hypot(E.x - me.x, E.z - me.z) < 2.4 + 1.6 * E.s) { me.rams.add(E.id); toHost({ t: 'hit', w: 'Ram', h: [[E.id, 'core', 55]], kb: [E.id, -Math.sin(me.yaw) * 22, -Math.cos(me.yaw) * 22] }); hitMark(true); FX.shake = 0.8; sfx('smash'); sparks(E.x, 3, E.z, 20, 12); } }
@@ -119,8 +156,10 @@ function ramCheck() {
 }
 function boostPress() {
   const me = G.me; if (me.down || me.boostCd > 0) return;
-  if (me.legs === 'sprinter') { me.dashT = 0.32; me.boostCd = 2.2; me.rams.clear(); sfx('jet', 1); FX.shake = 0.3; }
-  if (me.legs === 'tread' && me.ground) { me.boostCd = 4.5; toHost({ t: 'stomp', x: me.x, z: me.z }); FX.shake = 1; sfx('boom', 0.8); dust(me.x, me.z, 30, 6); }
+  const cdk = me.cls === 'scout' ? 0.7 : 1;
+  if (me.legs === 'sprinter') { me.dashT = 0.32; me.boostCd = 2.2 * cdk; me.rams.clear(); sfx('jet', 1); FX.shake = 0.3; }
+  if (me.legs === 'hover' && me.fuel > 20) { sfx('jet', 0.8); FX.shake = Math.max(FX.shake, 0.15); }
+  if (me.legs === 'tread' && me.ground) { me.boostCd = 4.5 * cdk; toHost({ t: 'stomp', x: me.x, z: me.z }); FX.shake = 1; sfx('boom', 0.8); dust(me.x, me.z, 30, 6); }
 }
 
 function aimTargets() { const a = []; for (const E of G.ev.values()) a.push(E.M.root); if (G.vs) for (const v of G.rv.values()) if (!v.down) a.push(v.M.root); for (const P of G.pv.values()) if (P.id !== G.me.held) a.push(P.m); for (const m of STATIC_MESHES) a.push(m); return a; }
@@ -130,11 +169,12 @@ function muzzle(side) { const a = G.fpArms[side]; const v = new THREE.Vector3(0,
 function fireArm(side) {
   const me = G.me, id = me[side], P = PARTS.arm[id];
   me.cd[side] = P.rate / (me.od > 0 ? 1.6 : 1);
-  if (me.od <= 0) me.heat += P.heat;
-  const arm = G.fpArms[side]; if (arm) arm.userData.kick = 1;
+  if (me.od <= 0) me.heat += P.heat * (me.cls === 'assault' ? 0.85 : 1);
+  const arm = G.fpArms[side]; if (arm) arm.userData.kick = P.kind === 'flame' ? 0.15 : 1;
   const mz = muzzle(side), origin = R.cam.position.clone();
   if (P.kind === 'melee') { if (arm) { arm.userData.kick = 0; arm.userData.swing = 1; } sfx('throw', 0.8); setTimeout(() => G.me && !G.me.down && meleeHit(P.dmg, P.reach, 'Wrecking Hammer', 20, 1), 170); return; }
   if (P.kind === 'hook') return grapple(side, P, mz, origin);
+  if (P.kind === 'flame') return flame(P, mz, origin);
   flash(mz.x, mz.y, mz.z, 2.5, 0.06, P.col);
   if (arm) { let mf = arm.userData.mf; if (!mf) { mf = halo(0xffd080, 2.2, 1); mf.position.set(0, 0, -3.1); arm.add(mf); arm.userData.mf = mf; } mf.visible = true; mf.material.color.setHex(P.col); mf.scale.setScalar(id === 'scatter' ? 3.2 : id === 'rail' ? 2.8 : 2); clearTimeout(arm.userData.mfT); arm.userData.mfT = setTimeout(() => mf.visible = false, 55); }
   sfx(id, 0.8);
@@ -143,7 +183,7 @@ function fireArm(side) {
     toHost({ t: 'rocket', x: mz.x, y: mz.y, z: mz.z, vx: d.x * P.speed, vy: d.y * P.speed, vz: d.z * P.speed });
     return;
   }
-  const targets = aimTargets(), hits = {}; let crit = false, any = false;
+  const targets = aimTargets(), hits = {}; let crit = false, any = false, firstE = null;
   const pellets = P.pellets || 1;
   for (let i = 0; i < pellets; i++) {
     const d = camFwd(new THREE.Vector3()); d.x += rnd(-1, 1) * P.spread; d.y += rnd(-1, 1) * P.spread; d.z += rnd(-1, 1) * P.spread; d.normalize();
@@ -153,7 +193,7 @@ function fireArm(side) {
     for (const r of res) {
       const hi = hitInfo(r.object);
       if (hi.e !== undefined) {
-        const k = hi.e + '|' + hi.zone; hits[k] = (hits[k] || 0) + P.dmg; hitE = true; any = true; if (hi.zone === 'vent') crit = true;
+        const k = hi.e + '|' + hi.zone; hits[k] = (hits[k] || 0) + P.dmg * (me.cls === 'sniper' && r.distance > 40 ? 1.2 : 1); hitE = true; any = true; if (hi.zone === 'vent') crit = true; if (!firstE && typeof hi.e === 'number') firstE = G.ev.get(hi.e);
         sparks(r.point.x, r.point.y, r.point.z, 5, 7, hi.zone === 'vent' ? [1, 0.9, 0.2] : [1, 0.6, 0.3]);
         if (P.pierce && ++pierced < 3) continue;
         end = r.point; break;
@@ -169,19 +209,44 @@ function fireArm(side) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
         const ang = TMP.normalize().angleTo(d) - Math.atan(1.2 * E.s / dist) * 0.6; if (ang < bd) { bd = ang; best = E; }
       }
-      if (best) { const k = best.id + '|core'; hits[k] = (hits[k] || 0) + P.dmg * 0.8; any = true; end = new THREE.Vector3(best.x, best.y + 2.6 * best.s, best.z); sparks(end.x, end.y, end.z, 4, 6); }
+      if (best) { const k = best.id + '|core'; hits[k] = (hits[k] || 0) + P.dmg * 0.8; any = true; if (!firstE && typeof best.id === 'number') firstE = best; end = new THREE.Vector3(best.x, best.y + 2.6 * best.s, best.z); sparks(end.x, end.y, end.z, 4, 6); }
     }
     const w = id === 'rail' ? 0.22 : id === 'scatter' ? 0.05 : 0.09;
     tracer(mz.x, mz.y, mz.z, end.x, end.y, end.z, P.col, w, id === 'rail' ? 0.25 : 0.06);
     if (i < 3) toHost({ t: 'tr', a: [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1), +end.x.toFixed(1), +end.y.toFixed(1), +end.z.toFixed(1), P.col, w] });
+  }
+  // the arc jumps from the first enemy it hits to the nearest others
+  if (P.chain && firstE) {
+    let from = firstE; const done = new Set([firstE.id]);
+    for (let c = 0; c < P.chain; c++) {
+      let nb = null, nd = 16; for (const E of G.ev.values()) { if (done.has(E.id)) continue; const dd = Math.hypot(E.x - from.x, E.z - from.z); if (dd < nd) { nd = dd; nb = E; } }
+      if (!nb) break; done.add(nb.id); const k = nb.id + '|core'; hits[k] = (hits[k] || 0) + P.dmg * 0.6; any = true;
+      const a = [+from.x.toFixed(1), +(from.y + 2.6 * from.s).toFixed(1), +from.z.toFixed(1), +nb.x.toFixed(1), +(nb.y + 2.6 * nb.s).toFixed(1), +nb.z.toFixed(1), P.col, 0.07];
+      tracer(a[0], a[1], a[2], a[3], a[4], a[5], P.col, 0.07, 0.15); toHost({ t: 'tr', a }); sparks(a[3], a[4], a[5], 6, 6, [0.6, 0.8, 1]); from = nb;
+    }
   }
   if (any) {
     const h = Object.entries(hits).map(([k, v]) => k[0] === 'p' ? ['p' + k.slice(1), 'prop', v] : k[0] === 'r' ? [k.split('|')[0], k.split('|')[1], v] : [+k.split('|')[0], k.split('|')[1], v]);
     toHost({ t: 'hit', w: P.name, h }); hitMark(crit); sfx(crit ? 'crit' : 'hit', 0.5);
   }
 }
+// a cone of fire in front of the cockpit: hits every enemy, pilot (in versus) and prop in it that no wall shields
+function flame(P, mz, o) {
+  const me = G.me, d = camFwd(new THREE.Vector3()), cosC = Math.cos(P.cone), h = []; let any = false; G.flameN = (G.flameN || 0) + 1;
+  for (let i = 0; i < 6; i++) { const sp = rnd(15, 24); emit(i % 3 ? 0 : 1, mz.x, mz.y, mz.z, (d.x + rnd(-0.17, 0.17)) * sp + me.vx, (d.y + rnd(-0.08, 0.15)) * sp, (d.z + rnd(-0.17, 0.17)) * sp + me.vz, 1, rnd(0.35, 0.65), 0.1, rnd(0.4, 0.7), -2); }
+  if (G.flameN % 2) { sfx('flamer', 0.7); flash(mz.x, mz.y, mz.z, 1.8, 0.1, P.col); }
+  const V = new THREE.Vector3();
+  const inCone = (x, y, z, r) => { V.set(x - o.x, y - o.y, z - o.z); const L = V.length(); if (L - r > P.range) return false; if (L > r + 1 && V.dot(d) / L < cosC - r / L * 0.5) return false; V.divideScalar(L || 1); RAY.set(o, V); RAY.far = Math.max(0.1, L - r); return !RAY.intersectObjects(STATIC_MESHES, true).length; };
+  for (const E of G.ev.values()) if (inCone(E.x, E.y + 2.5 * E.s, E.z, 1.5 * E.s)) { h.push([E.id, 'core', P.dmg]); any = true; if (Math.random() < 0.3) sparks(E.x, E.y + 2.5 * E.s, E.z, 2, 4, [1, 0.5, 0.1]); }
+  if (G.vs) for (const v of G.rv.values()) if (!v.down && inCone(v.x, v.y + 2.5, v.z, 1.5)) { h.push(['r' + v.id, 'core', P.dmg]); any = true; }
+  for (const Q of G.pv.values()) if (Q.id !== me.held && !Q.held && Q.type !== 'pillar' && inCone(Q.x, Q.y + 1, Q.z, PROPS[Q.type].r)) h.push(['p' + Q.id, 'prop', P.dmg * 0.5]);
+  if (h.length) toHost({ t: 'hit', w: P.name, h });
+  if (any && G.flameN % 3 === 0) hitMark(false);
+  if (G.flameN % 4 === 0) { const e = o.clone().addScaledVector(d, P.range * 0.7); toHost({ t: 'tr', a: [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1), +e.x.toFixed(1), +e.y.toFixed(1), +e.z.toFixed(1), P.col, 0.45] }); }
+}
 // close-range smash in front of the cockpit: hammer swings and the shoulder bash
 function meleeHit(dmg, reach, wname, kbF, big) {
+  if (G.me.cls === 'brawler') dmg *= 1.25;
   const me = G.me, fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), ox = me.x, oz = me.z, ey = me.y + eyeY(me);
   const h = [], kbs = []; let any = false;
   const d = camFwd(new THREE.Vector3()); RAY.set(R.cam.position, d); RAY.far = reach + 2;
@@ -267,8 +332,9 @@ function updateInteract(dt) {
 }
 function interactPress() {
   const it = G.hint, me = G.me; if (!it || me.down) return;
-  if (it.kind === 'rev') G.hold = { kind: 'rev', id: it.id, t: 0, need: 2.4 };
-  else if (it.kind === 'scav') G.hold = { kind: 'scav', id: it.id, slot: it.slot2, t: 0, need: 1.8 };
+  const fast = me.cls === 'engineer' ? 0.5 : 1;
+  if (it.kind === 'rev') G.hold = { kind: 'rev', id: it.id, t: 0, need: 2.4 * fast };
+  else if (it.kind === 'scav') G.hold = { kind: 'scav', id: it.id, slot: it.slot2, t: 0, need: 1.8 * fast };
   else if (it.kind === 'throw') throwHeld();
   else if (it.kind === 'grab') { me.held = it.id; toHost({ t: 'grab', id: it.id }); sfx('grab'); FX.shake = 0.3; }
 }
@@ -324,6 +390,10 @@ function repair(f) { const me = G.me; if (me.down) return; for (const k of ['la'
 function takeDamage(a, zone, sx, sz) {
   const me = G.me; if (me.down) return;
   if (me.od > 0) a *= 0.5;
+  if (me.cls === 'tank') a *= 0.9;
+  // a raised Riot Shield soaks most of a hit from the front; the shield arm takes a share and can be broken off
+  const sa = me.shieldUp;
+  if (sa && sx !== undefined && me.hp[sa] > 0) { const dx = sx - me.x, dz = sz - me.z, L = Math.hypot(dx, dz) || 1; if ((dx * -Math.sin(me.yaw) + dz * -Math.cos(me.yaw)) / L > 0.4) { const bl = a * PARTS.arm[me[sa]].block; a -= bl; me.hp[sa] -= bl * 0.35; sfx('block', 0.8); const m = muzzle(sa); sparks(m.x, m.y + 1, m.z, 6, 6, [0.7, 0.9, 1]); if (me.hp[sa] <= 0) { me.hp[sa] = 0.01; zone = sa; a += 0.02; } } }
   if (!me.max[zone] || me.hp[zone] <= 0) zone = 'core';
   me.hp[zone] -= a;
   if (zone !== 'core' && me.hp[zone] <= 0) {
@@ -407,10 +477,10 @@ function updateRemoteInfo(p) {
   if (p.id === NET.myId) return;
   let v = G.rv.get(p.id);
   if (v) disposeMech(v.M);
-  const M = buildMech({ la: p.la, ra: p.ra, legs: p.legs, core: p.core, color: PAINTS[p.color], decal: p.decal });
+  const M = buildMech({ la: p.la, ra: p.ra, legs: p.legs, core: p.core, color: paintOf(p.color), decal: p.decal });
   R.scene.add(M.root);
   if (!v) { const tag = document.createElement('div'); $('tags').appendChild(tag); v = { id: p.id, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tag, fl: 7 }; G.rv.set(p.id, v); }
-  Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = PAINTCSS[p.color];
+  Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = paintCss(p.color);
   M.root.position.set(v.x, v.y, v.z);
 }
 function viewsUpdate(dt) {

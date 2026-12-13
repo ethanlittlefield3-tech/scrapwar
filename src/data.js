@@ -7,24 +7,42 @@ const PARTS = {
     hammer: { name: 'Wrecking Hammer', kind: 'melee', dmg: 95, rate: 0.95, heat: 9, reach: 6, armor: 120, col: 0xffc21a, desc: 'Giant melee swing. Smashes limbs, cars and pillars' },
     grapple: { name: 'Grapple Hook', kind: 'hook', dmg: 15, rate: 1.1, heat: 6, range: 75, armor: 90, col: 0x9fd0ff, desc: 'Zip across the yard, yank enemies, steal cars from afar' },
     rockets: { name: 'Rocket Pod', kind: 'proj', dmg: 48, splash: 6.5, rate: 0.72, heat: 15, speed: 62, armor: 85, col: 0xff5a2a, desc: 'Splash damage, knocks back' },
+    flamer: { name: 'Flamer', kind: 'flame', dmg: 6, rate: 0.08, heat: 2.5, range: 17, cone: 0.4, armor: 100, col: 0xff7a1a, desc: 'Close cone of fire. Hits everything in front' },
+    arc: { name: 'Arc Coil', kind: 'hit', dmg: 22, rate: 0.42, heat: 8, spread: 0.004, range: 60, chain: 2, armor: 80, col: 0x8fb8ff, desc: 'Lightning that jumps to 2 more enemies' },
+    shield: { name: 'Riot Shield', kind: 'shield', dmg: 0, rate: 0.5, heat: 0, block: 0.8, armor: 170, col: 0x9fd0ff, desc: 'Hold fire to raise. Blocks 80% from the front' },
   },
   legs: {
-    strider: { name: 'Strider Legs', speed: 11, jump: 11, armor: 100, eye: 4.4, desc: 'Balanced. Shift sprints' },
-    sprinter: { name: 'Sprinter Legs', speed: 14.5, jump: 10, armor: 75, eye: 4.5, desc: 'Fast. Shift dashes and rams' },
-    tread: { name: 'Tread Walker', speed: 8.2, jump: 5, armor: 170, eye: 3.9, desc: 'Slow tank. Shift stomps' },
-    hopper: { name: 'Hopper Jets', speed: 10.5, jump: 13, armor: 85, eye: 4.4, desc: 'Shift fires jump jets' },
+    strider: { name: 'Strider Legs', speed: 11, jump: 11, armor: 100, eye: 4.4, acc: 7, dec: 8, stride: 3.4, bob: 0.11, desc: 'Balanced. Shift sprints' },
+    sprinter: { name: 'Sprinter Legs', speed: 14.5, jump: 10, armor: 75, eye: 4.5, acc: 11, dec: 10, stride: 3.2, bob: 0.08, desc: 'Fast and snappy. Shift dashes and rams' },
+    tread: { name: 'Tread Walker', speed: 8.2, jump: 5, armor: 170, eye: 3.9, acc: 3.2, dec: 4.5, stride: 2, bob: 0.03, desc: 'Slow, heavy tank. Shift stomps' },
+    hopper: { name: 'Hopper Jets', speed: 10.5, jump: 13, armor: 85, eye: 4.4, acc: 6.5, dec: 6.5, air: 4, stride: 3.2, bob: 0.1, desc: 'Shift fires jump jets' },
+    hover: { name: 'Hover Skids', speed: 12.5, jump: 8, armor: 70, eye: 4.1, acc: 3, dec: 1.5, air: 2, stride: 0, bob: 0.03, desc: 'Glides and drifts. Shift fires a boost' },
   },
   core: {
     reactor: { name: 'Cold Reactor', armor: 120, heatCap: 150, cool: 44, ult: 1, grab: 1, desc: 'Big heat sink, runs cool' },
     bulwark: { name: 'Bulwark Core', armor: 190, heatCap: 100, cool: 30, ult: 1, grab: 1, desc: 'Thick armor plating' },
     overclock: { name: 'Overclock Core', armor: 110, heatCap: 105, cool: 36, ult: 1.9, grab: 1, desc: 'Overdrive charges fast' },
     magnet: { name: 'Magnet Core', armor: 125, heatCap: 100, cool: 33, ult: 1, grab: 1.9, desc: 'Grab from far, throw harder' },
+    patch: { name: 'Patch Core', armor: 115, heatCap: 95, cool: 33, ult: 1, grab: 1, regen: 5, desc: 'Slowly repairs every limb out of fire' },
   },
 };
 const SLOTS = [['la', 'arm', 'Left arm'], ['ra', 'arm', 'Right arm'], ['legs', 'legs', 'Legs'], ['core', 'core', 'Core']];
 const SLOTKIND = { la: 'arm', ra: 'arm', legs: 'legs', core: 'core' };
 const PAINTS = [0xffc21a, 0x2f8cff, 0xe8452c, 0x35c96b, 0xb05cff, 0xf2f2f2];
 const PAINTCSS = PAINTS.map(c => '#' + c.toString(16).padStart(6, '0'));
+// a paint is a preset index or a '#rrggbb' string from the color picker; anything else falls back to preset 0
+const HEXRE = /^#[0-9a-f]{6}$/i;
+function paintCss(c) { return typeof c === 'string' && HEXRE.test(c) ? c.toLowerCase() : PAINTCSS[(c | 0) >= 0 && (c | 0) < PAINTS.length ? c | 0 : 0]; }
+function paintOf(c) { return parseInt(paintCss(c).slice(1), 16); }
+// classes: a quick-pick loadout plus one small pilot perk. Everything stays editable after picking
+const CLASSES = {
+  assault: { name: 'Assault', la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor', perk: 'Weapons run 15% cooler' },
+  brawler: { name: 'Brawler', la: 'hammer', ra: 'flamer', legs: 'sprinter', core: 'overclock', perk: 'Hammer and bash hit 25% harder' },
+  sniper: { name: 'Sniper', la: 'autocannon', ra: 'rail', legs: 'hopper', core: 'reactor', perk: '+20% damage on hits past 40 m' },
+  tank: { name: 'Tank', la: 'shield', ra: 'rockets', legs: 'tread', core: 'bulwark', perk: 'Takes 10% less damage' },
+  scout: { name: 'Scout', la: 'grapple', ra: 'autocannon', legs: 'hover', core: 'overclock', perk: 'Boost recharges 30% faster' },
+  engineer: { name: 'Engineer', la: 'arc', ra: 'scatter', legs: 'strider', core: 'patch', perk: 'Bolts on parts and reboots twice as fast' },
+};
 const DECALS = ['★', '⚡', '☠', '✚', '◆', '⚙'];
 
 const ENEMIES = {
@@ -35,7 +53,8 @@ const ENEMIES = {
   boss: { name: 'Juggernaut', scale: 2.7, hp: { core: 2600, la: 520, ra: 520, legs: 900 }, speed: 3.4, range: 70, la: 'rockets', ra: 'rail', legs: 'tread', core: 'bulwark', col: 0x3d2b25, wreck: true, thrower: true },
 };
 // damage enemy weapons deal to players, per projectile
-const EDMG = { hammer: 0, grapple: 0, autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
+// flamer, arc and shield are player-only parts: no enemy carries them
+const EDMG = { hammer: 0, grapple: 0, flamer: 0, arc: 0, shield: 0, autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
 const ESPEED = { autocannon: 58, scatter: 52, rockets: 30, rail: 190 };
 const EREST = { autocannon: 0.55, scatter: 1.9, rockets: 2.8, rail: 4.2 };
 
@@ -67,3 +86,15 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let UID = 1;
 const uid = () => UID++;
 function partName(slot, id) { const k = SLOTKIND[slot] || slot; return PARTS[k] && PARTS[k][id] ? PARTS[k][id].name : id; }
+// ---------- garage stats: one number per part for the bars, and a summary for a whole loadout ----------
+function armStat(id) {
+  const P = PARTS.arm[id]; if (!P) return { dps: 0, range: 0, hps: 0, armor: 0 };
+  const dps = P.kind === 'shield' ? 0 : P.dmg * (P.pellets || 1) / P.rate * (P.chain ? 1.3 : 1);
+  const range = P.kind === 'melee' ? P.reach : P.kind === 'proj' ? 120 : P.range || 0;
+  return { dps, range, hps: P.heat / P.rate, armor: P.armor };
+}
+function loadoutStat(c) {
+  const a = armStat(c.la), b = armStat(c.ra), L = PARTS.legs[c.legs], C = PARTS.core[c.core];
+  const hps = a.hps + b.hps, net = hps - C.cool;
+  return { dps: a.dps + b.dps, range: Math.max(a.range, b.range), armor: a.armor + b.armor + L.armor + C.armor, speed: L.speed, jump: L.jump, sustain: net <= 0 ? Infinity : C.heatCap / net };
+}

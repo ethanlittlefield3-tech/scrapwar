@@ -38,6 +38,10 @@ function sfx(name, v = 1) {
     case 'scatter': nz(t, 0.25, 'lowpass', 2200, 0.7, 0.9 * v); tone(t, 0.15, 'sine', 120, 40, 0.5 * v); break;
     case 'rail': tone(t, 0.35, 'sawtooth', 1800, 120, 0.22 * v); tone(t, 0.5, 'sine', 3200, 400, 0.18 * v); nz(t, 0.2, 'highpass', 4000, 1, 0.3 * v); break;
     case 'rockets': nz(t, 0.45, 'bandpass', 700, 0.8, 0.6 * v, 0.03); tone(t, 0.3, 'triangle', 300, 900, 0.1 * v); break;
+    case 'flamer': nz(t, 0.16, 'lowpass', 900 + rnd(300), 0.6, 0.32 * v, 0.02); nz(t, 0.08, 'bandpass', 2400, 1, 0.08 * v); break;
+    case 'arc': tone(t, 0.14, 'sawtooth', 2600, 260, 0.13 * v); nz(t, 0.12, 'highpass', 5000, 1, 0.35 * v); tone(t + 0.04, 0.08, 'square', 1700, 600, 0.06 * v); break;
+    case 'block': tone(t, 0.18, 'square', 330 + rnd(80), 180, 0.12 * v); nz(t, 0.14, 'bandpass', 1400, 2, 0.35 * v); break;
+    case 'tread': nz(t, 0.12, 'lowpass', 260, 1, 0.3 * v); tone(t, 0.06, 'square', 140, 90, 0.05 * v); break;
     case 'ebolt': nz(t, 0.07, 'bandpass', 1200, 2, 0.25 * v); tone(t, 0.06, 'square', 600, 200, 0.06 * v); break;
     case 'boom': nz(t, 1.1, 'lowpass', 500, 0.6, 1.2 * v, 0.01); tone(t, 0.7, 'sine', 90, 30, 0.9 * v); nz(t, 0.3, 'bandpass', 2500, 0.8, 0.4 * v); break;
     case 'clank': tone(t, 0.12, 'square', 520 + rnd(200), 300, 0.12 * v); nz(t, 0.08, 'highpass', 3000, 2, 0.25 * v); break;

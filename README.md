@@ -19,15 +19,34 @@ The host's browser runs the match, so pick the person with the best connection. 
 - **Co-op Siege** (default): hold out together against 10 waves, ending with the Juggernaut. Downed pilots can be rebooted by a crewmate holding E next to them, and everyone is patched up between waves.
 - **Versus Scrapyard**: the host switches the mode in the lobby. Free-for-all, first pilot to 10 scraps wins, and every kill drops one of the victim's parts.
 
+## Garage
+
+Every part is open from the start. Pick a **class** for a ready-made loadout and its small perk, then change any part you like: the perk stays with the class.
+
+| Class | Loadout | Perk |
+| --- | --- | --- |
+| Assault | Autocannon, Rocket Pod, Strider Legs, Cold Reactor | Weapons run 15% cooler |
+| Brawler | Wrecking Hammer, Flamer, Sprinter Legs, Overclock Core | Hammer and bash hit 25% harder |
+| Sniper | Autocannon, Rail Laser, Hopper Jets, Cold Reactor | +20% damage on hits past 40 m |
+| Tank | Riot Shield, Rocket Pod, Tread Walker, Bulwark Core | Takes 10% less damage |
+| Scout | Grapple Hook, Autocannon, Hover Skids, Overclock Core | Boost recharges 30% faster |
+| Engineer | Arc Coil, Scatter Cannon, Strider Legs, Patch Core | Bolts on parts and reboots twice as fast |
+
+Each part shows bars for what it does, and the loadout card adds them up: firepower, range, armor, speed, jump, and how long you can fire both arms before overheating. Paint with a preset or pick any color.
+
+New parts: the **Flamer** (a short cone that hits everything in front), the **Arc Coil** (lightning that jumps to two more enemies), the **Riot Shield** (hold its fire button to raise it; it blocks 80% of hits from the front and can be shot off), **Hover Skids** (fast, glide and drift, Shift boosts) and the **Patch Core** (slowly repairs every standing limb when you are out of fire).
+
+Each leg type handles differently: treads build speed slowly and coast, sprinters start and stop on a dime, hover skids drift. Settings has mouse speed, invert mouse Y and field of view.
+
 ## Controls
 
 | Key | Does |
 | --- | --- |
 | Mouse | Aim (click the screen first to lock the mouse) |
-| Left / right click | Fire the left / right arm |
+| Left / right click | Fire the left / right arm (hold to raise a Riot Shield) |
 | W A S D | Walk |
 | Space | Jump |
-| Shift | Leg boost: sprint (Strider), dash and ram (Sprinter), stomp (Tread Walker), jump jets (Hopper) |
+| Shift | Leg boost: sprint (Strider), dash and ram (Sprinter), stomp (Tread Walker), jump jets (Hopper), boost (Hover Skids) |
 | E | Pick up a car, van, barrel, crate or wreck. You hold it in front of you as a shield |
 | Click or E | Throw what you hold. F drops it |
 | Hold E | Bolt on a glowing part (it also fully repairs that limb), or reboot a downed crewmate |

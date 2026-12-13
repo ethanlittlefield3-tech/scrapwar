@@ -63,7 +63,7 @@ function vsKill(p) {
 function feed2(txt) { emitAll({ t: 'kill', txt }); }
 function emitAll(m) { toAll(m); onClient(m); }
 function stat(id) { return H.stats[id] || (H.stats[id] = { kills: 0, dmg: 0, downs: 0, swaps: 0, throws: 0, pkills: 0, revives: 0 }); }
-function lobbyBroadcast() { const players = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, la: p.la, ra: p.ra, legs: p.legs, core: p.core })); emitAll({ t: 'lobby', players, mode: H.mode || 'coop' }); }
+function lobbyBroadcast() { const players = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core })); emitAll({ t: 'lobby', players, mode: H.mode || 'coop' }); }
 
 // ----- props -----
 function hostSpawnProps(seed) {

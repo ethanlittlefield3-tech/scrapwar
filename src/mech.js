@@ -30,6 +30,19 @@ function weaponModel(id, paint) {
     g.add(box(0.6, 0.6, 1.5, pt, 0, 0, -0.2)); const sp = cyl(0.3, 0.3, 0.4, dk, 12); sp.rotation.z = Math.PI / 2; sp.position.set(0, 0.1, 0.2); g.add(sp);
     const b = cyl(0.12, 0.12, 1.2, dk, 8); b.rotation.x = Math.PI / 2; b.position.set(0, 0, -1.4); g.add(b);
     for (const a of [0, 2.1, 4.2]) { const c = box(0.08, 0.5, 0.08, glow(P.col), Math.cos(a) * 0.22, Math.sin(a) * 0.22, -2.05); c.rotation.x = 0.5; g.add(c); }
+  } else if (id === 'flamer') {
+    g.add(box(0.75, 0.75, 1.3, pt, 0, 0, 0)); const tk = cyl(0.32, 0.32, 1.1, mat(0x8a2a1a), 10); tk.rotation.x = Math.PI / 2; tk.position.set(0, -0.5, 0.2); g.add(tk);
+    const n = cyl(0.12, 0.26, 1.6, dk, 8); n.rotation.x = -Math.PI / 2; n.position.set(0, 0.05, -1.4); g.add(n);
+    g.add(box(0.14, 0.14, 0.14, glow(P.col), 0, -0.15, -2.15)); g.add(box(0.8, 0.12, 0.12, glow(0xff3a1a), 0, 0.42, 0.3));
+  } else if (id === 'arc') {
+    g.add(box(0.65, 0.7, 1.6, pt, 0, 0, -0.1)); const r = cyl(0.1, 0.1, 1.4, dk, 8); r.rotation.x = Math.PI / 2; r.position.set(0, 0.05, -1.5); g.add(r);
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.3 - i * 0.04, 0.06, 6, 14), glow(P.col)); c.position.set(0, 0.05, -1.1 - i * 0.45); g.add(c); }
+    g.add(box(0.2, 0.2, 0.2, glow(0xffffff), 0, 0.05, -2.25));
+  } else if (id === 'shield') {
+    g.add(box(0.55, 0.6, 0.9, dk, 0, 0, 0.2));
+    const pl = new THREE.Group(); pl.position.set(0, 0.1, -0.7); g.add(pl); g.userData.plate = pl;
+    pl.add(box(1.9, 2.6, 0.16, pt, 0, 0, 0)); pl.add(box(2.0, 0.14, 0.24, dk, 0, 1.25, 0)); pl.add(box(2.0, 0.14, 0.24, dk, 0, -1.25, 0));
+    pl.add(box(1.1, 0.28, 0.06, glow(P.col), 0, 0.55, -0.1)); for (const x of [-0.7, 0.7]) pl.add(box(0.12, 2.2, 0.08, mat(0x1a1a1a), x, -0.1, -0.1));
   } else {
     g.add(box(1.1, 1.0, 1.4, pt, 0, 0, -0.2));
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const t = cyl(0.14, 0.14, 0.1, glow(P.col), 8); t.rotation.x = Math.PI / 2; t.position.set(-0.32 + i * 0.32, -0.2 + j * 0.4, -0.92); g.add(t); }
@@ -45,7 +58,11 @@ function buildMech(cfg) {
   // legs
   const L = new THREE.Group(); body.add(L); tagMesh(L, 'legs'); M.legG = L;
   const legType = cfg.legs;
-  if (legType === 'tread') {
+  if (legType === 'hover') {
+    M.hipY = 2.1;
+    for (const sx of [-1, 1]) { const t = new THREE.Group(); t.position.set(sx * 0.95, 0, 0); const sk = box(0.8, 0.5, 2.8, pt, 0, 0.75, 0); sk.rotation.x = 0.06; t.add(sk); t.add(box(0.9, 0.18, 3.0, dk, 0, 0.45, 0)); t.add(box(0.6, 0.06, 2.4, glow(0x6ff6ff), 0, 0.34, 0)); t.add(box(0.3, 1.2, 0.5, mid, -sx * 0.25, 1.4, 0)); L.add(t); M.legs.push(t); }
+    L.add(box(1.7, 0.5, 1.1, mid, 0, 1.95, 0)); const fan = cyl(0.55, 0.55, 0.3, dk, 14); fan.position.set(0, 1.95, 0.75); fan.rotation.x = Math.PI / 2; L.add(fan); L.add(box(0.7, 0.08, 0.08, glow(0x6ff6ff), 0, 1.95, 0.92)); tagMesh(L, 'legs');
+  } else if (legType === 'tread') {
     M.hipY = 1.9;
     for (const sx of [-1, 1]) { const t = new THREE.Group(); t.position.set(sx * 1.0, 0, 0); t.add(box(0.9, 1.3, 3, dk, 0, 0.65, 0)); t.add(box(1.0, 0.3, 3.2, mat(0x151515), 0, 0.15, 0)); t.add(box(0.6, 0.8, 1.6, pt, 0, 1.4, 0)); L.add(t); M.legs.push(t); }
     L.add(box(1.6, 0.6, 1.2, mid, 0, 1.7, 0));
@@ -72,6 +89,7 @@ function buildMech(cfg) {
   if (core === 'reactor') { for (const sx of [-0.5, 0.5]) { const t = cyl(0.35, 0.35, 1.5, mid, 10); t.position.set(sx, 0.4, 1.2); C.add(t); C.add(box(0.15, 1.2, 0.15, glow(0x6ff6ff), sx, 0.4, 1.58)); } }
   if (core === 'bulwark') { C.add(box(cw + 0.3, 0.3, 2.3, dk, 0, 1.25, 0)); C.add(box(0.3, ch, 2.2, dk, cw / 2 + 0.1, 0.3, 0)); C.add(box(0.3, ch, 2.2, dk, -cw / 2 - 0.1, 0.3, 0)); }
   if (core === 'overclock') { for (let i = 0; i < 4; i++) { const f = box(0.1, 0.8, 1, mid, -0.45 + i * 0.3, 1.4, 0.4); C.add(f); } C.add(box(1.2, 0.1, 0.1, glow(0x7dff6a), 0, 0.9, 1.02)); }
+  if (core === 'patch') { C.add(box(0.9, 0.9, 0.5, mid, 0, 0.5, 1.2)); C.add(box(0.6, 0.18, 0.1, glow(0x7dff6a), 0, 0.5, 1.47)); C.add(box(0.18, 0.6, 0.1, glow(0x7dff6a), 0, 0.5, 1.47)); for (const sx of [-0.75, 0.75]) C.add(box(0.12, 0.7, 0.12, dk, sx, 1.4, 0.3)); }
   if (core === 'magnet') { const r = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.16, 8, 20), mat(0xb03030, { metalness: 0.8 })); r.position.set(0, 0.5, 1.15); C.add(r); C.add(box(0.5, 0.5, 0.3, glow(0x9fd0ff), 0, 0.5, 1.15)); }
   tagMesh(C, 'core');
   // visor slit and hazard trim
@@ -114,6 +132,7 @@ function animMech(M, dt, speed, t) {
   M.phase += dt * speed * 0.9;
   const a = Math.min(speed / 8, 1) * 0.55, ph = M.phase;
   if (M.cfg.legs === 'tread') { M.body.position.y = Math.sin(t * 30) * 0.02 * Math.min(speed, 1); }
+  else if (M.cfg.legs === 'hover') { M.body.position.y = 0.25 + Math.sin(t * 2.6) * 0.1; M.body.rotation.x = -Math.min(speed / 14, 1) * 0.08; }
   else {
     M.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + i * Math.PI) * a; });
     M.body.position.y = Math.abs(Math.cos(ph)) * 0.18 * Math.min(speed / 6, 1);
@@ -125,7 +144,7 @@ function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.
 // first-person arm on the camera rig
 function fpArm(id, side, paint) {
   const g = new THREE.Group(); if (!id) return g;
-  const w = weaponModel(id, 0x3e4146); g.add(w); w.add(box(0.12, 0.72, 0.5, mat(paint), side === 'la' ? 0.36 : -0.36, 0, 0.2));
+  const w = weaponModel(id, 0x3e4146); g.add(w); w.add(box(0.12, 0.72, 0.5, mat(paint), side === 'la' ? 0.36 : -0.36, 0, 0.2)); g.userData.plate = w.userData.plate;
   g.scale.setScalar(0.8); g.position.set(side === 'la' ? -1.5 : 1.5, -1.3, -3.3); g.rotation.set(0.1, side === 'la' ? -0.1 : 0.1, 0);
   g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.renderOrder = 2; } });
   return g;
