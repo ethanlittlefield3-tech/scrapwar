@@ -63,8 +63,10 @@ function rdMsg(from, m) {
   if (m.t === 'ds') {
     const s = m.s; if (!Array.isArray(s) || s.length < 5 || !s.slice(0, 5).every(Number.isFinite)) return;
     let x = clamp(s[0], -ARENA + 1, ARENA - 1), y = clamp(s[1], 0.3, RD.CEIL), z = clamp(s[2], -ARENA + 1, ARENA - 1); const dd = Math.hypot(x - d.x, y - d.y, z - d.z);
-    if (dd > 12) { const k = 12 / dd; x = d.x + (x - d.x) * k; y = d.y + (y - d.y) * k; z = d.z + (z - d.z) * k; } // no teleporting
-    if (!pointSolid(x, y, z)) { d.x = x; d.y = y; d.z = z; }
+    if (!pointSolid(x, y, z)) { // never inside a wall, and no faster than a drone flies (after a lag spike it catches up in steps)
+      if (dd > 12) { const k = 12 / dd, cx = d.x + (x - d.x) * k, cy = d.y + (y - d.y) * k, cz = d.z + (z - d.z) * k; if (!pointSolid(cx, cy, cz)) { x = cx; y = cy; z = cz; } }
+      d.x = x; d.y = y; d.z = z;
+    }
     d.yaw = s[3] % 7; d.pitch = clamp(s[4], -1.5, 1.5);
     d.beam = typeof m.b === 'string' && m.b !== from && H.pl.has(m.b) ? m.b : 0;
   } else if (m.t === 'dmk') {
@@ -133,7 +135,8 @@ function rdStep(dt) {
   return true;
 }
 // move with the world: boxes and walls push it out, floors and roofs hold it up, the yard's edge and the ceiling hold it in
-function rdMove(dt) {
+function rdMove(dt) { const n = clamp(Math.ceil(Math.hypot(RDL.vx, RDL.vy, RDL.vz) * dt / 0.3), 1, 8); for (let i = 0; i < n; i++) rdMove1(dt / n); } // short steps, so it never slips through a thin wall
+function rdMove1(dt) {
   const L = RDL, ox = L.x, oy = L.y, oz = L.z; let x = L.x + L.vx * dt, y = L.y + L.vy * dt, z = L.z + L.vz * dt;
   y = Math.min(y, RD.CEIL); if (y >= RD.CEIL) L.vy = Math.min(L.vy, 0);
   [x, z] = pushOut(x, z, RD.R, y - 0.5, 1.0);
@@ -234,7 +237,7 @@ function rdModel(col) {
   for (const m of [m1, m2, m3]) { m.castShadow = m !== m3; g.add(m); } g.scale.setScalar(1.15); return g;
 }
 const RDBG = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); RDBG.translate(0, 0.5, 0); RDBG.rotateX(Math.PI / 2);
-function rdBeamMesh() { const m = new THREE.Mesh(RDBG, new THREE.MeshBasicMaterial({ color: lin(0x7dffd0).multiplyScalar(2.2), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.raycast = () => { }; R.scene.add(m); return m; }
+function rdBeamMesh() { const m = new THREE.Mesh(RDBG, new THREE.MeshBasicMaterial({ color: lin(0x5dffc0).multiplyScalar(1.3), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.raycast = () => { }; R.scene.add(m); return m; }
 function rdBeamAt(m, ax, ay, az, bx, by, bz, w) {
   const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 0.01; m.visible = true; m.position.set(ax, ay, az); m.lookAt(bx, by, bz);
   m.scale.set(w, w, L); m.material.opacity = 0.45 + 0.3 * Math.sin(G.t * 30);
@@ -251,7 +254,7 @@ function rdView(dt) {
     const fly = mine && rdFlying(); V.g.visible = !fly; V.g.position.set(V.x, V.y + Math.sin(G.t * 3 + V.x) * 0.08, V.z); V.g.rotation.set(0, V.yaw, Math.sin(G.t * 1.7 + V.z) * 0.06);
     // the beam: from under the drone (under your view when it is yours) to the crewmate's chest
     const T = S.on ? (S.on === NET.myId ? me : G.rv.get(S.on)) : null;
-    if (T && !(S.on === NET.myId && me.dead)) { const ty = T.y + (T.down ? 1.4 : 2.5), ox = fly ? V.x - Math.sin(V.yaw) * 0.8 : V.x, oz = fly ? V.z - Math.cos(V.yaw) * 0.8 : V.z; rdBeamAt(V.beam, ox, V.y - (fly ? 0.7 : 0.3), oz, T.x, ty, T.z, fly ? 0.06 : 0.09); if ((V.hum -= dt) <= 0) { V.hum = 0.45; sfxAt('supchg', V.x, V.z, 0.25); } }
+    if (T && !(S.on === NET.myId && me.dead)) { const ty = T.y + (T.down ? 1.4 : 2.5), sy = Math.sin(V.yaw), cy = Math.cos(V.yaw), ox = fly ? V.x - sy * 1.1 + cy * 0.55 : V.x, oz = fly ? V.z - cy * 1.1 - sy * 0.55 : V.z; rdBeamAt(V.beam, ox, V.y - (fly ? 0.55 : 0.3), oz, T.x, ty, T.z, fly ? 0.035 : 0.09); if ((V.hum -= dt) <= 0) { V.hum = 0.45; sfxAt('supchg', V.x, V.z, 0.25); } }
     else V.beam.visible = false;
     // the tag: name and DRONE, with its hull
     v3.set(V.x, V.y + 1.1, V.z).project(R.cam); const show = !fly && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1; V.tag.style.display = show ? '' : 'none';

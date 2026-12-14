@@ -120,7 +120,7 @@ function dftClient(m) {
   const was = DFT.mine, fresh = DFT.n !== m.n || DFT.i !== m.i || DFT.st !== m.st;
   Object.assign(DFT, { n: m.n, st: m.st, cards: m.c, k: m.k, sd: Array.isArray(m.sd) ? m.sd : [], o: m.o, nm: Array.isArray(m.nm) ? m.nm : [], i: m.i | 0, end: G.t + clamp(+m.d || 0, 0, 30), left: Array.isArray(m.left) ? m.left : [], sig: '' });
   DFT.mine = DFT.st === 'pick' && DFT.o[DFT.i] === NET.myId && !!me && !me.dead;
-  if (fresh) { DFT.side = {}; DFT.sel = -1; DFT.no = ''; }
+  if (fresh) { DFT.side = {}; DFT.sel = -1; DFT.armed = -1; DFT.no = ''; }
   if (DFT.mine && !was) {
     const best = DFT.cards.findIndex((C, i) => !DFT.k[i] && !dftWhy(C, i)); DFT.sel = best >= 0 ? best : DFT.cards.findIndex((C, i) => !DFT.k[i]);
     sfx('ready'); padRumble(0.3, 0.3, 120);
@@ -189,6 +189,7 @@ const DFT_CSS = `
 #dft .ft .hint{margin-left:auto;color:#fff}#dft .ft kbd{font:inherit;color:var(--hz);font-weight:700}#dft .ft kbd.gp{color:#fff}#dft .ft kbd.gp.gy{color:#1a1306}
 #dft .no{color:#ff7a6a;font-weight:700}
 body.dfton #prompt,body.dfton #wtip{display:none!important}
+#dft{pointer-events:none}body.dftme #dft{pointer-events:auto}
 body.touchon #dft{left:8px;right:calc(128px*var(--tk,1));top:calc(72px*var(--tk,1));width:auto;transform:none;padding:6px 8px 7px}
 body.touchon #dft .go button{min-height:42px;font-size:12.5px}body.touchon #dft .cd{min-height:0}
 body.touchon.dftme #tb_use,body.touchon.dftme #tb_swap,body.touchon.dftme #tb_cam{display:none!important}
@@ -239,7 +240,7 @@ addEventListener('keydown', e => {
   if (!DFT.mine || G.mode !== 'game' || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) || pauseShown()) return;
   const pad = !e.isTrusted && PAD.act; if (!e.isTrusted && !pad) return; // the touch buttons stay what they are
   const dg = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); let used = true;
-  if (dg && !pad) { const i = +dg[1] - 1; if (i === DFT.sel) dftTake(); else dftSelect(i); }
+  if (dg && !pad) { const i = +dg[1] - 1; if (i === DFT.sel && DFT.armed === i) dftTake(); else { dftSelect(i); DFT.armed = i; } } // a number picks a card, the same number again takes it
   else if (pad) { if (e.code === 'KeyG') dftMove(-1); else if (e.code === 'KeyZ') dftMove(1); else if (e.code === 'Space' || e.code === 'KeyE') dftTake(); else if (e.code === 'KeyQ') dftFlip(); else used = false; }
   else if (e.code === 'ArrowLeft') dftMove(-1); else if (e.code === 'ArrowRight') dftMove(1); else if (e.code === 'KeyG') dftFlip(); else if (e.code === 'Enter' || e.code === 'KeyE') dftTake(); else used = false;
   if (used) { e.stopImmediatePropagation(); e.preventDefault(); }
