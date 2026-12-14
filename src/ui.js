@@ -651,7 +651,7 @@ const TSTEPS = [
   { t: () => `Hold ${keyGlyph('use')} on the glowing part to bolt it on`, s: 'A new part fully repairs that limb', go: (T, me) => { const p = Object.keys(PARTS.arm).find(k => !PARTS.arm[k].sup && k !== me.la && k !== me.ra && k !== 'shield'), [x, z] = tutAhead(7), K = p && spawnPickup('arm', p, x, z); if (K) tutMark('part', K.x, 0, K.z); }, ok: (T, me) => loKey(me) !== T.lo },
   { t: () => `${keyGlyph('vent')} Vent your heat`, s: 'Firing builds heat. Too much locks your arms', go: (T, me) => { me.heat = Math.max(me.heat, PARTS.core[me.core].heatCap * 0.7); }, ok: (T, me) => me.ventT > G.t },
   { t: () => `${keyGlyph('od')} Overdrive is charged: use it`, s: 'Hits fill it. No heat, faster fire, half damage taken', go: (T, me) => { me.ult = 100; }, ok: (T, me) => me.od > 0 },
-  { t: () => `Hold ${keyGlyph('use')} at the marked console`, s: 'Consoles turn the yard\'s hazards on your enemies', go: (T, me) => { const c = CONSOLES.filter(c => c.cd <= 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] || CONSOLES[0]; tutMark('hz', c.x, 0, c.z); }, ok: () => CONSOLES.some(c => c.cd > c.max - 4) },
+  { t: () => `Hold ${keyGlyph('use')} at the marked console`, s: 'Consoles turn the yard\'s hazards on your enemies', go: (T, me) => { const c = CONSOLES.filter(c => c.cd <= 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] || CONSOLES[0]; tutMark('hz', c.x, 0, c.z); }, ok: () => CONSOLES.some(c => c.cd > 0 && c.cd > c.max - 4) },
 ];
 function tutStart(hold) {
   Object.assign(TUT, { on: true, hold, i: 0, okT: 0 }); $('tut').classList.remove('hide'); $('bSkipTut').classList.remove('hide');
