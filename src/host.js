@@ -68,11 +68,13 @@ function vsKill(p, sup) {
   // the victim drops one of their parts for the hunters: a super weapon they carried (with the shots left in it), or else a copy of a stock part
   if (!dropSup(p, sup)) { const o = pick([['arm', p.la], ['arm', p.ra], ['legs', p.legs], ['core', p.core]].filter(x => x[1] && !isSup(x[1]))); if (o) spawnPickup(o[0], o[1], p.x, p.z); }
   // a dethroned Titan leaves its fist behind
-  if (wasTitan) { const a = rnd(6.283); supDrop('fist', p.x + Math.cos(a) * 3.5, p.z + Math.sin(a) * 3.5, `<b>${esc(p.name)}</b> was dethroned and dropped the <b>Titan Fist</b>`); }
+  if (wasTitan && ![...H.pl.values()].some(q => q.id !== p.id && (q.la === 'fist' || q.ra === 'fist'))) { const a = rnd(6.283); supDrop('fist', p.x + Math.cos(a) * 3.5, p.z + Math.sin(a) * 3.5, `<b>${esc(p.name)}</b> was dethroned and dropped the <b>Titan Fist</b>`); }
   const s = {}; for (const id of H.pl.keys()) s[id] = stat(id).kills; emitAll({ t: 'score', s });
 }
 // super weapon drops: one beacon pickup, a banner for everyone and a line in the feed
 function supDrop(id, x, z, txt, ammo) {
+  // only one Titan Fist at a time: a second one tops up the one already lying there
+  if (id === 'fist') { const old = [...H.pk.values()].find(K => K.part === 'fist'); if (old) { ammo = Math.max(old.ammo || 0, ammo || PARTS.arm.fist.ammo); x = old.x; z = old.z; H.pk.delete(old.id); emitAll({ t: 'pk-', id: old.id }); } }
   const K = spawnPickup('arm', id, x, z, ammo); if (!K) return null;
   emitAll({ t: 'supdrop', part: id, x: Math.round(K.x), z: Math.round(K.z), where: whereName(K.x, K.z) }); if (txt) feed2(txt);
   return K;
@@ -134,7 +136,7 @@ function damageProp(id, dmg, by) {
 function explodeAt(x, y, z, rad, dmg, by, size = 1, wn = 'Explosion') {
   emitAll({ t: 'boom', x, y, z, s: size });
   const K = HZ.crane; if (K.carry && Math.hypot(x - K.x - Math.cos(K.ang) * K.r, y - K.hy, z - K.z - Math.sin(K.ang) * K.r) < rad + 2) craneDrop(H.pl.has(by) ? by : null);
-  for (const E of [...H.en.values()]) { const d = Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z); if (d < rad + 1.5 * E.s) { const f = 1 - d / (rad + 1.5 * E.s) * 0.6; damageEnemy(E, 'core', dmg * f, by, wn); const a = Math.atan2(E.x - x, E.z - z); E.kx += Math.sin(a) * 14 * f / E.s; E.kz += Math.cos(a) * 14 * f / E.s; } }
+  for (const E of [...H.en.values()]) { const d = Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z); if (d < rad + 1.5 * E.s) { const f = 1 - d / (rad + 1.5 * E.s) * 0.6; damageEnemy(E, 'core', dmg * f, by, wn); if (H.pl.has(by)) stat(by).dmg += dmg * f; const a = Math.atan2(E.x - x, E.z - z); E.kx += Math.sin(a) * 14 * f / E.s; E.kz += Math.cos(a) * 14 * f / E.s; } }
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
   for (const p of H.pl.values()) { if (p.down) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = wn; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.35 : 0.7), 'core', x, z); } }
 }
