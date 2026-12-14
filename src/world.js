@@ -180,8 +180,8 @@ function buildArena(seed) {
   for (const [x, z] of [[-36, -36], [36, -36], [-36, 36], [36, 36]]) {
     sadd(cyl(0.2, 0.25, 10, dark).translateX(x).translateY(5).translateZ(z));
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), glow(0xffd28a)); b.position.set(x, 10, z); sadd(b);
-    if (QCUR === 'high') { const l = new THREE.PointLight(0xffb060, 1.1, 30, 2); l.position.set(x, 9.5, z); S.add(l); }
-    else { const pool = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: lin(0x6a4020), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.06, z); S.add(pool); }
+    const l = new THREE.PointLight(0xffb060, 1.1, 30, 2); l.position.set(x, 9.5, z); l.userData.qhi = 1; l.visible = QCUR === 'high'; S.add(l);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: lin(0x6a4020), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.06, z); pool.userData.qlo = 1; pool.visible = QCUR !== 'high'; S.add(pool);
     const h = halo(0xffc070, 7, 0.5); h.position.set(x, 10, z); S.add(h);
   }
   buildDistrict(S, r);
@@ -276,7 +276,7 @@ function buildHazards(S) {
     const w = x1 - x0, d = z1 - z0, x = P.x + (x0 + x1) / 2, z = P.z + (z0 + z1) / 2; sadd(box(w, 0.7, d, rimM, x, 0.35, z), 1); addCol(x, z, w, d, 0, 0.7);
   }
   for (const [x, z] of [[-1, -1], [1, 1], [-1, 1]]) { const h = halo(0xff7a20, 16, 0.35); h.position.set(P.x + x * P.w / 4, 1.2, P.z + z * P.d / 5); S.add(h); }
-  V.pitLight = null; if (QCUR === 'high') { const l = new THREE.PointLight(0xff6a20, 1.8, 34, 2); l.position.set(P.x, 3, P.z); S.add(l); V.pitLight = l; }
+  V.pitLight = null; { const l = new THREE.PointLight(0xff6a20, 1.8, 34, 2); l.position.set(P.x, 3, P.z); l.userData.qhi = 1; l.visible = QCUR === 'high'; S.add(l); V.pitLight = l; }
 }
 
 // ground height under x,z for something whose feet are at y

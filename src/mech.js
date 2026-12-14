@@ -27,7 +27,7 @@ function bake(g, keep) {
     rel.identity(); for (let o = m; o !== g; o = o.parent) { o.updateMatrix(); rel.premultiply(o.matrix); }
     const z = m.userData.zone, kind = bakeKind(m.material), k = kind + '|' + (z || ''); let e = groups.get(k);
     if (!e) groups.set(k, e = { list: [], kind, zone: z, cast: false, recv: false });
-    e.list.push({ geometry: m.geometry, matrix: rel.clone(), m }); e.cast = e.cast || m.castShadow; e.recv = e.recv || m.receiveShadow;
+    e.list.push({ geometry: m.geometry, matrix: rel.clone(), m }); e.cast = e.cast || m.castShadow; e.csr = Math.max(e.csr || 0, m.castShadow ? (m.userData.csr || 9) : 0); e.recv = e.recv || m.receiveShadow;
   };
   walk(g);
   for (const e of groups.values()) {
@@ -39,7 +39,7 @@ function bake(g, keep) {
       for (const it of e.list) { const M = it.m.material, c = it.m.geometry.attributes.position.count, ei = M.emissiveIntensity ?? 0; for (let i = o; i < o + c; i++) { col[i * 3] = M.color.r; col[i * 3 + 1] = M.color.g; col[i * 3 + 2] = M.color.b; if (e.kind === 'lit') { rm[i * 2] = M.roughness; rm[i * 2 + 1] = M.metalness; em[i * 3] = M.emissive.r * ei; em[i * 3 + 1] = M.emissive.g * ei; em[i * 3 + 2] = M.emissive.b * ei; } } o += c; }
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (e.kind === 'lit') { geo.setAttribute('aRM', new THREE.BufferAttribute(rm, 2)); geo.setAttribute('aEm', new THREE.BufferAttribute(em, 3)); }
     }
-    const me = new THREE.Mesh(geo, v ? vMat(e.kind === 'lit') : e.list[0].m.material); me.castShadow = e.cast; me.receiveShadow = e.recv; me.matrixAutoUpdate = false; if (e.zone !== undefined) me.userData.zone = e.zone; g.add(me);
+    const me = new THREE.Mesh(geo, v ? vMat(e.kind === 'lit') : e.list[0].m.material); me.castShadow = e.cast; if (e.cast) me.userData.csr = e.csr; me.receiveShadow = e.recv; me.matrixAutoUpdate = false; if (e.zone !== undefined) me.userData.zone = e.zone; g.add(me);
   }
   // groups left empty go; the ones still holding something stay put relative to g
   for (let i = subs.length - 1; i >= 0; i--) { const o = subs[i]; if (!o.children.length) o.parent.remove(o); else { o.updateMatrix(); o.matrixAutoUpdate = false; } }
@@ -209,9 +209,10 @@ function animMech(M, dt, speed, t) {
   }
   if (M.core) M.core.rotation.z = Math.sin(ph) * 0.03 * Math.min(speed / 6, 1);
 }
+function casterCut() { return QCUR === 'high' ? 0.5 : 0.85; }
 function bigCaster(m, s) {
   if (m.material && m.material.isMeshBasicMaterial) return false; const g = m.geometry; if (!g) return false; if (!g.boundingSphere) g.computeBoundingSphere();
-  const k = Math.max(m.scale.x, m.scale.y, m.scale.z) * s; return g.boundingSphere.radius * k > (QCUR === 'high' ? 0.5 : 0.85);
+  const k = Math.max(m.scale.x, m.scale.y, m.scale.z) * s; m.userData.csr = g.boundingSphere.radius * k; return m.userData.csr > casterCut();
 }
 function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); }
 

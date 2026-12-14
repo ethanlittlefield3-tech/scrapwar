@@ -328,12 +328,14 @@ function wireInput() {
 
 // ---------- main loop ----------
 let last = performance.now(), qT = 0, qN = 0, lowQ = false;
+let qDown = false, qUp = 0; // auto starts on Medium, moves up to High once if a match runs smoothly, and only ever steps down after that
 function autoQuality(dt) {
   qT += dt; qN++;
-  if (qT > 4) { const fps = qN / qT; qT = 0; qN = 0; if ((CFG.q || 'auto') === 'auto' && fps < 42 && QCUR !== 'low') applyQuality(QCUR === 'high' ? 'med' : 'low'); }
+  if (qT > 4) { const fps = qN / qT; qT = 0; qN = 0; if ((CFG.q || 'auto') !== 'auto') return; if (fps < 42 && QCUR !== 'low') { qDown = true; qUp = 0; applyQuality(QCUR === 'high' ? 'med' : 'low'); } else if (!qDown && QCUR === 'med' && G.mode === 'game' && fps > 57) { if (++qUp >= 3) applyQuality('high'); } else qUp = 0; }
 }
 function applyQuality(level) {
-  const q = QL[level]; QCUR = level; if (!R.r) return; const shChanged = R.r.shadowMap.enabled !== q.sh;
+  const q = QL[level], hiChanged = (QCUR === 'high') !== (level === 'high'); QCUR = level; if (!R.r) return; const shChanged = R.r.shadowMap.enabled !== q.sh || hiChanged;
+  if (R.scene) { const cut = casterCut(); R.scene.traverse(o => { if (o.userData.qhi) o.visible = level === 'high'; if (o.userData.qlo) o.visible = level !== 'high'; if (o.isMesh && o.userData.csr !== undefined) o.castShadow = o.userData.csr > cut; }); }
   R.r.setPixelRatio(Math.min(devicePixelRatio, q.pr)); R.r.shadowMap.enabled = q.sh;
   if (R.sun) { R.sun.castShadow = q.sh; R.sun.shadow.mapSize.set(q.map, q.map); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; } }
   if (shChanged) for (const S of [R.scene, MENU.scene]) if (S) S.traverse(o => { if (o.material) o.material.needsUpdate = true; });
@@ -382,7 +384,7 @@ function boot() {
   splash(); bgTicker();
   NET.onClientMsg = onClient; NET.onMsg = hostMsg;
   wireMenu(); wireInput();
-  try { initRenderer(); menuInit(); applyQuality(!CFG.q || CFG.q === 'auto' ? 'high' : CFG.q); }
+  try { initRenderer(); menuInit(); applyQuality(!CFG.q || CFG.q === 'auto' ? 'med' : CFG.q); }
   catch (e) { $('panel').insertAdjacentHTML('afterbegin', '<p style="background:#5a1a10;padding:10px;border-radius:6px">This browser could not start 3D graphics (WebGL). Try Chrome or Edge, and turn on hardware acceleration in its settings.</p>'); $('bSolo').disabled = $('bHost').disabled = $('bJoin').disabled = true; return; }
   renderGarage();
   requestAnimationFrame(frame);
