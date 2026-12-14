@@ -56,13 +56,16 @@ try {
   const started = await Promise.all(all.map(p => waitFor(p, () => G.mode === 'game' && !!G.me)));
   ok('Start match puts every pilot in the match', started.every(Boolean), started.map(Number).join(''));
 
-  // a friend walks forward and the host sees it
+  // a friend holds W until they have walked 1.5 m (frame-rate independent), and the host sees it
   const f1 = friends[0], f1id = await ev(f1, () => NET.myId);
   const seen = () => ev(host, id => { const p = H.pl.get(id); return p ? [p.x, p.z] : null; }, f1id);
-  await f1.waitForTimeout(1500); const before = await seen();
-  await f1.bringToFront(); await f1.keyboard.down('KeyW'); await f1.waitForTimeout(2500); await f1.keyboard.up('KeyW'); await f1.waitForTimeout(800);
-  const after = await seen(); const moved = before && after ? Math.hypot(after[0] - before[0], after[1] - before[1]) : 0;
-  ok('A friend walks and the host sees them move', moved > 0.5, moved.toFixed(2) + ' m');
+  await f1.bringToFront(); await f1.waitForTimeout(1000); const before = await seen(), own0 = await ev(f1, () => [G.me.x, G.me.z]);
+  await f1.keyboard.down('KeyW');
+  const walked = await waitFor(f1, o => Math.hypot(G.me.x - o[0], G.me.z - o[1]) > 1.5, own0);
+  await f1.keyboard.up('KeyW');
+  const hostSaw = await waitFor(host, ([id, b]) => { const p = H.pl.get(id); return p && b && Math.hypot(p.x - b[0], p.z - b[1]) > 1; }, [f1id, before]);
+  const after = await seen(), moved = before && after ? Math.hypot(after[0] - before[0], after[1] - before[1]) : 0;
+  ok('A friend walks with W and the host sees them move', walked && hostSaw, `${moved.toFixed(2)} m; walked ${walked}; fps-limited game time ${(await ev(f1, () => G.t)).toFixed(1)} s`);
 
   // headless draws ~5 fps and game time is capped per frame, so skip the 7 s countdown instead of waiting it out
   await host.bringToFront(); await ev(host, () => { if (G.wstate === 'pre') G.wtimer = 0.1; });
