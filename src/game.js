@@ -48,9 +48,9 @@ function updateMe(dt) {
   me.yaw += G.kTr * 2.3 * dt; me.pitch = clamp(me.pitch + G.kTp * 1.6 * dt, -1.1, 1.1);
   const busy = me.down || (G.hold && G.hold.kind === 'scav');
   const legsOk = me.hp.legs > 0;
-  let f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0);
+  let f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + (G.padF || 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + (G.padS || 0); // the pad's left stick is analog (pad.js)
   if (busy) f = s = 0;
-  const n = Math.hypot(f, s) || 1; f /= n; s /= n;
+  const n = Math.max(1, Math.hypot(f, s)); f /= n; s /= n;
   const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
   let sp = L.speed * (G.titan === me.id && G.titanMode ? 0.8 : 1) * (legsOk ? 1 : 0.5) * (me.od > 0 ? 1.2 : 1) * (me.held ? 0.85 : 1) * (me.shieldUp ? 0.72 : 1);
   // boost
@@ -204,7 +204,7 @@ function fireArm(side) {
     }
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
-      let best = null, bd = 0.04;
+      let best = null, bd = PAD.act ? 0.055 : 0.04; // a little wider on a controller
       const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
       for (const E of cands) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
@@ -322,14 +322,14 @@ function updateInteract(dt) {
       if (h.t >= h.need) { if (h.kind === 'scav') toHost({ t: 'scav', id: h.id, slot: h.slot }); else if (h.kind === 'open') toHost({ t: 'open', id: h.id }); else toHost({ t: 'rev', id: h.id }); G.hold = null; }
     }
   }
-  if (!it) { if (!G.locked) { pr.classList.remove('hide'); const t = 'Click the screen to aim with the mouse'; if ($('ptx')._h !== t) { $('ptx').innerHTML = t; $('ptx')._h = t; } $('prog').style.display = 'none'; } else pr.classList.add('hide'); return; }
+  if (!it) { if (!G.locked && !PAD.act) { pr.classList.remove('hide'); const t = 'Click the screen to aim with the mouse'; if ($('ptx')._h !== t) { $('ptx').innerHTML = t; $('ptx')._h = t; } $('prog').style.display = 'none'; } else pr.classList.add('hide'); return; }
   pr.classList.remove('hide');
   let txt = '';
-  if (it.kind === 'rev') txt = `Hold <kbd>E</kbd> to reboot ${esc(it.name)}`;
-  if (it.kind === 'scav') { const slot = SLOTKIND[it.slot] === 'arm' ? armForPart() : it.slot; it.slot2 = slot; txt = `Hold <kbd>E</kbd> to bolt on ${esc(partName(it.slot, it.part))} <small>(${{ la: 'left arm', ra: 'right arm', legs: 'legs', core: 'core' }[slot]}, full repair)</small>`; }
-  if (it.kind === 'open') txt = `Hold <kbd>E</kbd> to crack open the airdrop <small>(rare parts and a repair kit)</small>`;
-  if (it.kind === 'throw') txt = `<kbd>Click</kbd> or <kbd>E</kbd> to throw · <kbd>Right-click</kbd> to drop`;
-  if (it.kind === 'grab') txt = `<kbd>E</kbd> to pick up the ${it.type} as a shield`;
+  if (it.kind === 'rev') txt = `Hold ${keyGlyph('use')} to reboot ${esc(it.name)}`;
+  if (it.kind === 'scav') { const slot = SLOTKIND[it.slot] === 'arm' ? armForPart() : it.slot; it.slot2 = slot; txt = `Hold ${keyGlyph('use')} to bolt on ${esc(partName(it.slot, it.part))} <small>(${{ la: 'left arm', ra: 'right arm', legs: 'legs', core: 'core' }[slot]}, full repair)</small>`; }
+  if (it.kind === 'open') txt = `Hold ${keyGlyph('use')} to crack open the airdrop <small>(rare parts and a repair kit)</small>`;
+  if (it.kind === 'throw') txt = `${keyGlyph('click')} or ${keyGlyph('use')} to throw · ${keyGlyph('drop')} to drop`;
+  if (it.kind === 'grab') txt = `${keyGlyph('use')} to pick up the ${it.type} as a shield`;
   if ($('ptx')._h !== txt) { $('ptx').innerHTML = txt; $('ptx')._h = txt; }
   $('prog').style.display = G.hold ? '' : 'none';
 }
@@ -426,7 +426,7 @@ function spectate(dt) {
   if (!v) { const t = 'SCRAPPED<small>No one left standing</small>'; if (d._h !== t) { d.innerHTML = t; d._h = t; } return false; }
   v.M.root.visible = false;
   R.cam.rotation.order = 'YXZ'; R.cam.rotation.set(v.pitch || 0, v.yaw, 0); R.cam.position.set(v.x, v.y + eyeY(v.info || { legs: 'strider' }), v.z);
-  const t = `SCRAPPED<small>Watching ${esc(v.name)} · click to switch</small>`; if (d._h !== t) { d.innerHTML = t; d._h = t; }
+  const t = `SCRAPPED<small>Watching ${esc(v.name)} · ${keyGlyph('next')} to switch</small>`; if (d._h !== t) { d.innerHTML = t; d._h = t; }
   for (const s of ['la', 'ra']) if (G.fpArms[s]) G.fpArms[s].visible = false;
   return true;
 }

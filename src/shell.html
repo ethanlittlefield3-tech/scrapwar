@@ -165,6 +165,19 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
 #awards small{color:var(--dim)}
 @media (max-width:760px){#menu{grid-template-columns:1fr;grid-template-rows:auto 1fr}#brand{padding:14px 16px}#brand p{display:none}#help{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---------- controller: Xbox-style glyphs, the menu focus ring, the connect toast ---------- */
+kbd.gp{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .3em;border-radius:1em;font:700 .78em/1 "Chakra Petch",system-ui,sans-serif;color:#fff;background:#2b2f35;border:1px solid #fff5;box-shadow:inset 0 -2px 0 #0006;vertical-align:.08em;white-space:nowrap}
+kbd.gp.ga{background:#3f9a2a;color:#fff}kbd.gp.gb{background:#c8322a;color:#fff}kbd.gp.gx{background:#2f6fd0;color:#fff}kbd.gp.gy{background:#d9a614;color:#1a1306}
+kbd.gp.gt{border-radius:5px;background:#3a3f46;color:#e8eef2;min-width:2em}
+#prompt kbd.gp,#help kbd.gp,#keys kbd.gp,#downed kbd.gp{color:#fff;font-weight:700}#prompt kbd.gp.gy,#help kbd.gp.gy,#keys kbd.gp.gy{color:#1a1306}
+#downed kbd,#fchint kbd{font:inherit;color:var(--hz)}
+.padfoc{outline:3px solid var(--hz)!important;outline-offset:3px;box-shadow:0 0 0 7px #ffc21a40!important;position:relative;z-index:1}
+#pause .box{max-height:calc(100% - 20px);overflow:auto}
+#padtoast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:30;background:#000d;border:1px solid var(--hz);color:var(--ink);padding:8px 14px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+#padtoast.on{opacity:1;transform:translate(-50%,0)}
+#padkeys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:14px;color:#d8cfc5;margin:8px 0 0}#padkeys dt{white-space:nowrap}#padkeys dd{margin:0}
+h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-spacing:.06em}
+@media (prefers-reduced-motion:reduce){#padtoast{transition:none}}
 </style>
 </head>
 <body>
@@ -190,10 +203,12 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
       <div class="row" id="paints"></div>
       <div class="row" id="decals" style="margin-top:8px"></div>
       <h2>SETTINGS</h2>
-      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label><span>Invert mouse Y</span><input type="checkbox" id="inv"></label><label><span>Field of view <small id="fovv"></small></span><input type="range" id="fov" min="60" max="100" step="1"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label><label>Graphics<select id="qual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label></div>
+      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label><span>Invert look Y</span><input type="checkbox" id="inv"></label><label>Stick speed<input type="range" id="psens" min="0.4" max="2.5" step="0.05"></label><label><span>Pad rumble</span><input type="checkbox" id="rumb"></label><label><span>Field of view <small id="fovv"></small></span><input type="range" id="fov" min="60" max="100" step="1"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label><label>Graphics<select id="qual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label></div>
       <button class="big alt" id="bFull">Fullscreen (F)</button>
       <h2>CONTROLS</h2>
       <dl id="keys"></dl>
+      <h3 class="sub">CONTROLLER</h3>
+      <dl id="padkeys"><dt><kbd class="gp gs">LS</kbd></dt><dd>Walk. Click it to sprint until you let go</dd><dt><kbd class="gp gs">RS</kbd></dt><dd>Aim. Slows a little over a target</dd><dt><kbd class="gp gt">LT</kbd> <kbd class="gp gt">RT</kbd></dt><dd>Fire left / right arm. Hold for a shield</dd><dt><kbd class="gp ga">A</kbd></dt><dd>Jump</dd><dt><kbd class="gp gt">RB</kbd></dt><dd>Leg boost</dd><dt><kbd class="gp gx">X</kbd></dt><dd>Grab, throw. Hold to bolt on, reboot or open</dd><dt><kbd class="gp gb">B</kbd></dt><dd>Shoulder bash</dd><dt><kbd class="gp gy">Y</kbd></dt><dd>Overdrive</dd><dt><kbd class="gp gt">LB</kbd></dt><dd>Heat vent</dd><dt><kbd class="gp gs">▼</kbd></dt><dd>Drop what you hold</dd><dt><kbd class="gp gs">▲</kbd></dt><dd>Free camera while scrapped</dd><dt><kbd class="gp gs">R3</kbd> <kbd class="gp gs">View</kbd></dt><dd>Horn / crew status</dd><dt><kbd class="gp gs">Menu</kbd></dt><dd>Pause and settings</dd><dt>Menus</dt><dd><kbd class="gp ga">A</kbd> pick · <kbd class="gp gb">B</kbd> back · <kbd class="gp gt">LB</kbd> <kbd class="gp gt">RB</kbd> class</dd></dl>
       <div id="play">
         <div class="two"><button class="big" id="bSolo">Play solo</button><button class="big" id="bHost">Host room</button></div>
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" id="code" maxlength="5" placeholder="Room code" autocomplete="off" style="text-transform:uppercase"><button class="big alt" id="bJoin" style="width:auto;margin:0;padding:10px 16px">Join</button></div>
@@ -257,7 +272,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   </div>
   <div id="hdir"></div>
   <div id="boss" class="hide"><b>JUGGERNAUT</b><div class="bar"><i id="bossbar"></i></div></div>
-  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p>The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Field of view <small id="fovv2"></small><input type="range" id="fov2" min="60" max="100" step="1"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="inv2" style="width:20px;height:20px;margin:0"> Invert mouse Y</label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
+  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p id="pmsg">The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Field of view <small id="fovv2"></small><input type="range" id="fov2" min="60" max="100" step="1"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="inv2" style="width:20px;height:20px;margin:0"> Invert look Y</label><label>Stick look speed <input type="range" id="psens2" min="0.4" max="2.5" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rumb2" style="width:20px;height:20px;margin:0"> Controller rumble</label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
   <div id="downed" class="hide"><div>SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small></div><p id="fchint" class="hide"></p></div>
   <div id="tab" class="hide"></div>
   <div id="boot"></div>

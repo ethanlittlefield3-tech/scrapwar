@@ -65,6 +65,28 @@ One big map: the gritty junkyard in the west and middle, and a clean district of
 | H / Tab | Horn / crew status |
 | Arrows, J, K | Keyboard-only aim and fire |
 
+### Controller
+
+An Xbox controller (or any pad the browser reports with the standard layout) works in the match and in every menu, alongside the mouse and keyboard. Plug it in or switch it on and press a button: the last device you touch wins, and every on-screen hint switches to the pad's buttons.
+
+| Button | Does |
+| --- | --- |
+| Left stick | Walk (analog). Click it to sprint until you let the stick go |
+| Right stick | Aim. Slows down a little over a target, speeds up when held at full tilt |
+| LT / RT | Fire the left / right arm (hold to raise a Riot Shield). While holding a prop, LT throws and RT drops |
+| A | Jump |
+| RB | Leg boost |
+| X | Pick up, throw. Hold to bolt on a part, reboot a crewmate or open an airdrop |
+| B | Shoulder bash |
+| Y | Overdrive |
+| LB | Emergency heat vent |
+| D-pad down | Drop what you hold |
+| D-pad up | Free camera while scrapped (RT steps to the next pilot or back) |
+| R3 / View | Horn / crew status |
+| Menu | Pause and settings |
+
+In menus the d-pad or left stick moves the highlight, A picks, B goes back (out of the pause screen or the lobby), LB / RB step through the classes, and left / right change a slider. Type a name or room code on the keyboard. Settings has stick speed and rumble on or off; invert look Y covers both the mouse and the stick. Rumble is short and light: heavy weapons, hits, nearby blasts and heavy footsteps.
+
 ## Tips
 
 - Shoot the glowing orange chest vent for triple damage.
