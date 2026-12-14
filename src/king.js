@@ -303,7 +303,7 @@ function kingOver(m) {
   const K = m.kg && typeof m.kg === 'object' ? m.kg : {}, num = v => Number.isFinite(+v) ? Math.round(+v) : 0, crewWin = !!m.win, mine = K.id && K.id === NET.myId, kn = esc(String(K.n || 'The King').slice(0, 14));
   $('otitle').textContent = crewWin ? 'CREW SURVIVES' : 'KING WINS'; $('otitle').style.color = crewWin ? 'var(--cy)' : KG_COL;
   stinger(mine ? (crewWin ? 'lose' : 'win') : crewWin ? 'win' : 'lose');
-  $('osub').textContent = crewWin ? `The crew held out ${num(K.min)} minutes against ${String(K.n || 'the King').slice(0, 14)}.` + (K.left ? ' The King left halfway; the yard ran itself.' : '') : K.why === 'empty' ? 'The crew left the yard.' : `${String(K.n || 'The King').slice(0, 14)} scrapped every crew mech at ${kgClock(num(K.t))}.`;
+  $('osub').textContent = crewWin ? `The crew held out ${num(K.min)} minutes against ${String(K.n || 'the King').slice(0, 14)}.` + (K.left ? ' The King left halfway; the yard ran itself.' : '') : K.why === 'empty' ? 'The crew left the yard.' : K.left ? `The yard scrapped every crew mech at ${kgClock(num(K.t))}, after ${String(K.n || 'the King').slice(0, 14)} left.` : `${String(K.n || 'The King').slice(0, 14)} scrapped every crew mech at ${kgClock(num(K.t))}.`;
   const kc = `<div class="kgover"><div class="kt">${KGI.crown}<span>THE KING</span><b>${kn}${mine ? ' (you)' : ''}</b></div><div class="kk"><span><b>${num(K.drop)}</b>mechs dropped</span><span><b>${num(K.dmg)}</b>damage to the crew</span><span><b>${num(K.downs)}</b>downs caused</span><span><b>${num(K.spent)}</b>scrap spent</span></div></div>`;
   $('awards').innerHTML = (m.aw || []).map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   const rows = Array.isArray(m.rows) ? m.rows : [], ids = Array.isArray(m.ids) ? m.ids : [], infoOf = i => { const id = ids[i]; return id === NET.myId ? G.me : id && G.rv.get(id) ? G.rv.get(id).info : null; }, pc = i => { const I = infoOf(i); return I ? paintCss(I.color) : '#8a8f96'; };
@@ -338,7 +338,7 @@ function kgBuildUi() {
 <div id="kgside"><canvas id="kgmap" width="200" height="200" aria-label="Map: tap to look there"></canvas><div class="kgbt"><button id="kgbCrew">CREW</button><button id="kgbMenu" aria-label="Menu">${typeof IC === 'object' && IC.menu ? IC.menu : 'MENU'}</button></div></div>
 <div id="kgtoast"></div>
 <div id="kgbot"><div id="kgtip"></div><div id="kgbar"><div id="kgbud"><small>SCRAP</small><b id="kgbn">0</b><span id="kgbr"></span><i class="bb"><u id="kgbf"></u></i><span id="kgcap"></span></div>
-<button id="kgel" class="kc"><kbd>E</kbd>${kgIcon('elite')}<b>Elite</b><span class="co">next drop ×${KG_EL}</span></button>
+<button id="kgel" class="kc"><kbd>E</kbd>${kgIcon('elite')}<b>Elite</b><span class="co"><i class="nd">next drop </i>×${KG_EL}</span></button>
 <div id="kgcards">${KCARDS.map((C, i) => `<button class="kc" data-i="${i}" title="${esc(C.n)}: ${esc(C.tip)}"><kbd>${C.k}</kbd>${kgIcon(C.id)}<b>${esc(C.n)}</b><span class="co">${C.cost}</span><i class="sw"></i><em class="cdn"></em></button>`).join('')}</div></div></div>`;
   $('hud').insertBefore(d, $('pause'));
   $('kgcards').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) kgPick(+b.dataset.i); });
@@ -588,11 +588,11 @@ body.kingon #banner{top:20%}
 #kg .kc.sel{border-color:${KG_COL};box-shadow:0 0 0 2px ${KG_COL},0 0 18px ${KG_COL}88;transform:translateY(-4px)}
 #kg .kc.poor .co{color:#ff5a4a}#kg .kc.poor .ic,#kg .kc.cd .ic{opacity:.45}
 #kg .kc.lock .cdn{font-size:calc(14px*var(--kk,1))}#kg .kc.elite{border-color:#ffd24a99}
-#kg #kgel{width:calc(64px*var(--kk,1))}#kg #kgel .ic{color:#888}#kg #kgel .co{font-size:10px;line-height:1.1;color:var(--dim);text-align:center}#kg #kgel .co::before{display:none}#kg #kgel.on{border-color:#ffd24a;box-shadow:0 0 0 2px #ffd24a,0 0 16px #ffd24a66}#kg #kgel.on .ic{color:#ffd24a}#kg #kgel.on .co{color:#ffd24a}
+#kg #kgel{width:calc(64px*var(--kk,1))}#kg #kgel .ic{color:#888}#kg #kgel .co{font-size:10px;line-height:1.1;color:var(--dim);text-align:center}#kg #kgel .co::before{display:none}#kg #kgel .co i{font-style:normal}#kg #kgel.on{border-color:#ffd24a;box-shadow:0 0 0 2px #ffd24a,0 0 16px #ffd24a66}#kg #kgel.on .ic{color:#ffd24a}#kg #kgel.on .co{color:#ffd24a}
 body.touchon #kg .kc kbd,body.touchon #kg #kgel kbd{display:none}
 @media (max-width:1060px){#kg{--kk:.86}#kgclk b{font-size:28px}}
-@media (max-width:900px),(max-height:560px){#kg{--kk:.74}#kgcrew{font-size:12px;min-width:160px;padding:5px 8px}#kgcrew .r u{width:44px}#kgclk{padding:2px 30px 4px}#kgclk b{font-size:24px}#kgclk em{font-size:11px}#kgtip{font-size:12px;margin-bottom:3px}}
-@media (max-height:430px){#kg{--kk:.68}#kgside{width:118px}.kgbt button{min-height:34px;padding:2px 8px}#kgcrew{max-width:190px}#kgcrew .r{padding:0}#kgclk small{font-size:10px}body.kingon #feed{width:min(300px,30vw);bottom:118px}#kg .kc b{font-size:9px}}
+@media (max-width:900px),(max-height:560px){#kg{--kk:.74}#kgcrew{font-size:12px;min-width:160px;padding:5px 8px}#kgcrew .r u{width:44px}#kgclk{padding:2px 30px 4px}#kgclk b{font-size:24px}#kgclk em{font-size:11px}#kgtip{font-size:12px;margin-bottom:3px}#kg #kgel .co .nd{display:none}}
+@media (max-height:430px){#kg{--kk:.68}#kgside{width:118px}.kgbt button{min-height:34px;padding:2px 8px}#kgcrew{max-width:190px}#kgcrew .r{padding:0}#kgclk small{font-size:10px}body.kingon #feed{width:min(300px,30vw);bottom:118px}#kg .kc b{font-size:8.5px;letter-spacing:-.02em}}
 @media (max-width:640px){#kg .kc b{display:none}#kg .kc .ic{margin-top:calc(10px*var(--kk,1))}}
 body.kgpad #kg .kc kbd{display:none}
 #lking .kgk{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#160f1c;border:1px solid ${KG_COL}66;border-left:3px solid ${KG_COL};border-radius:6px;margin:6px 0}
