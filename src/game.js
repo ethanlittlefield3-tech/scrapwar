@@ -197,8 +197,8 @@ function fireArm(side) {
       const wid = wkPick(r), hi = wid !== undefined ? { p: 'w' + wid } : hitInfo(r.object);
       if (hi.e !== undefined) {
         const k = hi.e + '|' + hi.zone; hits[k] = (hits[k] || 0) + P.dmg * (me.cls === 'sniper' && r.distance > 40 ? 1.2 : 1); hitE = true; any = true; if (hi.zone === 'vent') crit = true; if (!firstE && typeof hi.e === 'number') firstE = G.ev.get(hi.e);
-        sparks(r.point.x, r.point.y, r.point.z, 5, 7, hi.zone === 'vent' ? [1, 0.9, 0.2] : [1, 0.6, 0.3]);
-        if (P.pierce && ++pierced < 3) continue;
+        sparks(r.point.x, r.point.y, r.point.z, 5, 7, hi.zone === 'vent' ? [1, 0.9, 0.2] : hi.zone === 'shield' ? [0.4, 0.75, 1] : [1, 0.6, 0.3]); if (hi.zone === 'shield' && firstE) firstE.shHit = G.t + 0.12;
+        if (P.pierce && hi.zone !== 'shield' && ++pierced < 3) continue;
         end = r.point; break;
       }
       if (hi.p !== undefined) { const k = 'p' + hi.p; hits[k] = (hits[k] || 0) + P.dmg; any = true; sparks(r.point.x, r.point.y, r.point.z, 4, 6); end = r.point; if (wid !== undefined) wkShotMark(r, id === 'rail'); break; }
@@ -365,7 +365,7 @@ function onClient(m) {
     case 'lobby': G.roster = m.players; G.lobbyMode = m.mode; renderLobby(); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
-    case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k === 'pmortar') { if (!me || Math.hypot(m.x - me.x, m.z - me.z) > 6) { sfxAt('mortar', m.x, m.z, 1); smoke(m.x, m.y, m.z, 6, 2, 0.3, 1.5); flash(m.x, m.y, m.z, 4, 0.15, PARTS.arm.mortar.col); } } else if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
+    case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k === 'pmortar' || m.k === 'emortar') { if (!me || m.k === 'emortar' || Math.hypot(m.x - me.x, m.z - me.z) > 6) { sfxAt('mortar', m.x, m.z, 1); smoke(m.x, m.y, m.z, 6, 2, 0.3, 1.5); flash(m.x, m.y, m.z, 4, 0.15, PARTS.arm.mortar.col); } } else if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
     case 'px': { const v = G.jv.get(m.id); if (v) { R.scene.remove(v.m); G.jv.delete(m.id); } if (m.b) explosion(m.x, m.y, m.z, m.b); else sparks(m.x, m.y, m.z, 6, 6); break; }
     case 'tr': if (m.from !== NET.myId) { const a = m.a; if (m.k === 'j') supTrace(a, false); else if (m.k === 'f') { for (let i = 0; i < 14; i++) { const f = rnd(0.25, 1), L = Math.hypot(a[3] - a[0], a[4] - a[1], a[5] - a[2]) || 1, sp = rnd(13, 20); emit(i % 3 ? 0 : 1, a[0], a[1], a[2], (a[3] - a[0]) / L * sp + rnd(-2.5, 2.5), (a[4] - a[1]) / L * sp + rnd(-1, 2), (a[5] - a[2]) / L * sp + rnd(-2.5, 2.5), 1, rnd(0.35, 0.65), 0.1, rnd(0.4, 0.7) * f + 0.2, -2); } if (Math.random() < 0.6) sfxAt('flamer', a[0], a[2], 0.45); } else { tracer(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], 0.07); sfxAt('autocannon', a[0], a[2], 0.3); } } break;
     case 'boom': explosion(m.x, m.y, m.z, m.s); wallScorch(m.x, m.y, m.z, m.s); break;
@@ -381,9 +381,10 @@ function onClient(m) {
     case 'supdrop': supDropMsg(m); break;
     case 'ps': addPropView(m.p); break;
     case 'pd': { const P = G.pv.get(m.id); if (P && m.q) { R.scene.remove(P.m); G.pv.delete(m.id); smoke(P.x, P.y + 1, P.z, 6, 1, 0.2, 2); break; } if (P) { if (P.type === 'pillar') { for (let i = 0; i < 14; i++) debris(P.x + rnd(-1, 1), rnd(1, 8), P.z + rnd(-1, 1), 0x8a8580, rnd(0.6, 1.4)); dust(P.x, P.z, 20, 3); sfxAt('smash', P.x, P.z, 1); } else if (!PROPS[P.type].boom) { for (let i = 0; i < 6; i++) debris(P.x, P.y + 1, P.z, 0x6a4a2a, rnd(0.4, 0.9)); sfxAt('smash', P.x, P.z, 1); } R.scene.remove(P.m); G.pv.delete(m.id); if (P.col) { const i = COL.indexOf(P.col); if (i >= 0) COL.splice(i, 1); } if (me && me.held === m.id) me.held = null; } break; }
-    case 'dmg': if (me && m.to === NET.myId) takeDamage(m.a, m.z, m.x, m.zz); break;
+    case 'dmg': if (me && m.to === NET.myId) { takeDamage(m.a, m.z, m.x, m.zz); if (m.kb && !me.down) { me.vx += m.kb[0]; me.vz += m.kb[1]; me.vy = Math.max(me.vy, 4); me.ground = false; } } break;
+    case 'mwarn': case 'vwarn': case 'ewind': case 'shbrk': case 'shup': foeMsg(m); break;
     case 'rev': if (me && m.to === NET.myId && me.down && !me.dead) { me.down = false; me.revived = true; me.hp.core = me.max.core * 0.45; if (me.hp.legs <= 0) me.hp.legs = me.max.legs * 0.3; $('downed').classList.add('hide'); banner('REBOOTED', 'Back in the fight', 1.2); sfx('boot'); } break;
-    case 'wave': G.wave = m.n; G.wstate = m.st; if (m.st === 'fight') { banner('WAVE ' + m.n, m.n % 5 === 0 ? 'Juggernaut inbound' : m.n === 1 ? 'Hold the yard' : 'Incoming drop', 2.2); sfx('wave'); } else if (m.st === 'clear') { banner('WAVE CLEARED', 'Patched up 35%. Scavenge while you can', 2.4); if (me) repair(0.35); sfx('pickup'); } break;
+    case 'wave': G.wave = m.n; G.wstate = m.st; if (m.st === 'fight') { G.wev = m.ev || null; const EV = WEVENTS[m.ev]; banner('WAVE ' + m.n + (EV ? ': ' + EV[0] : ''), EV ? EV[1] : m.n % 5 === 0 ? 'Juggernaut inbound' : m.n === 1 ? 'Hold the yard' : 'Incoming drop', EV ? 3.2 : 2.2); sfx('wave'); if (EV) foeSfx('event'); } else if (m.st === 'clear') { banner('WAVE CLEARED', 'Patched up 35%. Scavenge while you can', 2.4); if (me) repair(0.35); sfx('pickup'); } break;
     case 'pinfo': updateRemoteInfo(m.p); break;
     case 'snd': if (m.n === 'horn') { const v = G.rv.get(m.from); sfxAt('horn', v ? v.x : 0, v ? v.z : 0, 1); } else if (m.n === 'ult') sfx('ult', 0.4); else if (m.n === 'throw') sfx('throw', 0.8); else supSnd(m); break;
     case 'charge': { const E = G.ev.get(m.id); if (E) { E.charge = m.d; sfxAt('charge', E.x, E.z, 1); } break; }
@@ -468,10 +469,10 @@ function applySnap(m) {
   // enemies
   const seen = new Set();
   for (const e of m.e) {
-    const [id, type, x, y, z, yaw, flags, hpf, sc] = e; seen.add(id);
+    const [id, type, x, y, z, yaw, flags, hpf, sc] = e, el = e[9] | 0; seen.add(id);
     let E = G.ev.get(id);
-    if (!E) { const D = ENEMIES[type]; const M = buildMech({ la: D.la, ra: D.ra, legs: D.legs, core: D.core, color: D.col, scale: sc, enemy: true }); M.root.userData.eid = id; M.root.position.set(x, y, z); R.scene.add(M.root); E = { id, type, M, x, y, z, yaw, s: sc, tx: x, ty: y, tz: z, tyaw: yaw, flags: 7, hpf: 1, charge: 0 }; G.ev.set(id, E); }
-    E.tx = x; E.ty = y; E.tz = z; E.tyaw = yaw; E.hpf = hpf;
+    if (!E) E = foeAdd(id, type, x, y, z, yaw, sc, el);
+    E.tx = x; E.ty = y; E.tz = z; E.tyaw = yaw; E.hpf = hpf; E.el = el;
     if ((E.flags & 4) && !(flags & 4)) dropLegsM(E.M);
     if ((E.flags & 1) && !(flags & 1)) dropLimb(E, 'la'); if ((E.flags & 2) && !(flags & 2)) dropLimb(E, 'ra');
     E.flags = flags;
@@ -487,14 +488,14 @@ function applySnap(m) {
     v.tx = s[1]; v.ty = s[2]; v.tz = s[3]; v.tyaw = s[4]; v.pitch = s[5]; v.down = !!s[6]; v.dead = s[6] === 2; v.held = s[7]; v.od = s[8]; v.fl = s[9]; v.spd = s[10]; v.hpf = s[11];
   }
   if (m.ti !== undefined && !NET.host && m.ti !== G.titan && m.ti) onClient({ t: 'titan', id: m.ti });
-  if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; }
+  if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; G.wev = m.w[4] || null; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }
 // the host's own view between snapshots: copy its world straight into the views, so no snapshot is built on frames when nothing is sent
 function hostView() {
   for (const S of H.en.values()) {
     const E = G.ev.get(S.id); if (!E) continue; const flags = (S.arms.la ? 1 : 0) | (S.arms.ra ? 2 : 0) | (S.hp.legs > 0 ? 4 : 0);
-    E.tx = S.x; E.ty = S.y; E.tz = S.z; E.tyaw = S.yaw; E.hpf = S.hp.core / S.max.core;
+    E.tx = S.x; E.ty = S.y; E.tz = S.z; E.tyaw = S.yaw; E.hpf = S.hp.core / S.max.core; E.el = elBits(S);
     if ((E.flags & 4) && !(flags & 4)) dropLegsM(E.M);
     if ((E.flags & 1) && !(flags & 1)) dropLimb(E, 'la'); if ((E.flags & 2) && !(flags & 2)) dropLimb(E, 'ra');
     E.flags = flags;
@@ -527,9 +528,10 @@ function viewsUpdate(dt) {
     E.M.root.position.set(E.x, E.y, E.z); E.M.root.rotation.y = E.yaw;
     const sp = Math.hypot(E.x - ox, E.z - oz) / Math.max(dt, 1e-3);
     animMech(E.M, dt, sp / E.s, G.t);
-    if (E.M.cfg.legs !== 'tread' && sp > 2) { E.st = (E.st || 0) + sp * dt; if (E.st > 3.5 * E.s) { E.st = 0; if (E.s > 2) { sfxAt('step', E.x, E.z, 1.5); FX.shake = Math.max(FX.shake, 0.4 / (1 + Math.hypot(E.x - G.me.x, E.z - G.me.z) / 20)); dust(E.x, E.z, 6, 2); } else if (Math.random() < 0.5) dust(E.x, E.z, 1, 0.6); } }
+    if (E.M.cfg.legs !== 'tread' && !E.M.drone && sp > 2) { E.st = (E.st || 0) + sp * dt; if (E.st > 3.5 * E.s) { E.st = 0; if (E.s > 2) { sfxAt('step', E.x, E.z, 1.5); FX.shake = Math.max(FX.shake, 0.4 / (1 + Math.hypot(E.x - G.me.x, E.z - G.me.z) / 20)); dust(E.x, E.z, 6, 2); } else if (Math.random() < 0.5) dust(E.x, E.z, 1, 0.6); } }
     E.M.vent.material = E.hpf < 0.35 && (G.t * 6 | 0) % 2 ? glow(0xffee88) : glow(0xff7a1a);
     dmgFx(E, dt, E.hpf, E.flags, E.s, E.M); // smoke, sparks, fire and hot stumps by damage (fx.js)
+    if (E.el || E.M.drone || E.M.tube) foeView(E, dt);
     if (E.charge > 0) {
       E.charge -= dt; const tgt = nearestPlayerView(E); const cy = E.y + 3.2 * E.s;
       if (tgt) tracer(E.x, cy, E.z, tgt.x, tgt.y + 2.6, tgt.z, 0xff2040, 0.05 + (1 - E.charge) * 0.08, 0.05);
@@ -563,8 +565,80 @@ function viewsUpdate(dt) {
     if ((J.life = (J.life || 0) + dt) > 6) { R.scene.remove(J.m); G.jv.delete(id); }
   }
   for (const K of G.kv.values()) { K.m.userData.inner.rotation.y += dt * 1.5; K.m.userData.inner.position.y = 1.4 + Math.sin(G.t * 2 + K.id) * 0.25; }
-  supUpdate(dt);
+  supUpdate(dt); warnsUpdate(dt); blackoutView();
   worldUpdate(dt);
+}
+// ---------- elites, drones and mortar walkers: what the crew sees and hears ----------
+function foeAdd(id, type, x, y, z, yaw, sc, el) {
+  const M = enemyModel(type, sc, el); M.root.userData.eid = id; M.root.position.set(x, y, z); R.scene.add(M.root);
+  const E = { id, type, M, x, y, z, yaw, s: sc, tx: x, ty: y, tz: z, tyaw: yaw, flags: 7, hpf: 1, charge: 0, el }; G.ev.set(id, E);
+  if (el & 31) foeSfx('elite', x, z, 1.4, el);
+  return E;
+}
+// per frame: rotors spin, a winding-up drone flashes and beeps, the mortar tube rears up, elite rings pulse (fast when about to strike), a shield shows only while it holds
+function foeView(E, dt) {
+  const M = E.M, el = E.el | 0, t = G.t, w = el & 64;
+  if (M.rot) for (const r of M.rot) r.rotation.y += dt * 38;
+  if (M.drone) { M.eye.material = w && (t * 14 | 0) % 2 ? glow(0xffffff) : glow(enemyCol()); M.body.rotation.x = w ? -0.35 : Math.sin(t * 3 + E.id) * 0.06; if (w && (E.bp = (E.bp || 0) - dt) <= 0) { E.bp = 0.15; foeSfx('beep', E.x, E.z, 0.8); } }
+  if (M.tube) M.tube.rotation.x = lerp(M.tube.rotation.x, w ? 0.05 : 0.55, Math.min(1, dt * 6));
+  const X = M.el; if (!X) return;
+  let k = 1 + Math.sin(t * 4 + E.id) * 0.06; if (el & ELITES.volatile.bit) k = 1 + Math.abs(Math.sin(t * 7 + E.id)) * 0.16; if (w) k = 1.25 + Math.abs(Math.sin(t * 18)) * 0.25;
+  for (const r of X.rings) r.scale.set(k, k, 1);
+  X.halo.scale.setScalar(3.4 * k * (w ? 1.5 : 1));
+  if (el & ELITES.berserk.bit) M.body.rotation.x = lerp(M.body.rotation.x, w ? -0.3 : 0, Math.min(1, dt * 10));
+  if (X.shield) { const up = !(el & 32) && !(E.shOff > t); X.shield.visible = up; X.shield.raycast = up ? X.shR : () => { }; if (up) X.shield.material.opacity = 0.15 + Math.sin(t * 5 + E.id) * 0.04 + (E.shHit > t ? 0.3 : 0); }
+  if (X.aura) { X.aura.rotation.z += dt * 0.3; X.aura.material.opacity = 0.16 + Math.sin(t * 2.4 + E.id) * 0.07; }
+  if (X.vh) X.vh.scale.setScalar(2.4 * k);
+}
+function foeMsg(m) {
+  const me = G.me;
+  if (m.t === 'mwarn') { warnRing(m.x, m.z, m.r, m.d, 0xff2a1a, 0); if (me && Math.hypot(m.x - me.x, m.z - me.z) < m.r + 8) foeSfx('incoming', undefined, undefined, 1, m.d); return; }
+  if (m.t === 'vwarn') { warnRing(m.x, m.z, m.r, m.d, ELITES.volatile.col, 1); foeSfx('fuse', m.x, m.z, 1.3, m.d); return; }
+  const E = G.ev.get(m.id); if (!E) return;
+  if (m.t === 'ewind') { E.el = (E.el | 0) | 64; if (m.k === 'lunge') { foeSfx('roar', E.x, E.z, 1.4); flash(E.x, E.y + 3 * E.s, E.z, 5, 0.6, ELITES.berserk.col); } else if (m.k === 'mortar') foeSfx('tube', E.x, E.z, 1.2); }
+  else if (m.t === 'shbrk') { E.shOff = G.t + 0.6; const c = new THREE.Color(ELITES.shield.col); for (let i = 0; i < 3; i++) sparks(E.x - Math.sin(E.yaw) * 2.4 * E.s, E.y + (1 + i * 1.4) * E.s, E.z - Math.cos(E.yaw) * 2.4 * E.s, 12, 9, [c.r, c.g, c.b]); flash(E.x, E.y + 2.6 * E.s, E.z, 4, 0.25, ELITES.shield.col); foeSfx('shbrk', E.x, E.z, 1.4); }
+  else if (m.t === 'shup') foeSfx('shup', E.x, E.z);
+}
+// warning rings on the ground: a mortar shell's landing spot (red) or a Volatile's blast (amber, blinking). The disc fills in as the time runs out
+const WARN = [];
+function warnRing(x, z, r, d, col, blink) {
+  const g = new THREE.Group(); g.position.set(x, groundAt(x, z, 30) + 0.1, z);
+  const mk = (r0, r1, op, circ) => { const m = new THREE.Mesh(circ ? new THREE.CircleGeometry(r1, 40) : new THREE.RingGeometry(r0, r1, 48), new THREE.MeshBasicMaterial({ color: lin(col), transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.raycast = () => { }; m.castShadow = false; m.renderOrder = 2; g.add(m); return m; };
+  const W = { g, edge: mk(r - 0.4, r, 0.9), base: mk(0, r, 0.12, 1), fill: mk(0, r, 0.3, 1), t: 0, d: Math.max(0.2, d), blink };
+  W.fill.scale.setScalar(0.01); R.scene.add(g); WARN.push(W);
+}
+function warnsUpdate(dt) {
+  for (let i = WARN.length - 1; i >= 0; i--) {
+    const W = WARN[i]; W.t += dt; const f = W.t / W.d;
+    if (f >= 1 || G.mode !== 'game') { R.scene.remove(W.g); W.g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); WARN.splice(i, 1); continue; }
+    const on = W.blink ? (G.t * (8 + f * 14) | 0) % 2 : 1; W.edge.material.opacity = (0.6 + 0.35 * Math.sin(G.t * 16)) * (on ? 1 : 0.25); W.fill.scale.setScalar(Math.max(0.01, f)); W.fill.material.opacity = 0.2 + 0.25 * f;
+  }
+}
+// the Blackout event: lamps, light shafts and most of the light go, the fog closes in and the sky goes black, so the enemies' glowing visors are what you see
+function blackoutView() {
+  const on = G.mode === 'game' && !G.vs && G.wev === 'blackout' && G.wstate === 'fight';
+  if (on === !!FX.bo) return;
+  // put back only what nothing else has changed since (a new match builds its own lights, fog and sky)
+  if (!on) { for (const [o, k, v, n] of FX.bo.reverse()) { if (k === 'hex') { if (o.getHex() === n) o.setHex(v); } else if (o[k] === n) o[k] = v; } FX.bo = null; return; }
+  const L = FX.bo = [], set = (o, k, v) => { L.push([o, k, o[k], v]); o[k] = v; }, S = R.scene, lamp = p => Math.abs(Math.abs(p.x) - 36) < 0.01 && Math.abs(Math.abs(p.z) - 36) < 0.01;
+  S.traverse(o => { if (o.isHemisphereLight) set(o, 'intensity', o.intensity * 0.28); else if (o.isDirectionalLight) set(o, 'intensity', o.intensity * 0.2); else if (lamp(o.position) && (o.isPointLight || o.isSprite || (o.isMesh && o.geometry && o.geometry.type === 'CircleGeometry') || (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry'))) set(o, 'visible', false); });
+  if (FX.shaft) set(FX.shaft, 'visible', false);
+  if (S.fog) { set(S.fog, 'near', S.fog.near * 0.4); set(S.fog, 'far', S.fog.far * 0.55); const h0 = S.fog.color.getHex(); S.fog.color.multiplyScalar(0.25); L.push([S.fog.color, 'hex', h0, S.fog.color.getHex()]); }
+  set(S, 'background', new THREE.Color(0x030407));
+}
+function foeSfx(name, x, z, v = 1, a) {
+  if (!AU.ctx) return; if (x !== undefined && G.me) v /= 1 + Math.hypot(x - G.me.x, z - G.me.z) / 18; if (v < 0.02) return; const t = AU.ctx.currentTime;
+  switch (name) {
+    case 'elite': { const f = a & 1 ? 196 : a & 2 ? 147 : a & 4 ? 330 : a & 8 ? 262 : 392; tone(t, 0.45, 'sawtooth', f, f * 1.5, 0.1 * v, 0.03); tone(t + 0.14, 0.5, 'square', f * 1.5, f * 2, 0.06 * v, 0.03); break; }
+    case 'event': tone(t, 1, 'sawtooth', 110, 55, 0.18 * v, 0.05); tone(t + 0.28, 1, 'sawtooth', 147, 73, 0.14 * v, 0.05); nz(t, 1.3, 'lowpass', 420, 0.8, 0.35 * v, 0.1); break;
+    case 'roar': tone(t, 0.6, 'sawtooth', 95, 50, 0.28 * v, 0.05); nz(t, 0.6, 'bandpass', 480, 0.7, 0.55 * v, 0.08); break;
+    case 'beep': tone(t, 0.06, 'square', 1900, 1900, 0.06 * v); break;
+    case 'tube': tone(t, 0.5, 'triangle', 140, 320, 0.12 * v, 0.05); nz(t, 0.3, 'lowpass', 600, 1, 0.3 * v, 0.05); break;
+    case 'incoming': tone(t, a || 2, 'sine', 2300, 480, 0.08 * v, 0.25); break;
+    case 'fuse': for (let i = 0; i < 6; i++) tone(t + i * (a || 0.8) / 6, 0.05, 'square', 1400 + i * 160, 1400 + i * 160, 0.08 * v); break;
+    case 'shbrk': nz(t, 0.45, 'highpass', 3000, 1, 0.5 * v); tone(t, 0.35, 'sawtooth', 1300, 140, 0.14 * v); break;
+    case 'shup': tone(t, 0.45, 'sine', 200, 640, 0.1 * v, 0.05); break;
+  }
 }
 function nearestPlayerView(E) { let best = null, bd = 1e9; const all = [G.me, ...G.rv.values()]; for (const p of all) { if (!p || p.down) continue; const d = Math.hypot(p.x - E.x, p.z - E.z); if (d < bd) { bd = d; best = p; } } return best; }
 

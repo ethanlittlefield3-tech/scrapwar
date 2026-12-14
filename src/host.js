@@ -22,7 +22,7 @@ function hostMsg(from, m) {
         if (typeof id === 'string' && id[0] === 'p' && id[1] === 'w') { const p = H.pl.get(from); wreckHit(+id.slice(2), dmg, from, p ? p.x : null, p ? p.z : null, /Hammer|Bash|Ram/.test(m.w) ? 'melee' : 'shot'); continue; }
         if (typeof id === 'string' && id[0] === 'p') { damageProp(+id.slice(1), dmg, from); continue; }
         if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (G.titan === from ? 1.7 : 1) * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
-        const E = H.en.get(id); if (!E) continue; st.dmg += dmg; damageEnemy(E, zone, dmg, from, m.w);
+        const E = H.en.get(id); if (!E) continue; st.dmg += dmg; const sh = H.pl.get(from); damageEnemy(E, zone !== 'vent' && NORAY[m.w] && sh && shieldUp(E) && frontal(E, sh.x, sh.z) ? 'shield' : zone, dmg, from, m.w);
       }
       if (m.kbs) for (const [id, kx, kz] of m.kbs) { const E = H.en.get(id); if (E) { E.kx += kx / E.s; E.kz += kz / E.s; } }
       if (m.kb) { const E = H.en.get(m.kb[0]); if (E) { E.kx += m.kb[1] / E.s; E.kz += m.kb[2] / E.s; } }
@@ -137,11 +137,12 @@ function damageProp(id, dmg, by) {
 function explodeAt(x, y, z, rad, dmg, by, size = 1, wn = 'Explosion') {
   emitAll({ t: 'boom', x, y, z, s: size }); wreckBlast(x, y, z, rad, dmg, by);
   const K = HZ.crane; if (K.carry && Math.hypot(x - K.x - Math.cos(K.ang) * K.r, y - K.hy, z - K.z - Math.sin(K.ang) * K.r) < rad + 2) craneDrop(H.pl.has(by) ? by : null);
-  for (const E of [...H.en.values()]) { const d = Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z); if (d < rad + 1.5 * E.s) { const f = 1 - d / (rad + 1.5 * E.s) * 0.6; damageEnemy(E, 'core', dmg * f, by, wn); if (H.pl.has(by)) stat(by).dmg += dmg * f; const a = Math.atan2(E.x - x, E.z - z); E.kx += Math.sin(a) * 14 * f / E.s; E.kz += Math.cos(a) * 14 * f / E.s; } }
+  const ef = by === 'e' && wn === 'Mortar' ? 0.35 : 1;
+  for (const E of [...H.en.values()]) { const d = Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z); if (d < rad + 1.5 * E.s) { const f = 1 - d / (rad + 1.5 * E.s) * 0.6; if (shieldUp(E) && d > 1.5 * E.s && frontal(E, x, z)) { damageEnemy(E, 'shield', dmg * f * 0.75 * ef, by, wn); damageEnemy(E, 'core', dmg * f * 0.25 * ef, by, wn); } else damageEnemy(E, 'core', dmg * f * ef, by, wn); if (H.pl.has(by)) stat(by).dmg += dmg * f; const a = Math.atan2(E.x - x, E.z - z); E.kx += Math.sin(a) * 14 * f / E.s; E.kz += Math.cos(a) * 14 * f / E.s; } }
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
   for (const p of H.pl.values()) { if (p.down) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = wn; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.35 : 0.7), 'core', x, z); } }
 }
-function hurtPlayer(p, a, zone, sx, sz) { if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
+function hurtPlayer(p, a, zone, sx, sz, kb) { if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (kb) m.kb = [+kb[0].toFixed(1), +kb[1].toFixed(1)]; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
 function propsStep(dt) {
   const chk = (H.supT = (H.supT || 0) - dt) <= 0; if (chk) H.supT = 0.2;
   for (const P of H.pr.values()) {
@@ -389,22 +390,34 @@ function openDrop(P, by, broke) {
 }
 
 // ----- enemies -----
-function spawnEnemy(type) {
+// type is 'gunner' or 'gunner|5' (elite bits). at: drop in next to this spot (a drone swarm, a boss escort)
+function spawnEnemy(type, at) {
+  let el = 0; if (type.indexOf('|') > 0) { el = type.split('|')[1] | 0; type = type.split('|')[0]; }
   const D = ENEMIES[type], np = H.np, w = G.wave;
-  let x, z, tries = 0;
+  let x, z, tries = at ? 50 : 0;
   // drop in on a ring around one pilot, on their side of the district wall, clear of walls and hazards
   const pl = [...H.pl.values()].filter(p => !p.down), A = pl.length ? pick(pl) : { x: 0, z: 20 }, side = A.x < DISTRICT_X + 1;
   do { const a = Math.random() * 6.283, d = rnd(38, 80); x = clamp(A.x + Math.cos(a) * d, -ARENA + 10, ARENA - 10); z = clamp(A.z + Math.sin(a) * d, -ARENA + 10, ARENA - 10); tries++; } while (tries < 50 && (pl.some(p => Math.hypot(p.x - x, p.z - z) < 34) || pushOut(x, z, 2, 0, 5)[2] || hazardZone(x, z, 3) || (x < DISTRICT_X + 1) !== side || groundAt(x, z, 60) > 0.5));
   // no clear spot on the ring: fall back to the open ground on that side farthest from the crew
-  if (tries >= 50) { const pts = side ? [[-60, 62], [-34, -62], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]] : [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [74, -46]]; let bd = -1; for (const [px, pz] of pts) { const dm = pl.length ? Math.min(...pl.map(p => Math.hypot(p.x - px, p.z - pz))) : 99; if (dm > bd && !pushOut(px, pz, 2, 0, 5)[2]) { bd = dm; x = px; z = pz; } } }
-  const mult = (1 + (type === 'boss' ? WAVE.bossP : WAVE.hpP) * (np - 1)) * (1 + WAVE.hpW * (w - 1));
-  const hp = {}; for (const k in D.hp) hp[k] = D.hp[k] * mult;
-  const E = { id: uid(), type, def: D, s: D.scale, x, y: 45, z, vy: -30, yaw: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp, max: Object.assign({}, hp), arms: { la: !!D.la, ra: !!D.ra }, cd: { la: rnd(1, 2.5), ra: rnd(1.5, 3) }, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(2, 4), charge: 0, throwCd: rnd(3, 6), carry: 0, landed: false, last: null };
+  if (at) { [x, z] = pushOut(clamp(at[0] + rnd(-4, 4), -ARENA + 10, ARENA - 10), clamp(at[1] + rnd(-4, 4), -ARENA + 10, ARENA - 10), 2, 0, 5); }
+  else if (tries >= 50) { const pts = side ? [[-60, 62], [-34, -62], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]] : [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [74, -46]]; let bd = -1; for (const [px, pz] of pts) { const dm = pl.length ? Math.min(...pl.map(p => Math.hypot(p.x - px, p.z - pz))) : 99; if (dm > bd && !pushOut(px, pz, 2, 0, 5)[2]) { bd = dm; x = px; z = pz; } } }
+  const mult = (1 + (type === 'boss' ? WAVE.bossP : WAVE.hpP) * (np - 1)) * (1 + WAVE.hpW * (w - 1)), em = elNames(el).reduce((a, X) => a * X.hp, 1);
+  const hp = {}; for (const k in D.hp) hp[k] = D.hp[k] * mult * (D.fly ? 1 : em);
+  const E = { id: uid(), type, def: D, s: D.scale, el, x, y: D.fly ? 34 : 45, z, vy: D.fly ? -16 : -30, yaw: 0, vx: 0, vz: 0, kx: 0, kz: 0, hp, max: Object.assign({}, hp), arms: { la: !!D.la, ra: !!D.ra }, cd: { la: rnd(1, 2.5), ra: rnd(1.5, 3) }, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: rnd(2, 4), charge: 0, throwCd: rnd(3, 6), carry: 0, landed: false, last: null };
+  // flankers: from wave 5 a growing share swing wide and come in from the side (fan: how far round, in radians)
+  const ag = waveAgg(w); E.fan = !D.fly && !D.mortar && !D.thrower && type !== 'lancer' && w >= 5 && Math.random() < 0.2 + 0.55 * ag ? (Math.random() < 0.5 ? -1 : 1) * rnd(0.7, 1.25) : 0;
+  if (el & ELITES.shield.bit) E.shp = E.shmax = ELITES.shield.shp * mult * (type === 'boss' ? 3 : D.scale > 1.2 ? 1.5 : 1);
+  if (D.mortar) E.mcd = rnd(3, 5); if (D.fly) { E.orb = rnd(6.283); E.orbR = rnd(8, 13); E.orbD = Math.random() < 0.5 ? 1 : -1; E.pkCd = rnd(2, 4); E.zapCd = rnd(1.5, 3); }
+  if (el & ELITES.berserk.bit) E.lgCd = rnd(1.5, 3);
   H.en.set(E.id, E); return E;
 }
 function damageEnemy(E, zone, dmg, by, wpn) {
   if (!H.en.has(E.id)) return false;
   E.last = { by, wpn };
+  // a Shielded elite's energy shield soaks every hit that lands on it, until it breaks
+  if (zone === 'shield') { if (shieldUp(E)) { E.shp -= dmg; if (E.shp <= 0) { E.shp = 0; E.shT = ELITES.shield.reT; emitAll({ t: 'shbrk', id: E.id }); } return false; } zone = 'core'; }
+  if (E.def.fly) zone = zone === 'vent' ? 'vent' : 'core';
+  if ((E.el & ELITES.armored.bit) && zone !== 'vent') dmg *= ELITES.armored.take;
   if (zone === 'vent') { zone = 'core'; dmg *= 3; }
   if ((zone === 'la' || zone === 'ra') && !E.arms[zone]) zone = 'core';
   if (zone === 'prop') zone = 'core';
@@ -412,7 +425,7 @@ function damageEnemy(E, zone, dmg, by, wpn) {
   if ((zone === 'la' || zone === 'ra') && E.hp[zone] <= 0 && E.arms[zone]) {
     E.arms[zone] = false; E.hp.core -= 10;
     // a shot-off arm drops as a part you can bolt on
-    if (Math.random() < 0.55) spawnPickup('arm', E.def[zone], E.x + rnd(-3, 3), E.z + rnd(-3, 3));
+    if (Math.random() < 0.55 && !isSup(E.def[zone])) spawnPickup('arm', E.def[zone], E.x + rnd(-3, 3), E.z + rnd(-3, 3));
   }
   if (zone === 'legs' && E.hp.legs < 0) { E.hp.core += E.hp.legs; E.hp.legs = 0; }
   if (E.hp.core <= 0) { killEnemy(E); return true; }
@@ -428,7 +441,9 @@ function killEnemy(E) {
   const D = E.def, opts = [];
   if (E.arms.la && D.la) opts.push(['arm', D.la]); if (E.arms.ra && D.ra) opts.push(['arm', D.ra]);
   opts.push(['legs', D.legs], ['core', D.core]);
-  const n = E.type === 'boss' ? 4 : E.type === 'scrapper' ? (Math.random() < 0.3 ? 1 : 0) : (Math.random() < 0.75 ? 1 : 0);
+  const n = E.type === 'boss' ? 4 : D.fly ? (G.wev === 'scrap' && Math.random() < 0.2 ? 1 : 0) : E.type === 'scrapper' ? (Math.random() < (G.wev === 'scrap' ? 0.6 : 0.3) ? 1 : 0) : (Math.random() < (G.wev === 'scrap' || E.el ? 0.95 : 0.75) ? 1 : 0);
+  // a Volatile elite goes off a beat after it dies: a ring on the ground shows the blast
+  if (E.el & ELITES.volatile.bit) { const V = ELITES.volatile, r = V.boom * Math.max(1, E.s * 0.8); H.vb.push({ x: E.x, y: E.y + 1.5 * E.s, z: E.z, r, t: V.fuse, dmg: V.bdmg * waveDmg(G.wave) }); emitAll({ t: 'vwarn', x: +E.x.toFixed(2), z: +E.z.toFixed(2), r, d: V.fuse }); }
   // (the Juggernaut's spread on a ring, so the super weapon in the middle is easy to pick out)
   for (let i = 0; i < n; i++) { const o = E.type === 'boss' ? [['arm', 'rail'], ['arm', 'rockets'], ['legs', 'tread'], ['core', 'bulwark']][i] : pick(opts), a = i * 1.571 + 0.4; spawnPickup(o[0], o[1], E.type === 'boss' ? E.x + Math.cos(a) * 4.5 : E.x + rnd(-2.5, 2.5), E.type === 'boss' ? E.z + Math.sin(a) * 4.5 : E.z + rnd(-2.5, 2.5)); }
   // every Juggernaut leaves one super weapon: its cannon, then its mortar, taking turns
@@ -451,7 +466,7 @@ function spawnProj(k, x, y, z, vx, vy, vz, owner, dmg, splash = 0, g = 0, w) {
   const id = uid(); H.pj.set(id, { id, k, x, y, z, vx, vy, vz, owner, dmg, splash, g, w, life: g ? 7 : 4 });
   const m = { t: 'pj', id, k, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), vx: +vx.toFixed(2), vy: +vy.toFixed(2), vz: +vz.toFixed(2) }; if (g) m.g = g; emitAll(m);
 }
-function projEnd(J, boom) { H.pj.delete(J.id); if (!J.splash) wreckPoint(J.x, J.y, J.z, J.dmg, J.owner); const big = J.k === 'pmortar'; emitAll({ t: 'px', id: J.id, x: +J.x.toFixed(2), y: +J.y.toFixed(2), z: +J.z.toFixed(2), b: boom || big ? (big ? 1.7 : J.k === 'prock' ? 0.6 : 0.5) : 0 }); if (J.splash) explodeAt(J.x, J.y, J.z, J.splash, J.dmg * (J.owner === 'e' ? 1 : 0.7), J.owner, 0, J.w); }
+function projEnd(J, boom) { H.pj.delete(J.id); if (!J.splash) wreckPoint(J.x, J.y, J.z, J.dmg, J.owner); const big = J.k === 'pmortar' || J.k === 'emortar'; emitAll({ t: 'px', id: J.id, x: +J.x.toFixed(2), y: +J.y.toFixed(2), z: +J.z.toFixed(2), b: boom || big ? (big ? (J.k === 'emortar' ? 1.1 : 1.7) : J.k === 'prock' ? 0.6 : 0.5) : 0 }); if (J.splash) explodeAt(J.x, J.y, J.z, J.splash, J.dmg * (J.owner === 'e' ? 1 : 0.7), J.owner, 0, J.w); }
 function projStep(dt) {
   for (const J of [...H.pj.values()]) {
     const steps = J.k === 'rail' ? 4 : 1, sdt = dt / steps; let done = false;
@@ -480,7 +495,7 @@ function projStep(dt) {
       } else {
         if (G.vs) for (const p of H.pl.values()) { if (p.down || p.id === J.owner) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1; if (dx * dx + dz * dz < 2.9 * ts * ts && h > 0 && h < 5.2 * ts) { p.lastBy = J.owner; p.lastW = J.w || 'Rocket Pod'; hurtPlayer(p, J.dmg * 0.4, 'core', J.x, J.z); projEnd(J, true); done = true; break; } }
         if (done) break;
-        for (const E of H.en.values()) { const dx = J.x - E.x, dz = J.z - E.z, h = J.y - E.y; if (dx * dx + dz * dz < (1.7 * E.s) ** 2 && h > 0 && h < 5.5 * E.s) { damageEnemy(E, h < 2.3 * E.s ? 'legs' : 'core', J.dmg * 0.5, J.owner, J.w || 'Rocket Pod'); stat(J.owner).dmg += J.dmg; projEnd(J, true); done = true; break; } }
+        for (const E of H.en.values()) { const dx = J.x - E.x, dz = J.z - E.z, h = J.y - E.y; if (dx * dx + dz * dz < (1.7 * E.s) ** 2 && h > 0 && h < 5.5 * E.s) { damageEnemy(E, shieldUp(E) && frontal(E, J.x - J.vx * 0.1, J.z - J.vz * 0.1) ? 'shield' : h < 2.3 * E.s ? 'legs' : 'core', J.dmg * 0.5, J.owner, J.w || 'Rocket Pod'); stat(J.owner).dmg += J.dmg; projEnd(J, true); done = true; break; } }
       }
     }
   }
@@ -488,10 +503,10 @@ function projStep(dt) {
 function enemyFire(E, side, tgt) {
   const id = E.def[side], s = E.s, sx = side === 'la' ? -1 : 1;
   const ox = E.x + Math.cos(E.yaw) * sx * 1.8 * s - Math.sin(E.yaw) * 1.5 * s, oz = E.z - Math.sin(E.yaw) * sx * 1.8 * s - Math.cos(E.yaw) * 1.5 * s, oy = E.y + (E.hp.legs > 0 ? 3.3 : 1.6) * s;
-  const d = Math.hypot(tgt.x - ox, tgt.z - oz), inac = id === 'rail' ? 0.3 : clamp(d / 25, 0.6, 2.4);
+  const d = Math.hypot(tgt.x - ox, tgt.z - oz), inac = id === 'rail' ? 0.3 : clamp(d / 25, 0.6, 2.4) * (1 - 0.3 * waveAgg(G.wave)) * (G.wev === 'blackout' ? 1.2 : 1);
   const tx = tgt.x + rnd(-inac, inac), ty = tgt.y + 2.6 + rnd(-inac, inac) * 0.6, tz = tgt.z + rnd(-inac, inac);
   const sp = ESPEED[id], dx = tx - ox, dy = ty - oy, dz = tz - oz, L = Math.hypot(dx, dy, dz);
-  const bossM = E.def.dmgM || 1, dmg = EDMG[id] * bossM * (WAVE.dmg0 + WAVE.dmgW * (G.wave - 1));
+  const bossM = E.def.dmgM || 1, dmg = EDMG[id] * bossM * waveDmg(G.wave);
   const n = id === 'scatter' ? 4 : 1;
   for (let i = 0; i < n; i++) { const j = id === 'scatter' ? 0.09 : 0; spawnProj(id, ox, oy, oz, (dx / L + rnd(-j, j)) * sp, (dy / L + rnd(-j, j) * 0.5) * sp, (dz / L + rnd(-j, j)) * sp, 'e', dmg, id === 'rockets' ? 5 : 0); }
 }
@@ -541,14 +556,113 @@ function steer(E, ux, uz, dt, climb) {
   if (o === null) { if (!E.edge) { o = Math.PI; E.side = -E.side; } else { E.sw = 0; return [0, 0]; } }
   E.sw = o * E.side; const a = a0 + E.sw; return [Math.sin(a), Math.cos(a)];
 }
+// ----- elites, drones, mortars and wave events -----
+const shieldUp = E => (E.el & ELITES.shield.bit) && E.shp > 0;
+// the elite bits plus state: 32 shield broken, 64 winding up (berserker lunge, drone dive, mortar about to fire)
+function elBits(E) { return (E.el | 0) | ((E.el & ELITES.shield.bit) && !(E.shp > 0) ? 32 : 0) | (E.lw > 0 || E.dw > 0 || E.mw > 0 ? 64 : 0); }
+// is a point in front of an enemy (inside its shield's arc)?
+function frontal(E, x, z) { const dx = x - E.x, dz = z - E.z, L = Math.hypot(dx, dz) || 1; return (dx * -Math.sin(E.yaw) + dz * -Math.cos(E.yaw)) / L > 0.45; }
+// weapons that do not hit by a ray (so never land on the shield mesh): the host blocks them from the front instead
+const NORAY = { Flamer: 1, 'Arc Coil': 1, 'Wrecking Hammer': 1, Ram: 1, Bash: 1, Stomp: 1 };
+// a pilot's pull on enemy attention: near, hurt, or cut off from the crew (more so as the waves get more aggressive)
+function pickTarget(E, pl, ag) {
+  let tgt = null, best = 1e9;
+  for (const p of pl) { const d = Math.hypot(p.x - E.x, p.z - E.z), hf = p.hpf === undefined ? 1 : clamp(p.hpf, 0, 1), sc = d + (p === E.tgt ? -6 : 0) - ag * (20 * (1 - hf) + (p.iso ? 12 : 0)); if (sc < best) { best = sc; tgt = p; } }
+  return tgt;
+}
+// drones: orbit the target at a few meters up, zap now and then, and dive in to peck after a short windup (a beep and a flashing eye)
+function droneStep(E, dt, tgt, ag) {
+  const D = E.def, gy = groundAt(E.x, E.z, E.y + 1), dmgK = waveDmg(G.wave); let ax = E.x, az = E.z, ay = gy + 6;
+  E.pkCd -= dt; E.zapCd -= dt; E.atkT = (E.atkT || 0) + dt;
+  // sight to the target a few times a second; out of sight for a while (under the deck, behind a stack) it drops to the target's level to find a way in
+  E.losT = (E.losT || 0) - dt; if (tgt && E.losT <= 0) { E.losT = 0.35; E.see = losClear(E.x, E.y + 0.5, E.z, tgt.x, tgt.y + 2.6, tgt.z); } E.blindT = E.see ? 0 : (E.blindT || 0) + dt;
+  if (tgt) {
+    const dx = tgt.x - E.x, dz = tgt.z - E.z, d = Math.hypot(dx, dz) || 1;
+    if (E.dv > 0) { // diving at where the target was when the windup ended
+      E.dv -= dt; const tx = E.dvx - E.x, ty = E.dvy - E.y, tz = E.dvz - E.z, L = Math.hypot(tx, ty, tz) || 1, sp = 24;
+      E.vx = tx / L * sp; E.vz = tz / L * sp; E.y += ty / L * sp * dt;
+      for (const p of H.pl.values()) if (!p.down && Math.hypot(p.x - E.x, p.z - E.z) < 2.3 && E.y - p.y < 5.5 && E.y - p.y > -1) { hurtPlayer(p, D.peck * dmgK, 'core', E.x, E.z); emitAll({ t: 'dust', x: E.x, z: E.z, n: 4, s: 1 }); E.dv = 0; break; }
+      if (L < 1.2 || E.dv <= 0) { E.dv = 0; E.pkCd = rnd(3, 5) / (1 + 0.4 * ag); E.vx = -E.vx * 0.6; E.vz = -E.vz * 0.6; E.atkT = 0; }
+      E.x += E.vx * dt; E.z += E.vz * dt; [E.x, E.z] = pushOut(E.x, E.z, 0.6, E.y, 1); E.y = Math.max(E.y, groundAt(E.x, E.z, E.y + 1) + 0.8); E.yaw = Math.atan2(-E.vx, -E.vz); return;
+    }
+    if (E.dw > 0) { E.dw -= dt; E.vx *= 0.9; E.vz *= 0.9; if (E.dw <= 0) { E.dv = 1.3; E.dvx = tgt.x; E.dvy = tgt.y + 2.4; E.dvz = tgt.z; } }
+    else {
+      E.orb += dt * E.orbD * (0.6 + 0.3 * ag) * 12 / E.orbR; ax = tgt.x + Math.cos(E.orb) * E.orbR; az = tgt.z + Math.sin(E.orb) * E.orbR; ay = E.blindT > 4 ? tgt.y + 2.2 : Math.max(groundAt(ax, az, tgt.y + 6), tgt.y) + 4.5 + Math.sin(G.t * 2 + E.id) * 0.8;
+      if (d < 22 && E.pkCd <= 0) { if (E.see) { E.dw = 0.55; emitAll({ t: 'ewind', id: E.id, k: 'dive' }); } else E.pkCd = 0.6; }
+      if (d < 30 && E.zapCd <= 0) { E.zapCd = rnd(2.2, 3.6) / (1 + 0.3 * ag); if (E.see) { E.atkT = 0; const ox = E.x, oy = E.y + 0.6, oz = E.z, inac = 1.4 * (1 - 0.3 * ag), tx = tgt.x + rnd(-inac, inac) - ox, ty = tgt.y + 2.4 - oy, tz = tgt.z + rnd(-inac, inac) - oz, L = Math.hypot(tx, ty, tz) || 1, sp = ESPEED.autocannon; spawnProj('autocannon', ox, oy, oz, tx / L * sp, ty / L * sp, tz / L * sp, 'e', EDMG.autocannon * 0.7 * dmgK); } }
+    }
+    E.yaw += angDiff(E.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 6);
+  }
+  if (!(E.dw > 0)) { const gx = ax - E.x, gz = az - E.z, L = Math.hypot(gx, gz), sp = D.speed * Math.min(1, L / 4); E.vx += ((L ? gx / L : 0) * sp - E.vx) * Math.min(1, dt * 2.5); E.vz += ((L ? gz / L : 0) * sp - E.vz) * Math.min(1, dt * 2.5); }
+  // keep apart from each other, inside the yard, above the roofs
+  for (const O of H.en.values()) { if (O === E || !O.def.fly) continue; const dx = E.x - O.x, dz = E.z - O.z, d = Math.hypot(dx, dz); if (d < 2.4 && d > 0.01) { E.vx += dx / d * 6 * dt; E.vz += dz / d * 6 * dt; } }
+  E.x = clamp(E.x + (E.vx + E.kx) * dt, -ARENA + 3, ARENA - 3); E.z = clamp(E.z + (E.vz + E.kz) * dt, -ARENA + 3, ARENA - 3); E.kx *= Math.pow(0.04, dt); E.kz *= Math.pow(0.04, dt);
+  [E.x, E.z] = pushOut(E.x, E.z, 0.8, E.y, 1.2);
+  const floor = groundAt(E.x, E.z, E.y + 1) + 1.5; E.y += (Math.max(ay, floor) - E.y) * Math.min(1, dt * 2); if (E.y < floor - 0.8) E.y = floor - 0.8;
+  // no attack for 35 s (somewhere it cannot get at anyone): it drops back in fresh, so a wave never stalls on a drone
+  if (E.atkT > 35) { H.en.delete(E.id); H.q.unshift('drone'); }
+}
+// a mortar walker lobs a shell onto the target (a spotter is enough: any enemy that sees the pilot). A ring marks the spot for the whole flight
+function mortarStep(E, dt, tgt, d, ag) {
+  if (E.mw > 0) { E.mw -= dt; if (E.mw <= 0 && tgt) mortarFire(E, tgt, ag); return; }
+  E.mcd -= dt; if (E.mcd > 0 || !tgt || d < 10 || d > 85) return;
+  const spotted = E.see || [...H.en.values()].some(O => O !== E && O.tgt === tgt && O.see);
+  if (!spotted) { E.mcd = 1; return; }
+  E.mw = 0.7; emitAll({ t: 'ewind', id: E.id, k: 'mortar' });
+}
+function mortarFire(E, tgt, ag) {
+  const s = E.s, ox = E.x + Math.sin(E.yaw) * 0.8 * s, oy = E.y + 6 * s, oz = E.z + Math.cos(E.yaw) * 0.8 * s, sc = 3.2 * (1 - 0.45 * ag) * (G.wev === 'blackout' ? 1.25 : 1);
+  const a = rnd(6.283), r = Math.sqrt(Math.random()) * sc, tx = tgt.x + Math.cos(a) * r, tz = tgt.z + Math.sin(a) * r, ty = groundAt(tx, tz, tgt.y + 2);
+  const d = Math.hypot(tx - ox, tz - oz), T = clamp(1.7 + d / 55, 1.9, 2.9), g = 30, splash = 6.5;
+  spawnProj('emortar', ox, oy, oz, (tx - ox) / T, (ty - oy + 0.5 * g * T * T) / T, (tz - oz) / T, 'e', EDMG.emortar * waveDmg(G.wave), splash, g, 'Mortar');
+  emitAll({ t: 'mwarn', x: +tx.toFixed(2), z: +tz.toFixed(2), r: splash + 0.6, d: +T.toFixed(2) }); // the ring is the reach of the blast on a pilot
+  E.mcd = rnd(6, 8.5) / (1 + 0.35 * ag); E.atkT = 0;
+}
+// a berserker closes in, winds up (it rears back and roars) and lunges: a hit knocks the pilot back
+function lungeStep(E, dt, tgt, d) {
+  const B = ELITES.berserk; E.lgCd -= dt;
+  if (E.lt > 0) {
+    E.lt -= dt; const sp = 28; E.vx = E.lux * sp; E.vz = E.luz * sp;
+    for (const p of H.pl.values()) if (!p.down && Math.hypot(p.x - E.x, p.z - E.z) < 2.4 * E.s + 1.3 && Math.abs(p.y - E.y) < 4) { hurtPlayer(p, B.lunge * waveDmg(G.wave) * (E.def.dmgM || 1), 'core', E.x, E.z, [E.lux * 16, E.luz * 16]); emitAll({ t: 'dust', x: p.x, z: p.z, n: 10, s: 2, shake: 0.6 }); E.lt = 0; break; }
+    if (E.lt <= 0) { E.lt = 0; E.lgCd = rnd(3.5, 5.5); E.vx *= 0.2; E.vz *= 0.2; }
+    return true;
+  }
+  if (E.lw > 0) { E.lw -= dt; E.vx *= 0.85; E.vz *= 0.85; if (E.lw <= 0) { const dx = tgt.x - E.x, dz = tgt.z - E.z, L = Math.hypot(dx, dz) || 1; E.lux = dx / L; E.luz = dz / L; E.lt = clamp(L / 28 + 0.12, 0.2, 0.55); } return true; }
+  if (tgt && E.lgCd <= 0 && d < 11 && d > 2 && E.see && Math.abs(tgt.y - E.y) < 3) { E.lw = 0.6; emitAll({ t: 'ewind', id: E.id, k: 'lunge' }); return true; }
+  return false;
+}
+// once a step: volatile fuses, repairer auras, shields coming back up, scrap rain
+function foesStep(dt) {
+  H.vb = H.vb || [];
+  for (let i = H.vb.length - 1; i >= 0; i--) { const V = H.vb[i]; V.t -= dt; if (V.t <= 0) { H.vb.splice(i, 1); explodeAt(V.x, V.y, V.z, V.r, V.dmg, 'e', 1.4, 'Volatile'); } }
+  H.healT = (H.healT || 0) - dt; const tick = H.healT <= 0; if (tick) H.healT = 0.5;
+  for (const E of H.en.values()) {
+    if (E.shT > 0) { E.shT -= dt; if (E.shT <= 0) { E.shp = E.shmax * 0.5; emitAll({ t: 'shup', id: E.id }); } }
+    if (!tick || !(E.el & ELITES.repair.bit) || !E.landed) continue;
+    const A = ELITES.repair; for (const O of H.en.values()) { if (Math.hypot(O.x - E.x, O.z - E.z) > A.aura) continue; const k = A.heal * 0.5 * (O === E ? 0.5 : 1); for (const z in O.hp) { if (z === 'la' || z === 'ra' ? !O.arms[z] : z === 'legs' ? !(O.hp.legs > 0) : false) continue; O.hp[z] = Math.min(O.max[z], O.hp[z] + O.max[z] * k); } if (O.shmax && O.shp > 0) O.shp = Math.min(O.shmax, O.shp + O.shmax * k); }
+  }
+  if (G.wev === 'scrap' && G.wstate === 'fight') { H.rainT = (H.rainT || 6) - dt; if (H.rainT <= 0) { H.rainT = rnd(7, 11); const pl = [...H.pl.values()].filter(p => !p.down); if (pl.length) { const p = pick(pl), a = rnd(6.283), r = rnd(6, 14), ks = pick(['arm', 'arm', 'legs', 'core']), x = clamp(p.x + Math.cos(a) * r, -ARENA + 6, ARENA - 6), z = clamp(p.z + Math.sin(a) * r, -ARENA + 6, ARENA - 6); spawnPickup(ks, pick(Object.keys(PARTS[ks])), x, z); emitAll({ t: 'dust', x, z, n: 10, s: 2, snd: 1 }); } } }
+}
+// which event a wave brings: a boss variant every 10th, otherwise every few waves from wave 7 (never two in a row)
+function waveEvent(n) {
+  if (n % 10 === 0) return (n / 10) % 2 ? 'warlord' : 'twin';
+  if (n % 5 === 0 || n < 7) { H.evGap = (H.evGap || 0) + 1; return null; }
+  H.evGap = (H.evGap || 0) + 1; if (H.evGap < 2 || (H.evGap < 4 && Math.random() < 0.5)) return null;
+  H.evGap = 0; const opts = ['blackout', 'scrap', 'pack', 'swarm'].filter(k => k !== H.evLast); return H.evLast = pick(opts);
+}
 function enemiesStep(dt) {
   const pl = [...H.pl.values()].filter(p => !p.down);
-  const list = [...H.en.values()];
+  const list = [...H.en.values()], ag = waveAgg(G.wave), BK = ELITES.berserk.bit;
+  // a pilot more than 28 m from every crewmate is cut off: aggressive waves single them out
+  for (const p of pl) p.iso = pl.length > 1 && pl.every(o => o === p || Math.hypot(o.x - p.x, o.z - p.z) > 28);
+  foesStep(dt);
   for (const E of list) {
     const D = E.def, s = E.s;
+    if (!H.en.has(E.id)) continue;
+    if (D.fly) { if (!E.landed) { E.y += E.vy * dt; if (E.y <= groundAt(E.x, E.z, 60) + 7) E.landed = true; continue; } E.tgt = pickTarget(E, pl, ag); droneStep(E, dt, E.tgt, ag); continue; }
     if (!E.landed) { E.vy -= 40 * dt; E.y += E.vy * dt; const gy = groundAt(E.x, E.z, E.y); if (E.y <= gy) { E.y = gy; E.landed = true; emitAll({ t: 'dust', x: E.x, z: E.z, n: 14 * s, s: 3 * s, shake: 0.5 * s, snd: 1 }); } continue; }
     if (E.side === undefined) { E.side = Math.random() < 0.5 ? 1 : -1; E.stT = 0; E.hv = 0; E.hop = D.legs !== 'tread' && s < 2; E.see = false; E.blind = 0; E.losT = 0; E.pgT = 0; E.lostT = 0; E.relocT = 0; E.unst = 0; E.wantT = 0; }
-    let tgt = null, td = 1e9; for (const p of pl) { const d = Math.hypot(p.x - E.x, p.z - E.z) + (p === E.tgt ? -6 : 0); if (d < td) { td = d; tgt = p; } } E.tgt = tgt;
+    const tgt = pickTarget(E, pl, ag); E.tgt = tgt;
     let mx = 0, mz = 0, go = false, climb = false, gx = 0, gz = 0;
     const noArms = !E.arms.la && !E.arms.ra;
     E.inHz = hazardZone(E.x, E.z, 0.3);
@@ -566,21 +680,31 @@ function enemiesStep(dt) {
       else if ((E.ramp = tgt.y - E.y > 2.5 && onDeck(tgt) && (E.ramp || (d < 26 && (noArms || E.blind > 1))))) { [gx, gz] = rampWay(E); }
       else if (tgt.y - E.y > 2) climb = true;
       if (!wayG && D.thrower && !E.carry && E.throwCd <= 0 && d < 50) { const C = E.want && H.pr.get(E.want); if (C && !C.held && Math.hypot(C.x - E.x, C.z - E.z) < 18 && (E.wantT += dt) < 7) { gx = C.x; gz = C.z; } else { E.badWant = E.want; E.want = 0; E.wantT = 0; E.throwCd = Math.max(E.throwCd, 3); } }
+      const hurt = E.hp.core < E.max.core * 0.4, bk = E.el & BK;
+      // hurt and a Repairer nearby: fall back to it until mended. Flankers swing wide of the straight line in, so the crew is hit from two sides
+      if (!wayG && !E.ramp && !E.carry && gx === tgt.x && gz === tgt.z && !noArms) {
+        if (E.hp.core < E.max.core * (E.mend ? 0.75 : 0.35) && !(E.el & ELITES.repair.bit)) { let R = null, rd = 45; for (const O of H.en.values()) if ((O.el & ELITES.repair.bit) && O !== E) { const od = Math.hypot(O.x - E.x, O.z - E.z); if (od < rd) { rd = od; R = O; } } E.mend = !!R; if (R && rd > 5) { gx = R.x; gz = R.z; } }
+        else E.mend = false;
+        if (!E.mend && E.fan && d > 20 && d < 70 && !E.unst && Math.abs(tgt.y - E.y) < 2) { const a = Math.atan2(E.x - tgt.x, E.z - tgt.z) + E.fan, r = Math.min(d * 0.75, 30), fx = tgt.x + Math.sin(a) * r, fz = tgt.z + Math.cos(a) * r; if ((fx < DISTRICT_X + 1) === (tgt.x < DISTRICT_X + 1) && !pushOut(fx, fz, 2, 0, 5)[2] && !hazardZone(fx, fz, 3)) { gx = fx; gz = fz; } }
+      }
       const gl = Math.hypot(gx - E.x, gz - E.z) || 1, ux = (gx - E.x) / gl, uz = (gz - E.z) / gl;
-      E.yaw += angDiff(E.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 4);
-      const hurt = E.hp.core < E.max.core * 0.4;
+      E.yaw += angDiff(E.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * (E.lt > 0 ? 1 : 4));
+      // a pilot low on armor gets pushed: the closer they all come
+      const rk = (tgt.hpf !== undefined && tgt.hpf < 0.35 ? 1 - 0.4 * ag : 1) * (bk ? 0.3 : 1);
       if (noArms) { mx = ux * 1.4; mz = uz * 1.4; go = true; if (d < 3.2 * s && Math.abs(tgt.y - E.y) < 4) { killEnemy(E); explodeAt(E.x, E.y + 2, E.z, 6 * s, 30, 'e', 0.8); continue; } }
-      else if (wayG || gx !== tgt.x || d > D.range * (hurt ? 0.95 : 0.8) || E.blind > 1.2) { mx = ux; mz = uz; go = true; }
-      else if (d < D.range * (hurt ? 0.6 : 0.35)) { mx = -ux * 0.75; mz = -uz * 0.75; }
+      else if (wayG || gx !== tgt.x || d > D.range * (hurt ? 0.95 : 0.8) * rk || E.blind > 1.2) { mx = ux; mz = uz; go = true; }
+      else if (!bk && d < D.range * (hurt ? 0.6 : 0.35) * rk) { mx = -ux * 0.75; mz = -uz * 0.75; }
       else { E.strafeT -= dt; if (E.strafeT <= 0) { E.strafe *= -1; E.strafeT = rnd(1.5, 4); } const k = E.relocT > 0 ? 1.1 : 0.7; mx = -uz * E.strafe * k + ux * 0.2; mz = ux * E.strafe * k + uz * 0.2; }
       E.relocT -= dt;
       // fire: only with the target in sight, or just after losing it (suppressing the cover it ducked behind)
-      if (!noArms && d < D.range * 1.3 && E.blind < 1.5) for (const side of ['la', 'ra']) {
+      if (bk && lungeStep(E, dt, tgt, d)) { mx = 0; mz = 0; go = false; }
+      if (D.mortar) { mortarStep(E, dt, tgt, d, ag); if (E.mw > 0) { mx *= 0.2; mz *= 0.2; } }
+      if (!noArms && d < D.range * 1.3 && E.blind < 1.5 && !(D.mortar && d > 40)) for (const side of ['la', 'ra']) {
         if (!E.arms[side] || !D[side]) continue;
         E.cd[side] -= dt;
         if (E.cd[side] <= 0) {
           if (D[side] === 'rail' && !E.charge) { if (E.see) { E.charge = 1.1; E.chSide = side; emitAll({ t: 'charge', id: E.id, d: 1.1 }); E.cd[side] = 99; } }
-          else if (D[side] !== 'rail') { enemyFire(E, side, tgt); E.atkT = 0; E.cd[side] = EREST[D[side]] * rnd(0.8, 1.3) * (D.rof || 1); }
+          else if (D[side] !== 'rail') { enemyFire(E, side, tgt); E.atkT = 0; E.cd[side] = EREST[D[side]] * rnd(0.8, 1.3) * (D.rof || 1) / ((1 + 0.3 * ag) * (bk ? ELITES.berserk.rof : 1)); }
         }
       }
       // a charging rail fires where it was aimed: a target that ducks behind cover makes it hit the cover. Then the sniper relocates
@@ -605,6 +729,7 @@ function enemiesStep(dt) {
       }
     }
     // steer round walls, cars and hazards; no progress toward where it is going flips the side it goes round by
+    if (!tgt) { E.lt = 0; E.lw = 0; E.mw = 0; }
     E.edge = !go; const mm = Math.hypot(mx, mz); if (mm > 0.05) { const [sx, sz] = steer(E, mx / mm, mz / mm, dt, climb); mx = sx * mm; mz = sz * mm; }
     if (go) {
       const gd = Math.hypot(gx - E.x, gz - E.z);
@@ -615,15 +740,15 @@ function enemiesStep(dt) {
     if (E.detT > 0) { E.detT -= dt; const a = E.detA; if (feel(E, E.x + Math.sin(a) * 3, E.z + Math.cos(a) * 3) === 2) E.detA += 1.3; mx = Math.sin(E.detA); mz = Math.cos(E.detA); }
     // lost for good (target out of sight for 40 s, 50 s walking without getting closer, or a minute without a shot): it drops back in fresh, out of every pilot's view (after 70 s even in view, so a wave never stalls)
     E.lostT = E.see ? 0 : E.lostT + dt; E.atkT = (E.atkT || 0) + dt; const lost = Math.max(E.lostT, (E.noPg || 0) - 10, E.atkT - 20);
-    if (lost > 40 && (lost > 70 || !pl.some(p => losClear(E.x, E.y + 3.2 * s, E.z, p.x, p.y + 2.6, p.z)))) { H.en.delete(E.id); for (const P of H.pr.values()) if (P.held === 'e' + E.id) { P.held = 0; P.rest = false; } H.q.unshift(E.type); continue; }
-    const sp = D.speed * (E.hp.legs > 0 ? 1 : 0.4) * (noArms ? 1.3 : 1);
-    E.vx += (mx * sp - E.vx) * Math.min(1, dt * 3); E.vz += (mz * sp - E.vz) * Math.min(1, dt * 3);
+    if (lost > 40 && (lost > 70 || !pl.some(p => losClear(E.x, E.y + 3.2 * s, E.z, p.x, p.y + 2.6, p.z)))) { H.en.delete(E.id); for (const P of H.pr.values()) if (P.held === 'e' + E.id) { P.held = 0; P.rest = false; } H.q.unshift(E.type + (E.el ? '|' + E.el : '')); continue; }
+    const sp = D.speed * (E.hp.legs > 0 ? 1 : 0.4) * (noArms ? 1.3 : 1) * (E.el & BK ? ELITES.berserk.speed : 1) * (1 + 0.12 * ag);
+    if (!(E.lt > 0)) { E.vx += (mx * sp - E.vx) * Math.min(1, dt * 3); E.vz += (mz * sp - E.vz) * Math.min(1, dt * 3); }
     const px = E.x, pz = E.z, knocked = Math.hypot(E.kx, E.kz) > 3;
     E.x += (E.vx + E.kx) * dt; E.z += (E.vz + E.kz) * dt; E.kx *= Math.pow(0.04, dt); E.kz *= Math.pow(0.04, dt);
     // never walks into the pit or the compactor on its own: only a knock (a hit, a blast, a thrown car) puts it in
     if (!E.inHz && !knocked && hazardZone(E.x, E.z, 0.3)) { E.x = px; E.z = pz; E.vx *= 0.3; E.vz *= 0.3; E.stT = 0; }
     // separation
-    for (const O of list) { if (O === E || !H.en.has(O.id)) continue; const dx = E.x - O.x, dz = E.z - O.z, d = Math.hypot(dx, dz), r = 1.6 * (E.s + O.s); if (d < r && d > 0.01) { E.x += dx / d * (r - d) * 0.5; E.z += dz / d * (r - d) * 0.5; } }
+    for (const O of list) { if (O === E || O.def.fly || !H.en.has(O.id)) continue; const dx = E.x - O.x, dz = E.z - O.z, d = Math.hypot(dx, dz), r = 1.6 * (E.s + O.s); if (d < r && d > 0.01) { E.x += dx / d * (r - d) * 0.5; E.z += dz / d * (r - d) * 0.5; } }
     for (const P of H.pr.values()) { if (P.held || P.type === 'pillar' || (P.type === 'block' && P.rest)) continue; const dx = E.x - P.x, dz = E.z - P.z, d = Math.hypot(dx, dz), r = PROPS[P.type].r + 1.4 * s; if (d < r && d > 0.01 && P.y < E.y + 3 * s) { if (s > 2 && P.rest) { damageProp(P.id, 200, 'e'); continue; } const M = PROPS[P.type].mass, k = P.type === 'block' || M > 3 ? 0 : s / (s + M), o = r - d; E.x += dx / d * o * (1 - k); E.z += dz / d * o * (1 - k); if (k) { [P.x, P.z] = pushOut(P.x - dx / d * o * k, P.z - dz / d * o * k, PROPS[P.type].r * 0.8, P.y, PROPS[P.type].h); P.y = Math.max(P.y, groundAt(P.x, P.z, P.y + 1)); P.dirty = true; } } }
     [E.x, E.z] = pushOut(E.x, E.z, 1.5 * s, E.y, 4.5 * s);
     // the boss crushes pillars in its path
@@ -635,13 +760,31 @@ function enemiesStep(dt) {
 }
 
 // ----- waves -----
-function waveList(n, np) {
-  const boss = n % 5 === 0, L = [], cnt = Math.round((WAVE.cnt0 + n * WAVE.cntW) * (1 + WAVE.cntP * (np - 1)) * (boss ? 0.4 : 1));
-  // the mix grows heavier with the wave: lancers from wave 4 and bruisers from 3 (more of them for a bigger crew) get more common, scrappers fewer
-  const lan = n >= 4 ? Math.min(0.18, 0.08 + 0.008 * n) : 0, bru = n >= 3 ? Math.min(0.24, 0.1 + 0.01 * n + 0.01 * (np - 1)) : 0, scr = n < 3 ? 0.55 : Math.max(0.2, 0.36 - 0.01 * n);
-  for (let i = 0; i < cnt; i++) { const r = Math.random(); L.push(r < lan ? 'lancer' : r < lan + bru ? 'bruiser' : r < lan + bru + scr ? 'scrapper' : 'gunner'); }
+// an elite roll for one enemy: none before wave 6, then a growing share; a second modifier from wave 16. force: always one
+function eliteRoll(type, n, force) {
+  const ok = ELITEOK[type]; if (!ok || n < WAVE.el0 && !force) return '';
+  const p = force ? 1 : Math.min(WAVE.elMax, WAVE.el1 + WAVE.elW * (n - WAVE.el0)); if (Math.random() >= p) return '';
+  let el = ELITES[pick(ok)].bit; if (n >= WAVE.el2 && ok.length > 1 && Math.random() < Math.min(0.3, 0.03 * (n - WAVE.el2 + 1))) { const b = ELITES[pick(ok)].bit; if (!((el | b) === (ELITES.armored.bit | ELITES.shield.bit))) el |= b; }
+  return '|' + el;
+}
+function waveList(n, np, ev) {
+  const boss = n % 5 === 0, L = [], nn = Math.min(n, WAVE.cntK) + Math.max(0, n - WAVE.cntK) * WAVE.cntW2 / WAVE.cntW;
+  let cnt = Math.round((WAVE.cnt0 + nn * WAVE.cntW) * (1 + WAVE.cntP * (np - 1)) * (boss ? 0.4 : 1) * (ev === 'pack' ? 0.55 : 1));
+  // the mix grows heavier with the wave: lancers from wave 4 and bruisers from 3 (more of them for a bigger crew) get more common, scrappers fewer, mortar walkers from 6
+  const lan = n >= 4 ? Math.min(0.18, 0.08 + 0.008 * n) : 0, bru = n >= 3 ? Math.min(0.24, 0.1 + 0.01 * n + 0.01 * (np - 1)) : 0, mor = n >= 6 ? Math.min(0.13, 0.05 + 0.008 * (n - 6)) : 0, scr = n < 3 ? 0.55 : Math.max(0.18, 0.34 - 0.01 * n);
+  for (let i = 0; i < cnt; i++) { const r = Math.random(), t = r < lan ? 'lancer' : r < lan + bru ? 'bruiser' : r < lan + bru + mor ? 'mortar' : r < lan + bru + mor + scr ? 'scrapper' : 'gunner'; L.push(t + eliteRoll(t, n, ev === 'pack' && t !== 'scrapper')); }
+  // at least one elite from wave 6, so the first one is a sure thing
+  if (n >= WAVE.el0 && !L.some(t => t.includes('|'))) { const i = L.findIndex(t => t.startsWith('gunner') || t.startsWith('bruiser')); if (i >= 0) L[i] += eliteRoll(L[i], n, true); }
   if (n === 5 || n === 8) L.splice(2, 0, ...(np > 1 || n === 8 ? ['bruiser', 'bruiser'] : ['bruiser']));
-  if (boss) for (let i = 0; i < Math.max(1, Math.floor(n / 10)) + (np >= 5 && n >= 15 ? 1 : 0); i++) L.splice(3 + i * 4, 0, 'boss');
+  // drone swarms from wave 4, a few more as the waves go on (a swarm is 3 to 6 drones that drop in together)
+  const sw = (n >= 4 ? 1 + Math.floor((n - 4) / 6) : 0) + (ev === 'swarm' ? 3 : 0), sz = Math.min(6, 3 + Math.floor(np / 2) + (n >= 14 ? 1 : 0));
+  for (let k = 0; k < sw; k++) L.splice(Math.min(L.length, 2 + Math.floor((k + 1) * L.length / (sw + 1))), 0, ...Array(sz).fill('drone'));
+  if (boss) {
+    const nb = Math.max(ev === 'twin' ? 2 : 1, Math.floor(n / 10)) + (np >= 5 && n >= 15 ? 1 : 0);
+    for (let i = 0; i < nb; i++) L.splice(3 + i * 4, 0, 'boss');
+    // the warlord brings a shielded escort that drops in beside it
+    if (ev === 'warlord') L.splice(4, 0, ...['gunner', 'bruiser', 'gunner'].slice(0, 2 + (np > 2 ? 1 : 0)).map(t => t + '|' + ELITES.shield.bit + '|esc'));
+  }
   return L;
 }
 function wavesStep(dt) {
@@ -654,12 +797,17 @@ function wavesStep(dt) {
     return;
   }
   if (G.wstate === 'pre' || G.wstate === 'break' || G.wstate === 'clear') {
-    G.wtimer -= dt;
-    if (G.wtimer <= 0) { G.wave++; G.wstate = 'fight'; H.q = waveList(G.wave, H.np); H.spawnT = 0.5; emitAll({ t: 'wave', n: G.wave, st: 'fight' }); }
+    G.wtimer -= dt; if (G.wstate !== 'fight') G.wev = null;
+    if (G.wtimer <= 0) { G.wave++; G.wstate = 'fight'; if (G.wave === 1) { H.evGap = 0; H.evLast = null; } H.vb = []; G.wev = waveEvent(G.wave); H.q = waveList(G.wave, H.np, G.wev); H.spawnT = 0.5; const m = { t: 'wave', n: G.wave, st: 'fight' }; if (G.wev) m.ev = G.wev; emitAll(m); }
   } else if (G.wstate === 'fight') {
     H.spawnT -= dt;
     const cap = WAVE.cap0 + H.np * WAVE.capP + (G.wave > 6 ? WAVE.capLate : 0);
-    if (H.q.length && H.spawnT <= 0 && H.en.size < cap) { spawnEnemy(H.q.shift()); H.spawnT = G.wave % 5 === 0 ? 2.2 : Math.max(0.5, 1.1 - G.wave * 0.03); }
+    // drones count a third each against the cap; a swarm drops in together, and an escort beside its boss
+    let used = 0; for (const E of H.en.values()) used += E.def.fly ? 0.34 : 1;
+    if (H.q.length && H.spawnT <= 0 && used < cap) {
+      const E = spawnEnemy(H.q.shift().replace('|esc', '')); H.spawnT = G.wave % 5 === 0 ? 2.2 : Math.max(0.5, 1.1 - G.wave * 0.03);
+      while (H.q.length && (E.def.fly ? H.q[0] === 'drone' : H.q[0].endsWith('|esc'))) spawnEnemy(H.q.shift().replace('|esc', ''), [E.x, E.z]);
+    }
     if (!H.q.length && !H.en.size) {
       G.wstate = 'clear'; G.wtimer = 14; emitAll({ t: 'wave', n: G.wave, st: 'clear' });
       // fresh scrap between waves: drop a part near the crew, and new cars rain in
@@ -688,10 +836,11 @@ function finish(win, winner) {
 }
 
 function buildSnap(full) {
-  const e = [...H.en.values()].map(E => [E.id, E.type, +E.x.toFixed(2), +E.y.toFixed(2), +E.z.toFixed(2), +E.yaw.toFixed(2), (E.arms.la ? 1 : 0) | (E.arms.ra ? 2 : 0) | (E.hp.legs > 0 ? 4 : 0), +(E.hp.core / E.max.core).toFixed(2), E.s]);
+  // an enemy: id, type, x, y, z, yaw, limbs, core health, scale, and (only when it has any) its elite and state bits
+  const e = [...H.en.values()].map(E => { const a = [E.id, E.type, +E.x.toFixed(2), +E.y.toFixed(2), +E.z.toFixed(2), +E.yaw.toFixed(2), (E.arms.la ? 1 : 0) | (E.arms.ra ? 2 : 0) | (E.hp.legs > 0 ? 4 : 0), +(E.hp.core / E.max.core).toFixed(2), E.s], b = elBits(E); if (b) a.push(b); return a; });
   const p = []; for (const P of H.pr.values()) if (full || P.dirty || P.held) p.push([P.id, +P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2), +P.rx.toFixed(2), +P.ry.toFixed(2), +P.rz.toFixed(2), P.held || 0]);
   const pl = [...H.pl.values()].map(q => [q.id, q.x, q.y, q.z, q.yaw, q.pitch, q.down, q.held, q.od, q.fl, q.spd, q.hpf]);
-  return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length], full, ti: G.titan };
+  return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length, G.wev || 0], full, ti: G.titan };
 }
 function hostStep(dt) {
   if (H.over) return;

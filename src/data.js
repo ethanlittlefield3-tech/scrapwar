@@ -96,14 +96,36 @@ const ENEMIES = {
   bruiser: { name: 'Bruiser', scale: 1.25, hp: { core: 230, la: 70, ra: 70, legs: 110 }, speed: 4.8, range: 30, la: 'rockets', ra: 'scatter', legs: 'tread', core: 'bulwark', col: 0x6e4a3a, wreck: true, thrower: true },
   lancer: { name: 'Lancer', scale: 1, hp: { core: 75, la: 30, ra: 30, legs: 40 }, speed: 6.2, range: 80, la: 'rail', ra: null, legs: 'hopper', core: 'overclock', col: 0x4d4f63, wreck: true },
   boss: { name: 'Juggernaut', scale: 2.7, hp: { core: 1000, la: 280, ra: 280, legs: 460 }, speed: 3.4, range: 70, dmgM: 1.3, rof: 0.75, la: 'rockets', ra: 'rail', legs: 'tread', core: 'bulwark', col: 0x3d2b25, wreck: true, thrower: true },
+  // drones come in swarms: small fast flyers that orbit a pilot, zap, and dive in to peck (a beep and a flashing eye first). Every hit lands on the core, so splash and scatter shred them
+  drone: { name: 'Drone', scale: 0.55, hp: { core: 15, la: 1, ra: 1, legs: 1 }, speed: 12, range: 14, la: null, ra: null, legs: 'hover', core: 'reactor', col: 0x5a524a, wreck: false, fly: 1, peck: 6.5 },
+  // the mortar walker hangs back and lobs shells from the tube on its back: a red circle marks where each one lands, so keep moving
+  mortar: { name: 'Mortar Walker', scale: 1.1, hp: { core: 115, la: 40, ra: 40, legs: 70 }, speed: 5.4, range: 70, la: 'autocannon', ra: null, legs: 'strider', core: 'bulwark', col: 0x5a6040, wreck: true, mortar: 1 },
 };
+// elite modifiers, one bit each in the snapshot (32: its shield is broken, 64: winding up an attack). From wave 6, more of them every wave.
+// take: share of damage that gets through (the Armored plates: everything but the vent). shp: the Shielded energy shield at wave 1 (it grows like hp), back up after reT seconds.
+// boom/bdmg: the Volatile blast a beat after it dies. aura/heal: the Repairer mends every limb in reach by this share of full each second (itself at half)
+const ELITES = {
+  armored: { bit: 1, name: 'Armored', col: 0xa8c4e8, hp: 1.3, take: 0.45 },
+  berserk: { bit: 2, name: 'Berserker', col: 0xff2a1a, hp: 1.15, speed: 1.45, rof: 1.25, lunge: 22 },
+  shield: { bit: 4, name: 'Shielded', col: 0x2f9dff, hp: 1, shp: 75, reT: 9 },
+  volatile: { bit: 8, name: 'Volatile', col: 0xffa21a, hp: 1, boom: 8, bdmg: 44, fuse: 0.85 },
+  repair: { bit: 16, name: 'Repairer', col: 0x45ff6a, hp: 1.1, aura: 13, heal: 0.035 },
+};
+const ELITEOK = { scrapper: ['berserk', 'volatile'], gunner: ['armored', 'berserk', 'shield', 'volatile', 'repair'], bruiser: ['armored', 'shield', 'repair', 'volatile'], lancer: ['armored', 'shield', 'volatile'], mortar: ['armored', 'shield', 'repair'], boss: ['armored'] };
+const elNames = el => Object.values(ELITES).filter(X => el & X.bit);
+// wave events: [banner, what it means]. Boss waves every 10th bring a variant; the others come every few waves from wave 7
+const WEVENTS = { blackout: ['BLACKOUT', 'The lamps are out. Watch for their visors'], scrap: ['SCRAP RAIN', 'Parts are falling all wave long'], pack: ['ELITE PACK', 'Fewer of them, and every one is elite'], swarm: ['DRONE SWARM', 'Splash and scatter shred drones'], warlord: ['WARLORD', 'The Juggernaut brings a shielded escort'], twin: ['TWIN JUGGERNAUTS', 'Two of them. Split their fire'] };
 // damage enemy weapons deal to players, per projectile
 // flamer, arc and shield are player-only parts: no enemy carries them
-const EDMG = { hammer: 0, grapple: 0, flamer: 0, arc: 0, shield: 0, autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24 };
+const EDMG = { hammer: 0, grapple: 0, flamer: 0, arc: 0, shield: 0, autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24, emortar: 30 };
 const ESPEED = { autocannon: 58, scatter: 52, rockets: 30, rail: 190 };
 const EREST = { autocannon: 0.55, scatter: 1.9, rockets: 2.8, rail: 4.2 };
-// how waves grow, per wave (W) and per extra pilot (P). Counts and toughness scale with the crew; enemy damage only with the wave
-const WAVE = { cnt0: 4, cntW: 1.2, cntP: 0.5, hpW: 0.06, hpP: 0.12, bossP: 1.1, dmg0: 0.65, dmgW: 0.05, cap0: 4, capP: 2, capLate: 2 };
+// how waves grow, per wave (W) and per extra pilot (P). Counts and toughness scale a little with the crew (a crew's edge is spreading the fire); enemy damage, elites and aggression only with the wave
+// cntW2: the count grows slower past cntK, so late waves get harder (elites, aggression, damage) more than longer. dmgW2: extra damage per wave past cntK
+// elite share from el0 (el1 at that wave, +elW a wave, up to elMax); a second modifier from wave el2. agg: aggression 0..1 from wave agg0 to agg1 (flanking, focus fire, rate and aim)
+const WAVE = { cnt0: 4, cntW: 1.2, cntW2: 0.5, cntK: 9, cntP: 0.25, hpW: 0.06, hpP: 0.04, bossP: 0.6, dmg0: 0.65, dmgW: 0.05, dmgW2: 0.03, cap0: 4, capP: 1.1, capLate: 1, el0: 6, el1: 0.1, elW: 0.03, elMax: 0.42, el2: 16, agg0: 4, agg1: 16 };
+const waveDmg = w => WAVE.dmg0 + WAVE.dmgW * (w - 1) + WAVE.dmgW2 * Math.max(0, w - WAVE.cntK);
+const waveAgg = w => clamp((w - WAVE.agg0) / (WAVE.agg1 - WAVE.agg0), 0, 1);
 
 const PROPS = {
   car: { hp: 130, r: 2.0, mass: 2, grab: true, boom: 7, bdmg: 55, h: 1.5, burn: 1, fire: 3 },
@@ -122,7 +144,7 @@ const WAVES = 10;
 const VS_TIME = 20 * 60, TITAN_S = 2.2;
 const MODES = { coop: ['Waves', 'Waves: hold out together against endless, harder waves. A Juggernaut every 5th. One reboot each.'], vs: ['Versus Scrapyard', 'Versus: free-for-all for 20 minutes. Most scraps wins, and kills drop the victim\'s parts.'], titan: ['Versus Titan', 'Titan: one pilot is a giant mech against everyone for 20 minutes. Scrap the Titan (3 points) to become it.'] };
 const PUBLIC_URL = 'https://ethanlittlefield3-tech.github.io/scrapwar/';
-const TIPS = ['Shoot the glowing chest vent for triple damage', 'Scrap the Juggernaut for a super weapon with limited shots', 'G picks which arm a part bolts onto', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not'];
+const TIPS = ['Shoot the glowing chest vent for triple damage', 'Scrap the Juggernaut for a super weapon with limited shots', 'G picks which arm a part bolts onto', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not', 'A glowing ring marks an elite: blue shields block from the front, so flank them', 'Kill the green Repairer first: it mends everything near it', 'Amber Volatiles blow up a beat after they die. Back off', 'A red circle on the ground is a mortar shell on its way'];
 const ARENA = 104; // half size: junkyard in the west and middle, the clean district east of x = 56
 
 // ---------- utils ----------
