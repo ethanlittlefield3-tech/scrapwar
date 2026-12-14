@@ -133,6 +133,23 @@ An Xbox controller (or any pad the browser reports with the standard layout) wor
 
 In menus the d-pad or left stick moves the highlight, A picks, B goes back (out of the pause screen or the lobby), LB / RB step through the classes, and left / right change a slider. Type a name or room code on the keyboard. Settings has stick speed and rumble on or off; invert look Y covers both the mouse and the stick. Rumble is short and light: heavy weapons, hits, nearby blasts and heavy footsteps.
 
+### Mobile: phones and tablets
+
+SCRAPWAR runs in the phone's browser (Chrome on Android, Safari on iPhone and iPad) and joins the same rooms as laptops: type the room code or open the invite link. Play it sideways. In portrait a match shows a "Turn your phone sideways" card (iPhone cannot lock the screen; on Android, Play solo, Host and Join go fullscreen and lock landscape, and the ⛶ button toggles fullscreen). The first touch turns the sound on, which phones only allow after a tap.
+
+| Touch | Does |
+| --- | --- |
+| Left thumb | A stick appears where you touch the left half: walk (analog). Push past its ring, forward, to sprint on Strider or hover legs |
+| Right thumb | Drag anywhere on the right half to aim. No acceleration; it slows a little over a target |
+| L FIRE / R FIRE | Fire each arm (hold for a Riot Shield). Keep holding and slide the same finger to aim while firing. While holding a prop they read THROW and DROP; scrapped, NEXT watches the next pilot |
+| JUMP, BOOST, BASH | Jump, leg boost, shoulder bash |
+| USE | Shows up beside a car, a part, a downed crewmate, an airdrop or a console: tap to grab or throw, hold to bolt on, reboot, open or work the console. SWAP puts a part on the other arm |
+| VENT, OD | Heat vent, Overdrive (glows green when charged) |
+| PING | Ping what you aim at. Hold it for the quick-chat wheel and slide toward a line before letting go |
+| ☰, CREW | Pause and settings, crew status (hold). CAM shows while scrapped for the free camera |
+
+Moving, aiming and firing work together with three fingers. On touch the aim assist is a little stronger than with a mouse: a near miss counts as a hit a bit more often, and while you fire the aim eases onto a co-op enemy right next to the crosshair (never onto a rival in Versus). Settings has a touch look speed; invert look Y covers touch too. Buttons are at least 56 px, the garage's arrows, swatches and chips grow for a thumb, and the HUD shrinks on short screens. Auto graphics starts on Low on a phone (one pixel per screen point, no bloom, no shadows, fewer particles); pick Medium or High in Settings to override it. Touching a key, the mouse or a controller hands the hints back to that device.
+
 ## Tips
 
 - Shoot the glowing orange chest vent for triple damage.

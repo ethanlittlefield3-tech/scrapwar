@@ -8,7 +8,7 @@ const PB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 
 // each action's key on the keyboard and its button on the pad; keyGlyph(action) gives the one for the device in use, as HTML
 const GLYPH = { use: ['E', 'X'], od: ['Q', 'Y'], vent: ['R', 'LB'], boost: ['Shift', 'RB'], jump: ['Space', 'A'], bash: ['V', 'B'], horn: ['H', 'R3'], crew: ['Tab', 'View'], fire1: ['L-click', 'LT'], fire2: ['R-click', 'RT'], click: ['Click', 'LT'], drop: ['Right-click', 'RT'], cam: ['C', '▲'], next: ['Click', 'RT'], pause: ['Esc', 'Menu'], move: ['WASD', 'LS'], aim: ['Mouse', 'RS'], back: ['Esc', 'B'], swap: ['G', '◀'] };
 function padGlyph(b) { const c = { A: 'ga', B: 'gb', X: 'gx', Y: 'gy' }[b] || (/^[LR][TB]$/.test(b) ? 'gt' : 'gs'); return `<kbd class="gp ${c}">${b}</kbd>`; }
-function keyGlyph(action) { const g = GLYPH[action]; if (!g) return `<kbd>${esc(String(action))}</kbd>`; return PAD.act ? padGlyph(g[1]) : `<kbd>${g[0]}</kbd>`; }
+function keyGlyph(action) { const g = GLYPH[action]; if (!g) return `<kbd>${esc(String(action))}</kbd>`; return PAD.act ? padGlyph(g[1]) : TOUCH.act ? touchGlyph(action) : `<kbd>${g[0]}</kbd>`; }
 CFG.psens = CFG.psens ?? 1; CFG.rumble = CFG.rumble ?? 1;
 
 function padGet() {

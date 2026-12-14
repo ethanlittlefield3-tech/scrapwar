@@ -210,7 +210,7 @@ function fireArm(side) {
     }
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
-      let best = null, bd = PAD.act ? 0.055 : 0.04; // a little wider on a controller
+      let best = null, bd = PAD.act ? 0.055 : TOUCH.act ? 0.07 : 0.04; // a little wider on a controller, wider still on touch
       const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
       for (const E of cands) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
@@ -330,7 +330,7 @@ function updateInteract(dt) {
       if (h.t >= h.need) { if (h.kind === 'scav') toHost({ t: 'scav', id: h.id, slot: h.slot }); else if (h.kind === 'open') toHost({ t: 'open', id: h.id }); else if (h.kind === 'hz') consoleUse(h); else toHost({ t: 'rev', id: h.id }); G.hold = null; }
     }
   }
-  if (!it) { if (!G.locked && !PAD.act) { pr.classList.remove('hide'); const t = 'Click the screen to aim with the mouse'; if ($('ptx')._h !== t) { $('ptx').innerHTML = t; $('ptx')._h = t; } $('prog').style.display = 'none'; } else pr.classList.add('hide'); return; }
+  if (!it) { if (!G.locked && !PAD.act && !TOUCH.act) { pr.classList.remove('hide'); const t = 'Click the screen to aim with the mouse'; if ($('ptx')._h !== t) { $('ptx').innerHTML = t; $('ptx')._h = t; } $('prog').style.display = 'none'; } else pr.classList.add('hide'); return; }
   pr.classList.remove('hide');
   let txt = '';
   if (it.kind === 'rev') txt = `Hold ${keyGlyph('use')} to reboot ${esc(it.name)}`;
