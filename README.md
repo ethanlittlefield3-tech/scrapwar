@@ -68,6 +68,8 @@ One big map: the gritty junkyard in the west and middle, and a clean district of
 - **Jump pads**: four teal rings with arrows. Two by the central deck throw you up onto it, two throw you onto the container tops in the middle of the yard.
 - **Airdrops**: every 2 or 3 waves mid-fight, and every 3 minutes in Versus, a crate falls under a beam of light. Hold E by it, or break it, for 2 or 3 rare parts and a repair kit for everyone nearby (only the opener in Versus).
 
+Each match picks its weather from the match seed, so everyone in the room sees the same sky: **dusk** (the usual look), **night** (moonlit, the lamps and every glow matter), **dust storm** (thick fog and wind, grit streaking across the glass; enemy visors and vents still show through it) or **overcast morning**. Add `?tod=dusk`, `night`, `storm` or `morning` to the host's address to choose one.
+
 ## Controls
 
 | Key | Does |

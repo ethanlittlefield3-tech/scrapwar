@@ -179,7 +179,7 @@ function fireArm(side) {
   if (P.kind === 'hook') return grapple(side, P, mz, origin);
   if (P.kind === 'flame') return flame(P, mz, origin);
   flash(mz.x, mz.y, mz.z, 2.5, 0.06, P.col);
-  if (arm) { let mf = arm.userData.mf; if (!mf) { mf = halo(0xffd080, 2.2, 1); mf.position.set(0, 0, -3.1); arm.add(mf); arm.userData.mf = mf; } mf.visible = true; mf.material.color.setHex(P.col); mf.scale.setScalar(id === 'scatter' ? 3.2 : id === 'rail' ? 2.8 : 2); clearTimeout(arm.userData.mfT); arm.userData.mfT = setTimeout(() => mf.visible = false, 55); }
+  if (arm) fxMuzzle(arm, id, P.col, side); // star flash, muzzle smoke, autocannon brass (fx.js)
   sfx(id, 0.8);
   if (P.kind === 'proj') {
     const d = camFwd(new THREE.Vector3());
@@ -528,7 +528,7 @@ function viewsUpdate(dt) {
     animMech(E.M, dt, sp / E.s, G.t);
     if (E.M.cfg.legs !== 'tread' && sp > 2) { E.st = (E.st || 0) + sp * dt; if (E.st > 3.5 * E.s) { E.st = 0; if (E.s > 2) { sfxAt('step', E.x, E.z, 1.5); FX.shake = Math.max(FX.shake, 0.4 / (1 + Math.hypot(E.x - G.me.x, E.z - G.me.z) / 20)); dust(E.x, E.z, 6, 2); } else if (Math.random() < 0.5) dust(E.x, E.z, 1, 0.6); } }
     E.M.vent.material = E.hpf < 0.35 && (G.t * 6 | 0) % 2 ? glow(0xffee88) : glow(0xff7a1a);
-    if (E.hpf < 0.4 && Math.random() < 0.15) smoke(E.x, E.y + 3 * E.s, E.z, 1, 0.5, 0.12, 1.5);
+    dmgFx(E, dt, E.hpf, E.flags, E.s, E.M); // smoke, sparks, fire and hot stumps by damage (fx.js)
     if (E.charge > 0) {
       E.charge -= dt; const tgt = nearestPlayerView(E); const cy = E.y + 3.2 * E.s;
       if (tgt) tracer(E.x, cy, E.z, tgt.x, tgt.y + 2.6, tgt.z, 0xff2040, 0.05 + (1 - E.charge) * 0.08, 0.05);
@@ -553,6 +553,7 @@ function viewsUpdate(dt) {
     if (v.M.arms.la) v.M.arms.la.visible = !!(v.fl & 1); if (v.M.arms.ra) v.M.arms.ra.visible = !!(v.fl & 2);
     for (const s of ['la', 'ra']) { const A = v.M.arms[s]; if (!A) continue; const U = A.userData; if (!U.bp) U.bp = A.position.clone(); U.r = lerp(U.r || 0, v.fl & (s === 'la' ? 8 : 16) ? 1 : 0, Math.min(1, dt * 10)); if (U.r > 0.001 || U.r0) { A.position.set(U.bp.x * (1 - 0.45 * U.r), U.bp.y + 0.2 * U.r, U.bp.z - 0.8 * U.r); U.r0 = U.r > 0.001; } }
     animMech(v.M, dt, v.down ? 0 : (v.spd || 0), G.t);
+    dmgFx(v, dt, v.down ? 0.15 : v.hpf, v.fl, v.M.root.scale.x, v.M);
     if (v.down && Math.random() < 0.2) { smoke(v.x, v.y + 2, v.z, 1, 0.5, 0.15, 1.5); if (Math.random() < 0.2) sparks(v.x, v.y + 2.5, v.z, 3, 4); }
   }
   for (const [id, J] of G.jv) {

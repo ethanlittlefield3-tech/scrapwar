@@ -360,7 +360,7 @@ function hostStart() {
   const roster = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookOf(p)));
   H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
   buildArena(seed); hostSpawnProps(seed);
-  const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop' };
+  const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: todPick(seed) };
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
@@ -373,7 +373,7 @@ function cleanupMatch() {
 function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed);
-  fxInit();
+  fxInit(m);
   G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {}; if (G.vs) G.wtimer = VS_TIME;
   for (const p of m.props) addPropView(p);
   const idx = m.roster.findIndex(p => p.id === NET.myId);
