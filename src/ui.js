@@ -43,10 +43,10 @@ function hudUpdate(dt) {
   for (const id of ['sL', 'sC', 'sR']) $(id).classList.toggle('flk', f < 0.25 && !me.down);
   $('xh').className = (G.aimE ? 'lock' : '') + (G.t - KC.t < 0.35 ? ' kill' : '');
   // wave readout
-  if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; const tl = Math.max(0, G.wtimer | 0); $('wv').textContent = (G.titanMode ? 'TITAN' : 'SCRAPYARD') + ` · ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
+  if (G.vs) vsHud(); // the clock, the live scoreboard, the core and the spawn shield (versus.js)
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
   $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
-  $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
+  if (!G.vs) $('vsb').classList.add('hide'); $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
   radar();
 }
 // an arm's HUD name: the weapon, its Mk in the tier color and a green dot per mod (or a super's shots)
@@ -63,11 +63,12 @@ function radar() {
   for (const P of G.pv.values()) if (PROPS[P.type].grab && P.type !== 'barrel') dot(P.x, P.z, '#5a6a6a', 2.5);
   for (const K of G.kv.values()) dot(K.x, K.z, '#ffc21a', 4);
   const ec = ecss(); for (const E of G.ev.values()) dot(E.x, E.z, ec, 3 + E.s * 1.5);
-  for (const v of G.rv.values()) dot(v.x, v.z, paintCss(v.color), 4);
+  for (const v of G.rv.values()) dot(v.x, v.z, vsCol(v), 4);
   worldRadar(x, me, sc, W);
+  vsRadar(x, me, sc, W); // the core and any bounty (versus.js)
   for (const M of COM.mk.values()) { const dx = clamp((M.x - me.x) * sc, -W / 2 + 6, W / 2 - 6), dz = clamp((M.z - me.z) * sc, -W / 2 + 6, W / 2 - 6); x.save(); x.translate(dx, dz); x.rotate(-me.yaw + Math.PI / 4); x.fillStyle = M.col; x.fillRect(-4, -4, 8, 8); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.strokeRect(-4, -4, 8, 8); x.restore(); x.strokeStyle = M.col; x.globalAlpha = 1 - (G.t * 1.2 % 1); x.beginPath(); x.arc(dx, dz, 6 + (G.t * 1.2 % 1) * 10, 0, 7); x.stroke(); x.globalAlpha = 1; }
   x.restore();
-  x.fillStyle = paintCss(me.color); x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
+  x.fillStyle = vsCol(me); x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
 }
 function tagsUpdate() {
   const v3 = new THREE.Vector3(), w = innerWidth, h = innerHeight;
@@ -76,7 +77,7 @@ function tagsUpdate() {
     const show = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
     v.tag.style.display = show ? '' : 'none'; if (!show) continue;
     v.tag.style.left = ((v3.x + 1) / 2 * w) + 'px'; v.tag.style.top = ((1 - v3.y) / 2 * h) + 'px';
-    const t = esc(v.name) + upTag(v.info) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
+    const t = esc(v.name) + upTag(v.info) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : vsTag(v)); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
   }
 }
 const EBARS = [];
@@ -98,6 +99,7 @@ let bannerTO;
 function banner(t, sub, dur = 1.6) { const b = $('banner'); b.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.opacity = 1; clearTimeout(bannerTO); bannerTO = setTimeout(() => b.style.opacity = 0, dur * 1000); }
 // crew table: the host is marked, everyone else shows their round trip to the host (from the host's pings)
 function crewTable() {
+  if (G.vs) return vsCrewTable(); // versus: score, scraps and downs, best first (versus.js)
   const rows = [[G.me.name, G.me, NET.myId]].concat([...G.rv.values()].map(v => [v.name, v, v.id])), hid = NET.host ? NET.myId : 'h' + NET.code, P = G.pings || {};
   const ping = id => { if (!NET.online) return '<td class="pg">solo</td>'; if (id === hid) return '<td class="pg"><span class="hst">HOST</span></td>'; const v = +P[id]; return Number.isFinite(v) && v >= 0 ? `<td class="pg ${v < 90 ? 'ok' : v < 180 ? 'mid' : 'bad'}">${Math.round(v)} ms</td>` : '<td class="pg">--</td>'; };
   $('tab').innerHTML = `<table><tr><th>Pilot</th><th>Ping</th><th>Status</th><th>Left</th><th>Right</th><th>Legs</th><th>Core</th></tr>${rows.map(([n, v, id]) => { const i = v.info || v; return `<tr><td style="color:${paintCss(v.color)}"><i style="background:${paintCss(v.color)}"></i>${esc(n)}${id === NET.myId ? ' (you)' : ''}</td>${ping(id)}<td>${v.dead ? 'SCRAPPED' : v.down ? 'DOWN' : 'OK'}</td><td>${esc(partName('la', i.la))}</td><td>${esc(partName('ra', i.ra))}</td><td>${esc(partName('legs', i.legs))}</td><td>${esc(partName('core', i.core))}</td></tr>`; }).join('')}</table>`;
@@ -122,7 +124,8 @@ function compass() {
   const mark = (wx, wz, col, r, shape) => { const b = Math.atan2(wx - me.x, -(wz - me.z)), a = angDiff(hd, b); if (Math.abs(a) > half) return; const X = px(a); x.globalAlpha = 1 - Math.pow(Math.abs(a) / half, 3) * 0.7; x.fillStyle = col; x.beginPath(); if (shape === 2) { x.moveTo(X, 17); x.lineTo(X + r, 17 + r); x.lineTo(X, 17 + r * 2); x.lineTo(X - r, 17 + r); } else if (shape) { x.moveTo(X, 23); x.lineTo(X - r, 23 + r * 1.6); x.lineTo(X + r, 23 + r * 1.6); } else x.arc(X, 27, r, 0, 7); x.fill(); };
   for (const K of G.kv.values()) if (Math.hypot(K.x - me.x, K.z - me.z) < 90) mark(K.x, K.z, '#ffc21a', 2.5);
   const ec = ecss(); for (const E of G.ev.values()) if (Math.hypot(E.x - me.x, E.z - me.z) < 120) mark(E.x, E.z, ec, E.s > 2 ? 6 : 3.5, 1);
-  for (const v of G.rv.values()) if (!v.dead) mark(v.x, v.z, paintCss(v.color), 4);
+  for (const v of G.rv.values()) if (!v.dead) mark(v.x, v.z, vsCol(v), 4);
+  vsCompass(mark); // the core and any bounty (versus.js)
   for (const M of COM.mk.values()) mark(M.x, M.z, M.col, 6, 2);
   x.globalAlpha = 1;
 }
@@ -131,7 +134,7 @@ const DN = [], DNV = new THREE.Vector3();
 function dmgNums(h) {
   if (CFG.dnum === 0 || !G.me || G.mode !== 'game' || !Array.isArray(h)) return;
   for (const [id, zone, dmg] of h) {
-    const T = typeof id === 'number' ? G.ev.get(id) : typeof id === 'string' && id[0] === 'r' ? G.rv.get(id.slice(1)) : null; if (!T || !(dmg > 0)) continue;
+    const T = typeof id === 'number' ? G.ev.get(id) : typeof id === 'string' && id[0] === 'r' ? G.rv.get(id.slice(1)) : null; if (!T || !(dmg > 0) || (typeof id === 'string' && T.fl & 128)) continue; // nothing lands on a spawn shield
     const crit = zone === 'vent', v = dmg * (typeof id === 'string' ? (crit ? 0.6 : 0.45) : crit ? 3 : 1); let n = DN.find(d => d.T === T && G.t - d.t0 < 0.4);
     if (!n) { const el = document.createElement('b'); $('dnums').appendChild(el); n = { T, v: 0, crit: false, born: G.t, el, ox: rnd(-0.8, 0.8), x: T.x, z: T.z, y: (T.y || 0) + 5.4 * (T.s || 1) }; DN.push(n); }
     n.v += v; n.t0 = G.t; n.crit = n.crit || crit; n.el.textContent = Math.round(n.v); n.el.className = n.crit ? 'cr' : '';
@@ -305,7 +308,8 @@ function renderLobby() {
   $('pcount').textContent = `${RO.length} / 6`;
   $('bStart').classList.toggle('hide', !NET.host); $('bMode').classList.toggle('hide', !NET.host);
   const mode = G.lobbyMode || 'coop', o = NET.host ? myOpts() : cleanOpts(G.lobbyOpts);
-  $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = (NET.host ? '' : MODES[mode][0] + '. ') + MODES[mode][1].replace('20 minutes', o.vt + ' minutes');
+  $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = (NET.host ? '' : MODES[mode][0] + '. ') + MODES[mode][1].replace('20 minutes', o.vt + ' minutes') + vsLobbyNote(mode, o);
+  vsLobby(RO, mode); // the two team columns (versus.js)
   syncOpts();
   const me = RO.find(p => p.id === NET.myId), rdy = !!(me && me.rdy), nr = RO.filter(p => p.rdy).length, cd = G.lobbyCd | 0, lc = $('lcd');
   $('bReady').textContent = rdy ? 'Ready! (press to cancel)' : 'Ready up'; $('bReady').classList.toggle('on', rdy); $('bReady').setAttribute('aria-pressed', rdy);
@@ -368,7 +372,7 @@ function wireMenu() {
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
-  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'coop' }[H.mode || 'coop']; lobbyOptChanged('Mode: ' + MODES[H.mode][0]); };
+  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'team', team: 'coop' }[H.mode || 'coop']; if (H.mode === 'team') teamShuffle(); lobbyOptChanged('Mode: ' + MODES[H.mode][0]); };
   $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
   $('bAgain').onclick = () => {
@@ -388,6 +392,7 @@ function hostStart() {
   const o = myOpts(), D = DIFFS.find(d => d[0] === o.diff), map = mapPick(TUT.want && !NET.online ? MAPS[0].id : o.map, seed); for (const p of H.pl.values()) p.rdy = 0; LOB.end = LOB.cd = 0;
   buildArena(seed, map); hostSpawnProps(seed);
   const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: TOD[o.wx] ? o.wx : todPick(seed), wx: o.wx, map, diff: D ? D[2] : 1, vt: o.vt, th: o.th };
+  Object.assign(m, vsHostStart(o)); // versus extras at the end: obj, lim and, in Team Scrap, tms (versus.js)
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
@@ -395,19 +400,21 @@ function cleanupMatch() {
   for (const b of EBARS) b.style.display = 'none'; dnClear(); markClear(); if (TUT.on) { TUT.on = false; $('tut').classList.add('hide'); $('bSkipTut').classList.add('hide'); } if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; } KC.t = -9; $('kc').classList.remove('on'); G.pings = {};
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
-  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null;
+  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null; vsCleanup();
 }
 function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed, mapId(m.map));
   fxInit(m);
   G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {};
+  vsStart(m); // teams, the objective and the score limit (versus.js)
   DIFF = Number.isFinite(+m.diff) ? clamp(+m.diff, 0.5, 2) : 1; G.titanHp = Number.isFinite(+m.th) ? clamp(+m.th, 0.5, 3) : 1; G.vsMin = VTIMES.includes(+m.vt) ? +m.vt : VS_TIME / 60; if (G.vs) G.wtimer = G.vsMin * 60;
   for (const p of m.props) addPropView(p);
   const idx = m.roster.findIndex(p => p.id === NET.myId);
   const mine = m.roster[idx] || myInfo();
   G.me = makeMe(Object.assign({}, mine, { id: NET.myId }), Math.max(0, idx));
   if (G.vs) { const sp = MAP.vsp[Math.max(0, idx) % MAP.vsp.length]; G.me.x = sp[0]; G.me.z = sp[1]; G.me.yaw = Math.atan2(sp[0], sp[1]); }
+  vsSpawnStart(m); // Team Scrap: each team starts together, the two as far apart as the map allows
   G.me.y = groundAt(G.me.x, G.me.z, 10);
   for (const p of m.roster) if (p.id !== NET.myId) updateRemoteInfo(p);
   buildFpArms();
@@ -415,7 +422,7 @@ function startMatch(m, already) {
   seedCracks(); R.fit(); warmShaders(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
   if (TUT.want && !NET.online && !G.vs) tutStart(TUT.want === 'train'); TUT.want = '';
-  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner('SCRAPYARD', `${G.vsMin} minutes. Most scraps wins. Kills drop parts`, 2.5); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
+  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner(...vsIntro(), 3); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function warmShaders() {
   try {
@@ -451,22 +458,25 @@ function gameOver(m) {
   $('bAgain').textContent = !NET.online ? 'Back to garage' : NET.host ? 'Back to lobby with this crew' : 'Leave room';
   $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
-  $('otitle').textContent = m.vs ? (m.winner ? m.winner.toUpperCase() + ' WINS' : 'DRAW') : m.win ? 'YARD HELD' : 'SCRAPPED';
-  stinger(m.vs ? (m.winner && G.me && m.winner === G.me.name ? 'win' : 'lose') : m.win ? 'win' : 'lose');
-  $('osub').textContent = m.vs ? (m.winner ? `Most scraps when the ${G.vsMin || 20} minutes ran out.` : `Tied on scraps when the ${G.vsMin || 20} minutes ran out.`) : `${NET.online ? 'Your crew' : 'You'} held out until wave ${m.wave}.`;
+  const wt = m.vs && teamOk(m.wt) ? m.wt : -1; $('otitle').style.color = wt >= 0 ? TEAMS[wt].css : '';
+  $('otitle').textContent = m.vs ? (wt >= 0 ? TEAMS[wt].name + ' WINS' : m.winner ? m.winner.toUpperCase() + ' WINS' : 'DRAW') : m.win ? 'YARD HELD' : 'SCRAPPED';
+  stinger(m.vs ? ((wt >= 0 ? teamOf(NET.myId) === wt : m.winner && G.me && m.winner === G.me.name) ? 'win' : 'lose') : m.win ? 'win' : 'lose');
+  $('osub').textContent = m.vs ? vsOverSub(m) : `${NET.online ? 'Your crew' : 'You'} held out until wave ${m.wave}.`;
   $('awards').innerHTML = (m.aw || []).map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   // the MVP: the winner in versus, otherwise most scraps, then most damage. Their card shows a snapshot of their mech
   const rows = Array.isArray(m.rows) ? m.rows : [], ids = Array.isArray(m.ids) ? m.ids : [], num = v => Number.isFinite(+v) ? Math.round(+v) : 0;
   const infoOf = i => { const id = ids[i]; return id === NET.myId ? G.me : id && G.rv.get(id) ? G.rv.get(id).info : null; }, pc = i => { const I = infoOf(i); return I ? paintCss(I.color) : '#8a8f96'; };
   let mi = -1; rows.forEach((r, i) => { if (mi < 0 || num(r[1]) > num(rows[mi][1]) || (num(r[1]) === num(rows[mi][1]) && num(r[2]) > num(rows[mi][2]))) mi = i; });
   if (m.vs && m.winner) { const w = rows.findIndex(r => r[0] === m.winner); if (w >= 0) mi = w; }
+  if (wt >= 0) { const w = rows.findIndex(r => r[7] === wt); if (w >= 0) mi = w; } // the winning team's best pilot (the rows come best first)
   const mv = $('mvp'), show = mi >= 0 && (num(rows[mi][1]) > 0 || num(rows[mi][2]) > 0); mv.classList.toggle('hide', !show);
   if (show) {
     const r = rows[mi], I = infoOf(mi), snap = I ? mechSnap(I) : null;
     mv.style.setProperty('--pc', pc(mi));
-    mv.innerHTML = `${snap ? `<img class="snap" src="${snap}" alt="">` : '<i class="snap"></i>'}<div><div class="t">MVP</div><div class="n" style="color:${pc(mi)}">${esc(r[0])}</div><div class="k"><span><b>${num(r[1])}</b>scraps</span><span><b>${num(r[2])}</b>damage</span><span><b>${num(r[3])}</b>thrown</span><span><b>${num(r[4])}</b>parts</span></div>${I ? `<div class="ld">${esc(partName('la', I.la))} · ${esc(partName('ra', I.ra))} · ${esc(partName('legs', I.legs))} · ${esc(partName('core', I.core))}</div>` : ''}</div>`;
+    mv.innerHTML = `${snap ? `<img class="snap" src="${snap}" alt="">` : '<i class="snap"></i>'}<div><div class="t">MVP</div><div class="n" style="color:${pc(mi)}">${esc(r[0])}</div><div class="k">${m.vs ? `<span><b>${num(r[6])}</b>points</span>` : ''}<span><b>${num(r[1])}</b>scraps</span><span><b>${num(r[2])}</b>damage</span><span><b>${num(r[3])}</b>thrown</span><span><b>${num(r[4])}</b>parts</span></div>${I ? `<div class="ld">${esc(partName('la', I.la))} · ${esc(partName('ra', I.ra))} · ${esc(partName('legs', I.legs))} · ${esc(partName('core', I.core))}</div>` : ''}</div>`;
   }
   $('ostats').innerHTML = `<table class="otab"><tr><th>Pilot</th><th>Scraps</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${rows.map((r, i) => { const best = k => rows.every(q => num(q[k]) <= num(r[k])) && num(r[k]) > 0; return `<tr class="${ids[i] === NET.myId ? 'me' : ''}" style="--pc:${pc(i)}"><td>${esc(r[0])}${ids[i] === NET.myId ? ' <small style="color:var(--dim)">(you)</small>' : ''}${i === mi && show ? '<span class="crown">MVP</span>' : ''}</td>${[1, 2, 3, 4, 5].map(k => `<td class="${k < 5 && best(k) && rows.length > 1 ? 'top' : ''}">${num(r[k])}</td>`).join('')}</tr>`; }).join('')}</table>`;
+  if (m.vs) $('ostats').innerHTML = vsOverTable(m, rows, ids, mi, show, pc); // versus: the ordered scoreboard, and the team totals (versus.js)
   $('over').classList.remove('hide');
 }
 
@@ -477,7 +487,7 @@ const VTIMES = [10, 20, 30], TITANHP = [[0.75, 'Light (x0.75)'], [1, 'Standard']
 const EMOTES = ['Ready!', 'Wait', 'GG', "Let's go"], QUICK = ['Need help!', 'On my way', 'Fall back', 'Nice one!'];
 const LOB = { end: 0, cd: 0, emo: {}, seen: null, shown: 0, sayT: [] };
 GLYPH.ping = ['Z', '▶'];
-function cleanOpts(o) { o = o && typeof o === 'object' ? o : {}; return { wx: WEATHERS.some(w => w[0] === o.wx) ? o.wx : 'random', map: o.map === 'random' || MAPS.some(m => m.id === o.map) ? o.map : MAPS[0].id, diff: DIFFS.some(d => d[0] === o.diff) ? o.diff : 'normal', vt: VTIMES.includes(+o.vt) ? +o.vt : 20, th: TITANHP.some(t => t[0] === +o.th) ? +o.th : 1 }; }
+function cleanOpts(o) { o = o && typeof o === 'object' ? o : {}; return { wx: WEATHERS.some(w => w[0] === o.wx) ? o.wx : 'random', map: o.map === 'random' || MAPS.some(m => m.id === o.map) ? o.map : MAPS[0].id, diff: DIFFS.some(d => d[0] === o.diff) ? o.diff : 'normal', vt: VTIMES.includes(+o.vt) ? +o.vt : 20, th: TITANHP.some(t => t[0] === +o.th) ? +o.th : 1, obj: VOBJS.some(v => v[0] === o.obj) ? o.obj : 'kills', lim: SLIMITS.includes(+o.lim) ? +o.lim : 0 }; }
 function myOpts() { return CFG.lopts = cleanOpts(CFG.lopts); }
 // the map option: the host picks in the lobby (everyone sees it), solo picks in the garage. 'random' is settled by the match seed when the match starts
 function mapPick(id, seed) { return id === 'random' ? MAPS[((seed >>> 0) % 7919) % MAPS.length].id : mapId(id); }
@@ -513,6 +523,7 @@ function lobbyOptChanged(txt) { if (LOB.end) { LOB.end = performance.now() + 500
 // at the host: ready flags, chat lines and map pings from every pilot (hostMsg hands over what it does not know)
 function lobbyMsg(from, m) {
   const p = H.pl.get(from); if (!p || !m) return; const now = performance.now();
+  if (m.t === 'team') return vsTeamPick(from, m);
   if (m.t === 'rdy') { if (G.mode !== 'lobby') return; p.rdy = m.r ? 1 : 0; lobbyBroadcast(); }
   else if (m.t === 'chat') {
     // at most 4 lines in 6 seconds, half a second apart
@@ -551,6 +562,7 @@ function syncOpts() {
   for (const [id, k] of [['oWx', 'wx'], ['oDiff', 'diff'], ['oVt', 'vt'], ['oTh', 'th']]) { $(id).value = String(o[k]); $(id).disabled = !NET.host; }
   $('sWx').value = mine.wx; $('sDiff').value = mine.diff; syncMapOpt(o, mine);
   $('ldiff').classList.toggle('hide', mode !== 'coop'); $('lvt').classList.toggle('hide', mode === 'coop'); $('lth').classList.toggle('hide', mode !== 'titan');
+  vsSyncOpts(o, mode);
 }
 function wireLobby() {
   const fill = (id, list) => { $(id).innerHTML = list.map(([v, n, , d]) => `<option value="${v}">${n}${d ? ' · ' + d : ''}</option>`).join(''); };
@@ -567,7 +579,7 @@ function wireLobby() {
   $('bSay').onclick = sayChat; $('lchat').addEventListener('keydown', e => { if (e.key === 'Enter') sayChat(); });
   // every real click on a button ticks on the interface bus (the pad's own presses already make a sound)
   addEventListener('click', e => { if (!e.isTrusted) return; const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) uiSnd('click'); }, true);
-  syncOpts();
+  vsWireLobby(fill); syncOpts();
 }
 
 // ---------- in-match comms: map pings on what you aim at, and four quick lines ----------
@@ -583,7 +595,7 @@ function pingPress() {
   if (me.down || me.dead) best = { k: 'help', x: me.x, y: me.y, z: me.z };
   else {
     for (const E of G.ev.values()) take(E.x, E.y + 2.6 * E.s, E.z, 2.4 * E.s, { k: 'foe', e: E.id, y0: E.y });
-    for (const r of G.rv.values()) { if (G.vs && !r.down) take(r.x, r.y + 2.6, r.z, 2.2, { k: 'foe', e: 'r' + r.id }); else if (!G.vs && r.down && !r.dead) take(r.x, r.y + 1.5, r.z, 2.2, { k: 'help' }); }
+    for (const r of G.rv.values()) { if (G.vs && !r.down && !vsMate(r.id)) take(r.x, r.y + 2.6, r.z, 2.2, { k: 'foe', e: 'r' + r.id }); else if (!G.vs && r.down && !r.dead) take(r.x, r.y + 1.5, r.z, 2.2, { k: 'help' }); }
     for (const P of G.pv.values()) if (P.type === 'car' || P.type === 'van') take(P.x, P.y + 1, P.z, 2.4, { k: 'car', e: 'p' + P.id }, 0.15);
     for (const K of G.kv.values()) take(K.x, (K.m ? K.m.position.y : 0) + 1, K.z, 1.8, { k: 'part' }, 0.1);
     if (best && best.y0 !== undefined) best.y = best.y0;

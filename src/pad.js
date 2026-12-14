@@ -102,7 +102,7 @@ function padGame(gp, b, dn, dt) {
 const PADV = new THREE.Vector3(), PADF = new THREE.Vector3();
 function padOnTarget() {
   const o = R.cam.position, f = camFwd(PADF), cands = [...G.ev.values()];
-  if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
+  if (G.vs) for (const v of G.rv.values()) if (!v.down && !vsMate(v.id)) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
   for (const E of cands) { PADV.set(E.x - o.x, E.y + 2.6 * E.s - o.y, E.z - o.z); const d = PADV.length(); if (d > 160 || d < 1) continue; if (PADV.normalize().angleTo(f) < Math.atan(1.5 * E.s / d)) return E.id; }
   return null;
 }

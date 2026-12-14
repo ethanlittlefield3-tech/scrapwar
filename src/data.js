@@ -226,7 +226,7 @@ let ARENA = 104; // half size of the map in play (mapSet in world.js sets it fro
 const MAPS = [{
   id: 'yard', name: 'The Scrapyard',
   vsp: [[-60, 64], [30, -50], [80, -36], [20, 64], [-90, 6], [80, 40], [-30, -60], [66, 86]],
-  zones: [],
+  zones: [[-52, -4], [-36, 56], [22, -44], [8, 60], [0, 22], [80, 44]],
 }];
 let MAP = MAPS[0];
 

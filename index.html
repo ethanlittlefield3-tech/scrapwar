@@ -367,6 +367,46 @@ body.touchon #ammo{left:22%;right:calc(380px*var(--tk,1));gap:10px}body.touchon 
 body.touchon #feed{top:calc(86px*var(--tk,1));right:calc(130px*var(--tk,1));width:min(340px,34vw)}
 body.touchon #tut{top:calc(80px*var(--tk,1));width:min(300px,34vw);padding:8px 12px 10px}body.touchon #tut .tx{font-size:15px}
 body.touchon #qwheel{z-index:2}body.touchon #qwheel div{font-size:17px;padding:8px 14px}
+/* versus: the live scoreboard under the clock, the core line, the spawn shield, the scrapped-by card, the lobby's team columns, the results */
+#top .w.sd{color:#ff5a3a}
+#vsb{display:grid;justify-items:center;gap:3px;margin-top:3px;font-size:13px;line-height:1.2;color:#ffe;text-shadow:0 1px 3px #000}
+#vsb .tsb{display:flex;align-items:center;gap:7px;background:#000a;border-radius:6px;padding:3px 10px;font-weight:700;white-space:nowrap}
+#vsb .tsb b{font:400 17px "Russo One",system-ui;font-variant-numeric:tabular-nums;min-width:18px}
+#vsb .tsb em{font-style:normal;font-size:11px;color:var(--hz);min-width:20px}
+#vsb .tn{font-size:12.5px;letter-spacing:.08em;line-height:1}#vsb .tn small{display:block;font-size:9px;letter-spacing:.14em;color:#fff;margin-top:1px}
+#vsb .bar{display:flex;width:clamp(48px,11vw,120px);height:8px;background:#0009;border:1px solid #ffffff38;border-radius:2px;overflow:hidden}#vsb .bar u{display:block;height:100%}#vsb .bar.r{justify-content:flex-end}
+#vsb .fsb{display:grid;gap:1px;min-width:168px;background:#000a;border-radius:6px;padding:3px 9px}
+#vsb .r{display:grid;grid-template-columns:12px 8px minmax(0,1fr) auto;gap:6px;align-items:center;text-align:left;color:#d8cfc5}
+#vsb .r>span:first-child{color:#9aa0a8;font-size:11px}#vsb .r i{width:8px;height:8px;border-radius:50%}
+#vsb .r .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px}#vsb .r s{text-decoration:none;color:var(--hz);font-size:10.5px;font-weight:700;margin-left:5px}
+#vsb .r b{font-variant-numeric:tabular-nums}#vsb .r b small{color:var(--hz);font-size:10.5px;font-weight:600}#vsb .r.me{color:#fff;font-weight:700}
+#vsb .ob,#vsb .nt{background:#000a;border-radius:5px;padding:2px 9px;white-space:nowrap;font-size:12.5px}
+#vsb .ob i{display:inline-block;width:8px;height:8px;transform:rotate(45deg);margin-right:7px}#vsb .ob.in{box-shadow:inset 0 0 0 1px #ffffff66}#vsb .ob.wn{color:var(--hz)}
+#vsb .nt.sh{color:#bff3ff;box-shadow:inset 0 0 0 1px #6ff6ff88}#vsb .nt.bt{color:var(--hz);box-shadow:inset 0 0 0 1px #ffc21a88}
+body.vson #feed{width:min(420px,34vw)}
+#vshield{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 14px #6ff6ff8c,inset 0 0 14px 2px #cff6ff99;opacity:0;transition:opacity .3s}
+#vshield.on{opacity:1;animation:vsh .9s ease-in-out infinite alternate}@keyframes vsh{to{opacity:.55}}
+.kdc{display:grid;justify-items:center;gap:5px;padding:14px 28px 12px;background:#0c0d0ee0;border:2px solid #ffffff2e;border-radius:10px;min-width:min(300px,80vw)}
+.kdc .k1{font:400 13px "Russo One",system-ui;letter-spacing:.22em;color:var(--hz)}
+.kdc .k2{font-size:clamp(26px,4.4vw,40px);line-height:1.05}
+.kdc .k3{font:600 15px "Chakra Petch",system-ui;color:#ffe}
+.kdc .k4{display:grid;grid-template-columns:auto 120px 3em;gap:8px;align-items:center;font:600 13px "Chakra Petch",system-ui;color:#d8cfc5}
+.kdc .k4 i{display:block;height:8px;background:#2a0a05;border:1px solid #0008;border-radius:2px;overflow:hidden}.kdc .k4 u{display:block;height:100%;background:#ff5a3a}.kdc .k4 b{text-align:left;color:#fff}
+.kdc .k5{font:600 14px "Chakra Petch",system-ui;color:#cfe;margin-top:3px}.kdc .k5 b{color:#fff;font-size:17px}
+body.vson #downed.fc{padding-top:196px}@media (max-height:460px){body.vson #downed.fc{padding-top:126px}}
+#downed.fc .kdc{padding:6px 16px;gap:2px}#downed.fc .kdc .k2{font-size:20px}#downed.fc .kdc .k4{display:none}
+#lteams{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
+#lteams .tc{background:#0c0d0e;border-radius:6px;border-top:3px solid var(--tc);padding:6px 9px 8px;min-width:0;display:flex;flex-direction:column}
+#lteams h3{margin:0 0 4px;font:400 14px "Russo One",system-ui;letter-spacing:.12em;color:var(--tc);display:flex;justify-content:space-between}#lteams h3 small{color:var(--dim);font:600 13px "Chakra Petch",system-ui}
+#lteams ul{list-style:none;margin:0 0 6px;padding:0;font-size:14px;flex:1}#lteams li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 0}#lteams li.me{font-weight:700;color:#fff}#lteams li.no{color:var(--dim)}
+#lteams button{font:inherit;font-size:13.5px;font-weight:700;width:100%;padding:7px 6px;border-radius:6px;border:2px solid var(--tc);background:none;color:var(--tc);cursor:pointer}#lteams button:hover{background:color-mix(in srgb,var(--tc) 16%,#0000)}#lteams button:disabled{opacity:.4;cursor:default}
+body.touchon #lteams button{min-height:44px}
+.ovt{display:flex;justify-content:center;align-items:baseline;gap:14px;margin:4px 0 6px;font:400 clamp(20px,3.4vw,30px) "Russo One",system-ui}.ovt span{color:var(--dim)}
+#tab tr.tmh td{font:400 13px "Russo One",system-ui;letter-spacing:.12em;padding-top:8px;border-bottom:1px solid #ffffff22}
+/* a short screen (a phone on its side, a small window): the free-for-all board is two by two, and the core line and the notes step aside while a banner is up */
+@media (max-height:560px){#vsb .fsb{grid-template-columns:auto auto;gap:0 16px;min-width:0}#vsb .r{line-height:15px}#vsb .r .n{max-width:84px}#vsb .ob,#vsb .nt{font-size:12px}}
+@media (max-height:700px){#vsb.bn .ob,#vsb.bn .nt{visibility:hidden}}
+body.touchon.vson #feed{top:calc(132px*var(--tk,1))}body.touchon #vsb{margin-top:6px}body.touchon #vsb .bar{width:clamp(40px,8vw,90px)}
 #rotate{position:fixed;inset:0;z-index:40;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;background:#120c09f7;color:var(--ink);text-align:center;font-family:"Russo One",system-ui,sans-serif;font-size:24px}
 #rotate small{font-family:"Chakra Petch",system-ui,sans-serif;font-size:15px;color:var(--dim);max-width:22em}
 #rotate svg{width:96px;height:96px;animation:rotp 2.4s ease-in-out infinite}#rotate .big{width:auto;padding:12px 28px}
@@ -434,11 +474,12 @@ body.touchon #qwheel{z-index:2}body.touchon #qwheel div{font-size:17px;padding:8
       <button class="big alt" id="bCopy">Copy invite link</button>
       <h2>CREW <span id="pcount"></span></h2>
       <ul id="plist"></ul>
+      <div id="lteams" class="hide"></div>
       <div id="lmsg" style="color:var(--dim);font-size:14px"></div>
       <h2>MATCH</h2>
       <p id="lmode" style="font-size:14px;margin:0"></p>
       <button class="big alt" id="bMode">Mode: Waves</button>
-      <div id="lopts" class="sets"><label id="lwx">Weather<select id="oWx"></select></label><label id="ldiff">Difficulty<select id="oDiff"></select></label><label id="lvt">Match length<select id="oVt"></select></label><label id="lth">Titan armor<select id="oTh"></select></label></div>
+      <div id="lopts" class="sets"><label id="lwx">Weather<select id="oWx"></select></label><label id="ldiff">Difficulty<select id="oDiff"></select></label><label id="lvt">Match length<select id="oVt"></select></label><label id="lth">Titan armor<select id="oTh"></select></label><label id="lobj">Objective<select id="oObj"></select></label><label id="llim">Score limit<select id="oLim"></select></label></div>
       <div id="lcd" class="hide"></div>
       <button class="big" id="bReady" aria-pressed="false">Ready</button>
       <button class="big alt" id="bStart">Start now</button>
@@ -474,7 +515,7 @@ body.touchon #qwheel{z-index:2}body.touchon #qwheel div{font-size:17px;padding:8
   </svg>
   <div id="xh"></div><div id="hit"></div>
   <div id="compass"><canvas id="cmp" width="460" height="34"></canvas><i></i></div>
-  <div id="top"><div class="w" id="wv">WAVE 1</div><div class="s" id="ws"></div><div class="tip" id="wtip"></div></div>
+  <div id="top"><div class="w" id="wv">WAVE 1</div><div class="s" id="ws"></div><div id="vsb" class="hide"></div><div class="tip" id="wtip"></div></div>
   <div id="dnums"></div>
   <div id="kc"><b>SCRAPPED</b><span id="kcn"></span></div>
   <div id="feed"></div>
@@ -501,6 +542,7 @@ body.touchon #qwheel{z-index:2}body.touchon #qwheel div{font-size:17px;padding:8
     <div class="scr" id="sR"><canvas id="radar" width="200" height="200"></canvas></div>
   </div>
   <div id="hdir"></div>
+  <div id="vshield"></div>
   <div id="boss" class="hide"><b>JUGGERNAUT</b><div class="bar"><i id="bossbar"></i></div></div>
   <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p id="pmsg">The match keeps running for your crew. Click below to grab the mouse again.</p><label class="tonly">Touch look speed <input type="range" id="tsens2" min="0.4" max="2.5" step="0.05"></label><label class="monly">Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Field of view <small id="fovv2"></small><input type="range" id="fov2" min="60" max="100" step="1"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="inv2" style="width:20px;height:20px;margin:0"> Invert look Y</label><label class="monly">Stick look speed <input type="range" id="psens2" min="0.4" max="2.5" step="0.05"></label><label class="monly" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rumb2" style="width:20px;height:20px;margin:0"> Controller rumble</label><label>Master volume <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Effects <input type="range" id="sfxv2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Interface <input type="range" id="uiv2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><label>Enemy color <select id="ecol2"><option value="0">Red</option><option value="1">Magenta (colorblind)</option><option value="2">White (colorblind)</option></select></label><label>HUD size <small id="hscv2"></small><input type="range" id="hsc2" min="0.8" max="1.3" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="shk2" style="width:20px;height:20px;margin:0"> Screen shake</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dnum2" style="width:20px;height:20px;margin:0"> Damage numbers</label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big alt hide" id="bSkipTut">Skip training</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
   <div id="downed" class="hide"><div>SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small></div><p id="fchint" class="hide"></p></div>
@@ -1674,7 +1716,7 @@ let ARENA = 104; // half size of the map in play (mapSet in world.js sets it fro
 const MAPS = [{
   id: 'yard', name: 'The Scrapyard',
   vsp: [[-60, 64], [30, -50], [80, -36], [20, 64], [-90, 6], [80, 40], [-30, -60], [66, 86]],
-  zones: [],
+  zones: [[-52, -4], [-36, 56], [22, -44], [8, 60], [0, 22], [80, 44]],
 }];
 let MAP = MAPS[0];
 
@@ -4358,12 +4400,12 @@ function boostPress() {
   if (me.legs === 'tread' && me.ground) { me.boostCd = 4.5 * cdk; toHost({ t: 'stomp', x: me.x, z: me.z }); FX.shake = 1; sfx('boom', 0.8); dust(me.x, me.z, 30, 6); }
 }
 
-function aimTargets() { const a = []; for (const E of G.ev.values()) a.push(E.M.root); if (G.vs) for (const v of G.rv.values()) if (!v.down) a.push(v.M.root); for (const P of G.pv.values()) if (P.id !== G.me.held) a.push(P.m); for (const m of STATIC_MESHES) a.push(m); return a; }
+function aimTargets() { const a = []; for (const E of G.ev.values()) a.push(E.M.root); if (G.vs) for (const v of G.rv.values()) if (!v.down && !vsMate(v.id)) a.push(v.M.root); for (const P of G.pv.values()) if (P.id !== G.me.held) a.push(P.m); for (const m of STATIC_MESHES) a.push(m); return a; }
 function hitInfo(obj) { let o = obj; const zone = obj.userData.zone; while (o) { if (o.userData.eid !== undefined) return { e: o.userData.eid, zone: zone || 'core' }; if (o.userData.rid !== undefined) return { e: 'r' + o.userData.rid, zone: zone || 'core' }; if (o.userData.pid !== undefined) return { p: o.userData.pid }; o = o.parent; } return {}; }
 function muzzle(side) { const a = G.fpArms[side]; const v = new THREE.Vector3(0, 0, (a && a.userData.mz) || -3); if (a) a.localToWorld(v); return v; }
 
 function fireArm(side) {
-  const me = G.me, id = me[side], P = myStat(side);
+  const me = G.me, id = me[side], P = myStat(side); vsFired();
   me.cd[side] = P.rate / (me.od > 0 ? 1.6 : 1); (G.fireT || (G.fireT = {}))[side] = G.t; // the crew sees this arm fire (state flag bits 32, 64)
   if (me.od <= 0) me.heat += P.heat * (me.cls === 'assault' ? 0.85 : 1);
   if (P.sup) return fireSup(side, P, id);
@@ -4407,7 +4449,7 @@ function fireHits(P, id, mz, origin) {
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
       let best = null, bd = PAD.act ? 0.055 : TOUCH.act ? 0.07 : 0.04; // a little wider on a controller, wider still on touch
-      const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
+      const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down && !vsMate(v.id)) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
       for (const E of cands) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
         const ang = TMP.normalize().angleTo(d) - Math.atan(1.2 * E.s / dist) * 0.6; if (ang < bd) { bd = ang; best = E; }
@@ -4441,7 +4483,7 @@ function flame(P, mz, o) {
   const V = new THREE.Vector3();
   const inCone = (x, y, z, r) => { V.set(x - o.x, y - o.y, z - o.z); const L = V.length(); if (L - r > P.range) return false; if (L > r + 1 && V.dot(d) / L < cosC - r / L * 0.5) return false; V.divideScalar(L || 1); RAY.set(o, V); RAY.far = Math.max(0.1, L - r); return !RAY.intersectObjects(STATIC_MESHES, true).length; };
   for (const E of G.ev.values()) if (inCone(E.x, E.y + 2.5 * E.s, E.z, 1.5 * E.s)) { h.push([E.id, 'core', P.dmg]); any = true; if (Math.random() < 0.3) sparks(E.x, E.y + 2.5 * E.s, E.z, 2, 4, [1, 0.5, 0.1]); }
-  if (G.vs) for (const v of G.rv.values()) if (!v.down && inCone(v.x, v.y + 2.5, v.z, 1.5)) { h.push(['r' + v.id, 'core', P.dmg]); any = true; }
+  if (G.vs) for (const v of G.rv.values()) if (!v.down && !vsMate(v.id) && inCone(v.x, v.y + 2.5, v.z, 1.5)) { h.push(['r' + v.id, 'core', P.dmg]); any = true; }
   for (const Q of G.pv.values()) if (Q.id !== me.held && !Q.held && Q.type !== 'pillar' && inCone(Q.x, Q.y + 1, Q.z, PROPS[Q.type].r)) h.push(['p' + Q.id, 'prop', P.dmg * 0.5]);
   if (h.length) toHost({ t: 'hit', w: P.name, h });
   if (any && G.flameN % 3 === 0) hitMark(false);
@@ -4459,7 +4501,7 @@ function meleeHit(dmg, reach, wname, kbF, big) {
     let zone = dz0.e === E.id ? dz0.zone : (me.pitch < -0.25 ? 'legs' : 'core');
     h.push([E.id, zone, dmg]); kbs.push([E.id, fx * kbF, fz * kbF]); any = true; sparks(E.x, E.y + 2.5 * E.s, E.z, 25, 12); if (zone === 'vent') hitMark(true);
   }
-  if (G.vs) for (const v of G.rv.values()) if (!v.down && inArc(v.x, v.z, 1.5)) { h.push(['r' + v.id, 'core', dmg]); any = true; sparks(v.x, v.y + 2.5, v.z, 20, 10); }
+  if (G.vs) for (const v of G.rv.values()) if (!v.down && !vsMate(v.id) && inArc(v.x, v.z, 1.5)) { h.push(['r' + v.id, 'core', dmg]); any = true; sparks(v.x, v.y + 2.5, v.z, 20, 10); }
   for (const P of G.pv.values()) if (P.id !== me.held && !P.held && inArc(P.x, P.z, PROPS[P.type].r)) {
     any = true; sparks(P.x, P.y + 1, P.z, 12, 8);
     if (P.type === 'pillar') h.push(['p' + P.id, 'prop', dmg * 1.4]); else { toHost({ t: 'kick', id: P.id, vx: fx * kbF * 1.6, vy: 7, vz: fz * kbF * 1.6 }); h.push(['p' + P.id, 'prop', dmg * 0.3]); }
@@ -4471,7 +4513,7 @@ function meleeHit(dmg, reach, wname, kbF, big) {
 }
 function bash() {
   const me = G.me; if (me.down || (G.bashT || 0) > G.t || (G.hold && G.hold.kind === 'scav')) return;
-  G.bashT = G.t + 1.5; me.vx += -Math.sin(me.yaw) * 16; me.vz += -Math.cos(me.yaw) * 16; FX.shake = 0.3; sfx('jet', 0.6);
+  G.bashT = G.t + 1.5; vsFired(); me.vx += -Math.sin(me.yaw) * 16; me.vz += -Math.cos(me.yaw) * 16; FX.shake = 0.3; sfx('jet', 0.6);
   setTimeout(() => G.me && !G.me.down && meleeHit(38, 3.8, 'Shoulder Bash', 13, 0), 140);
 }
 function grapple(side, P, mz, origin) {
@@ -4550,7 +4592,7 @@ function interactPress() {
   else if (it.kind === 'grab') { me.held = it.id; toHost({ t: 'grab', id: it.id }); sfx('grab'); FX.shake = 0.3; }
 }
 function throwHeld() {
-  const me = G.me; if (!me.held) return;
+  const me = G.me; if (!me.held) return; vsFired();
   const d = camFwd(new THREE.Vector3()), pw = 30 * (PARTS.core[me.core].grab > 1 ? 1.5 : 1) * (me.od > 0 ? 1.3 : 1);
   toHost({ t: 'throw', id: me.held, vx: d.x * pw, vy: d.y * pw + 6, vz: d.z * pw }); me.held = null; sfx('throw'); FX.shake = 0.4;
 }
@@ -4562,7 +4604,7 @@ function vent() { const me = G.me; if (me.ventT > G.t || me.heat < 5) return; me
 function onClient(m) {
   const me = G.me;
   switch (m.t) {
-    case 'lobby': G.roster = m.players; G.lobbyMode = m.mode; G.lobbyOpts = m.opts; G.lobbyCd = m.cd | 0; renderLobby(); break;
+    case 'lobby': G.roster = m.players; G.lobbyTms = m.tms; G.lobbyMode = m.mode; G.lobbyOpts = m.opts; G.lobbyCd = m.cd | 0; renderLobby(); break;
     case 'chat': case 'mk': commsMsg(m); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
@@ -4583,7 +4625,7 @@ function onClient(m) {
     case 'supdrop': supDropMsg(m); break;
     case 'ps': addPropView(m.p); break;
     case 'pd': { const P = G.pv.get(m.id); if (P && m.q) { R.scene.remove(P.m); G.pv.delete(m.id); smoke(P.x, P.y + 1, P.z, 6, 1, 0.2, 2); break; } if (P) { if (P.type === 'pillar') { for (let i = 0; i < 14; i++) debris(P.x + rnd(-1, 1), rnd(1, 8), P.z + rnd(-1, 1), 0x8a8580, rnd(0.6, 1.4)); dust(P.x, P.z, 20, 3); sfxAt('smash', P.x, P.z, 1); } else if (!PROPS[P.type].boom) { for (let i = 0; i < 6; i++) debris(P.x, P.y + 1, P.z, 0x6a4a2a, rnd(0.4, 0.9)); sfxAt('smash', P.x, P.z, 1); } R.scene.remove(P.m); G.pv.delete(m.id); if (P.col) { const i = COL.indexOf(P.col); if (i >= 0) COL.splice(i, 1); } if (me && me.held === m.id) me.held = null; } break; }
-    case 'dmg': if (me && m.to === NET.myId) { takeDamage(m.a, m.z, m.x, m.zz); if (m.kb && !me.down) { me.vx += m.kb[0]; me.vz += m.kb[1]; me.vy = Math.max(me.vy, 4); me.ground = false; } } break;
+    case 'dmg': if (me && m.to === NET.myId && !vsMyShield()) { takeDamage(m.a, m.z, m.x, m.zz); if (m.kb && !me.down) { me.vx += m.kb[0]; me.vz += m.kb[1]; me.vy = Math.max(me.vy, 4); me.ground = false; } } break;
     case 'mwarn': case 'vwarn': case 'ewind': case 'shbrk': case 'shup': foeMsg(m); break;
     case 'rev': if (me && m.to === NET.myId && me.down && !me.dead) { me.down = false; me.revived = true; me.hp.core = me.max.core * 0.45; if (me.hp.legs <= 0) me.hp.legs = me.max.legs * 0.3; $('downed').classList.add('hide'); banner('REBOOTED', 'Back in the fight', 1.2); sfx('boot'); } break;
     case 'wave': G.wave = m.n; G.wstate = m.st; if (m.st === 'fight') { G.wev = m.ev || null; const EV = WEVENTS[m.ev]; banner('WAVE ' + m.n + (EV ? ': ' + EV[0] : ''), EV ? EV[1] : m.n % 5 === 0 ? 'Juggernaut inbound' : m.n === 1 ? 'Hold the yard' : 'Incoming drop', EV ? 3.2 : 2.2); sfx('wave'); if (EV) foeSfx('event'); } else if (m.st === 'clear') { banner('WAVE CLEARED', 'Patched up 35%. Scavenge while you can', 2.4); if (me) repair(0.35); sfx('pickup'); } break;
@@ -4595,7 +4637,8 @@ function onClient(m) {
     case 'ult': if (me) me.ult = Math.min(100, me.ult + m.a * myStat('core').ult); break;
     case 'tolobby': if (!NET.host) backToLobby(); break;
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
-    case 'score': G.score = m.s; break;
+    case 'score': vsScore(m); break;
+    case 'kd': case 'sd': case 'zone': vsMsg(m); break; // the scrapped-by card, sudden death, the core moving (versus.js)
     default: worldMsg(m); break;
     case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); supTitan(); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
   }
@@ -4639,7 +4682,7 @@ function takeDamage(a, zone, sx, sz) {
   if (sx !== undefined) G.hurtDir = Math.atan2(sx - me.x, sz - me.z);
   if (me.hp.core <= 0) { me.hp.core = 0; me.down = true; if (me.held) dropHeld(); G.hold = null; $('downed').classList.remove('hide'); sfx('overheat'); toHost({ t: 'down', sup: G.vs ? supLoss() : undefined }); upLose(); buildFpArms(); sendInfo();
     if (!G.vs) { const crew = G.rv.size > 0; me.bleed = me.revived || !crew ? 0 : 25; if (me.revived || !crew) die(); }
-    if (G.vs) { $('downed').firstChild.innerHTML = 'SCRAPPED<small>Rebuilding your mech in 4 seconds</small>'; setTimeout(respawnVs, 4000); } }
+    if (G.vs) { vsDownCard(4); setTimeout(respawnVs, 4000); } }
 }
 function die() {
   const me = G.me; me.dead = true; me.down = true; G.spec = null; toHost({ t: 'dead', sup: supLoss() }); upLose();
@@ -4661,9 +4704,9 @@ function spectate(dt) {
 function specNext() { const alive = [...G.rv.values()].filter(v => !v.down); if (!alive.length) return; const i = alive.findIndex(v => v.id === G.spec); G.spec = alive[(i + 1) % alive.length].id; }
 function respawnVs() {
   const me = G.me; if (!me || G.mode !== 'game') return;
-  let best = MAP.vsp[0], bd = -1; for (const sp of MAP.vsp) { let d = 1e9; for (const v of G.rv.values()) d = Math.min(d, Math.hypot(v.x - sp[0], v.z - sp[1])); d += rnd(10); if (d > bd) { bd = d; best = sp; } }
+  const best = vsSpawnPick(); // far from everyone; in teams, clear of the enemy and near a teammate (versus.js)
   me.x = best[0]; me.z = best[1]; me.y = groundAt(me.x, me.z, 10); me.yaw = Math.atan2(me.x, me.z); me.down = false; me.up = {}; me.max = maxHp(me); me.hp = Object.assign({}, me.max); me.heat = 0; me.lock = 0;
-  $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1);
+  $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1); vsRespawned(me);
 }
 function dropLimb(E, side) {
   const A = E.M.arms[side]; if (!A || !A.visible) return; const p = new THREE.Vector3(); A.getWorldPosition(p);
@@ -4702,6 +4745,7 @@ function applySnap(m) {
     v.tx = s[1]; v.ty = s[2]; v.tz = s[3]; v.tyaw = s[4]; v.pitch = s[5]; v.down = !!s[6]; v.dead = s[6] === 2; v.held = s[7]; v.od = s[8]; v.fl = s[9]; v.spd = s[10]; v.hpf = s[11];
   }
   if (m.ti !== undefined && !NET.host && m.ti !== G.titan && m.ti) onClient({ t: 'titan', id: m.ti });
+  if (!NET.host) vsZoneSnap(m.vz);
   if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; G.wev = m.w[4] || null; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }
@@ -4721,7 +4765,7 @@ function hostView() {
   }
   for (const q of H.pl.values()) {
     if (q.id === NET.myId) continue; const v = G.rv.get(q.id); if (!v) continue;
-    v.tx = q.x; v.ty = q.y; v.tz = q.z; v.tyaw = q.yaw; v.pitch = q.pitch; v.down = !!q.down; v.dead = q.down === 2; v.held = q.held; v.od = q.od; v.fl = q.fl; v.spd = q.spd; v.hpf = q.hpf;
+    v.tx = q.x; v.ty = q.y; v.tz = q.z; v.tyaw = q.yaw; v.pitch = q.pitch; v.down = !!q.down; v.dead = q.down === 2; v.held = q.held; v.od = q.od; v.fl = vsFl(q); v.spd = q.spd; v.hpf = q.hpf;
   }
 }
 function updateRemoteInfo(p) {
@@ -4731,7 +4775,7 @@ function updateRemoteInfo(p) {
   const M = buildMech(Object.assign({ la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookCfg(p)));
   R.scene.add(M.root); const up = p.up || {}; for (const s of ['la', 'ra']) upMarks(M.arms[s], up[s], 'arm'); upMarks(M.legG, up.legs, 'legs', M.hipY); upMarks(M.core, up.core, 'core');
   if (!v) { const tag = document.createElement('div'); $('tags').appendChild(tag); v = { id: p.id, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tag, fl: 7 }; G.rv.set(p.id, v); }
-  Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = paintCss(p.color);
+  Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = paintCss(p.color); vsRemote(v, M);
   M.root.position.set(v.x, v.y, v.z);
 }
 function viewsUpdate(dt) {
@@ -4781,6 +4825,7 @@ function viewsUpdate(dt) {
   }
   for (const K of G.kv.values()) { K.m.userData.inner.rotation.y += dt * 1.5; K.m.userData.inner.position.y = 1.4 + Math.sin(G.t * 2 + K.id) * 0.25; }
   supUpdate(dt); warnsUpdate(dt); blackoutView();
+  vsView(dt); // the core's ring and beam, spawn shields (versus.js)
   worldUpdate(dt);
 }
 // ---------- elites, drones and mortar walkers: what the crew sees and hears ----------
@@ -4996,7 +5041,7 @@ function supBeam(side, P) {
   }
   // a near miss still counts, like the stock guns' aim help: the closest enemy (or pilot, in versus) by the beam's line before the wall
   if (!seen.size) {
-    let best = null, bd = 0.05; const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
+    let best = null, bd = 0.05; const cands = [...G.ev.values()]; if (G.vs) for (const v of G.rv.values()) if (!v.down && !vsMate(v.id)) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
     for (const E of cands) { TMP.set(E.x - o.x, E.y + 2.6 * E.s - o.y, E.z - o.z); const dist = TMP.length(); if (dist > end.distanceTo(o) + 2) continue; const ang = TMP.normalize().angleTo(d) - Math.atan(1.2 * E.s / dist) * 0.6; if (ang < bd) { bd = ang; best = E; } }
     if (best) { hits[best.id + '|core'] = P.dmg; if (typeof best.id === 'number') kbs.push([best.id, d.x * P.kb, d.z * P.kb]); sparks(best.x, best.y + 2.6 * best.s, best.z, 26, 12, [1, 0.6, 0.3]); }
   }
@@ -5235,7 +5280,7 @@ function padGame(gp, b, dn, dt) {
 const PADV = new THREE.Vector3(), PADF = new THREE.Vector3();
 function padOnTarget() {
   const o = R.cam.position, f = camFwd(PADF), cands = [...G.ev.values()];
-  if (G.vs) for (const v of G.rv.values()) if (!v.down) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
+  if (G.vs) for (const v of G.rv.values()) if (!v.down && !vsMate(v.id)) cands.push({ id: 'r' + v.id, x: v.x, y: v.y, z: v.z, s: G.titan === v.id ? TITAN_S : 1 });
   for (const E of cands) { PADV.set(E.x - o.x, E.y + 2.6 * E.s - o.y, E.z - o.z); const d = PADV.length(); if (d > 160 || d < 1) continue; if (PADV.normalize().angleTo(f) < Math.atan(1.5 * E.s / d)) return E.id; }
   return null;
 }
@@ -5593,6 +5638,7 @@ for (const id of ['tsens', 'tsens2']) if ($(id)) { $(id).value = CFG.tsens; $(id
 
 // ---------- host: the master copy of the match ----------
 function hostMsg(from, m) {
+  if (G.vs && m && VSFIRE[m.t]) H.sh.delete(from); // any shot, throw or stomp drops that pilot's spawn shield
   switch (m.t) {
     case 'hello': case 'info': {
       const p = Object.assign({}, m.p, { id: from }, lookOf(m.p), partsOf(m.p, G.mode === 'game')); // the look is only ever what lookOf lets through
@@ -5614,7 +5660,7 @@ function hostMsg(from, m) {
         if (id === 'pcrane') { craneShot(from); continue; }
         if (typeof id === 'string' && id[0] === 'p' && id[1] === 'w') { const p = H.pl.get(from); wreckHit(+id.slice(2), dmg, from, p ? p.x : null, p ? p.z : null, /Hammer|Bash|Ram/.test(m.w) ? 'melee' : 'shot'); continue; }
         if (typeof id === 'string' && id[0] === 'p') { damageProp(+id.slice(1), dmg, from); continue; }
-        if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (G.titan === from ? 1.7 : 1) * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
+        if (typeof id === 'string' && id[0] === 'r') { const q = H.pl.get(id.slice(1)); if (q && !q.down && G.vs && q.id !== from && !ally(from, q.id)) { q.lastBy = from; q.lastW = m.w; st.dmg += dmg * 0.45; hurtPlayer(q, dmg * (G.titan === from ? 1.7 : 1) * (zone === 'vent' ? 0.6 : 0.45), zone === 'vent' ? 'core' : zone, (H.pl.get(from) || q).x, (H.pl.get(from) || q).z); } continue; }
         const E = H.en.get(id); if (!E) continue; st.dmg += dmg; const sh = H.pl.get(from); damageEnemy(E, zone !== 'vent' && NORAY[m.w] && sh && shieldUp(E) && frontal(E, sh.x, sh.z) ? 'shield' : zone, dmg, from, m.w);
       }
       if (m.kbs) for (const [id, kx, kz] of m.kbs) { const E = H.en.get(id); if (E) { E.kx += kx / E.s; E.kz += kz / E.s; } }
@@ -5656,7 +5702,7 @@ function hostMsg(from, m) {
     case 'dead': { const p = H.pl.get(from); if (p) { p.down = 2; feed2(`<b>${esc(p.name)}</b> is scrapped for good`); dropSup(p, m.sup); } break; }
     case 'rev': { const p = H.pl.get(m.id); if (p && p.down === 1) { stat(from).revives++; p.down = 0; emitAll({ t: 'rev', to: m.id }); const r = H.pl.get(from); feed2(`<b>${esc(r ? r.name : '?')}</b> rebooted <b>${esc(p.name)}</b>`); } break; }
     default: lobbyMsg(from, m); break; // ready-up, chat and map pings (ui.js)
-    case 'down': { const p = H.pl.get(from); if (p && p.down === 2) break; if (p && G.vs) { vsKill(p, m.sup); p.down = 1; setTimeout(() => { p.down = 0; }, 3800); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } break; } if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down. Reboot them!`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
+    case 'down': { const p = H.pl.get(from); if (p && p.down === 2) break; if (p && G.vs) { if (!vsDownOk(p)) break; vsKill(p, m.sup); p.down = 1; setTimeout(() => { p.down = 0; }, 3800); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } break; } if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down. Reboot them!`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
   }
 }
 // the best part a pilot carries (highest Mk, then most mods): a Mk kit for that kind of part, and one of its mods as a mod kit. Stock all over: a Mk kit for any part
@@ -5670,14 +5716,16 @@ function vsKill(p, sup) {
   stat(p.id).downs++;
   const k = H.pl.get(p.lastBy), wasTitan = G.titanMode && G.titan === p.id;
   if (wasTitan) setTitan(k && k.id !== p.id ? k.id : pick([...H.pl.keys()].filter(id => id !== p.id)) || p.id);
-  if (k && k.id !== p.id) { stat(k.id).kills += wasTitan ? 3 : 1; emitAll({ t: 'kc', to: k.id, n: p.name }); feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
+  // a scrap is a point (3 for the Titan, 2 for a pilot with a bounty on them): vsKilled keeps the score, the streaks and the card the victim sees (versus.js)
+  const kk = k && k.id !== p.id ? k : null, r = vsKilled(p, kk, wasTitan);
+  if (kk) { stat(k.id).kills++; emitAll({ t: 'kc', to: k.id, n: p.name }); feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>` + (r.bounty ? ' and took the <b>bounty</b>: +2' : '')); vsStreakFeed(k, r.n); }
   else feed2(`<b>${esc(p.name)}</b> scrapped themselves`);
   p.lastBy = null;
   // the victim drops what they carried for the hunters: any super or field weapon (with the shots left in it), and an upgrade kit for their best part
   dropSup(p, sup); vsKit(p);
   // a dethroned Titan leaves its fist behind
   if (wasTitan && ![...H.pl.values()].some(q => q.id !== p.id && (q.la === 'fist' || q.ra === 'fist'))) { const a = rnd(6.283); supDrop('fist', p.x + Math.cos(a) * 3.5, p.z + Math.sin(a) * 3.5, `<b>${esc(p.name)}</b> was dethroned and dropped the <b>Titan Fist</b>`); }
-  const s = {}; for (const id of H.pl.keys()) s[id] = stat(id).kills; emitAll({ t: 'score', s });
+  vsScoreSend(); vsCheckEnd();
 }
 // super weapon drops: one beacon pickup, a banner for everyone and a line in the feed
 function supDrop(id, x, z, txt, ammo) {
@@ -5696,8 +5744,8 @@ function dropSup(p, sup) {
 }
 function feed2(txt) { emitAll({ t: 'kill', txt }); }
 function emitAll(m) { toAll(m); onClient(m); }
-function stat(id) { return H.stats[id] || (H.stats[id] = { kills: 0, dmg: 0, downs: 0, swaps: 0, throws: 0, pkills: 0, revives: 0 }); }
-function lobbyBroadcast() { const players = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core, rdy: p.rdy ? 1 : 0 }, lookOf(p))); emitAll(Object.assign({ t: 'lobby', players, mode: H.mode || 'coop' }, lobbyExtra())); }
+function stat(id) { return H.stats[id] || (H.stats[id] = { kills: 0, dmg: 0, downs: 0, swaps: 0, throws: 0, pkills: 0, revives: 0, score: 0 }); }
+function lobbyBroadcast() { const players = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core, rdy: p.rdy ? 1 : 0 }, lookOf(p))); emitAll(Object.assign({ t: 'lobby', players, mode: H.mode || 'coop' }, lobbyExtra(), vsLobbyExtra())); }
 
 // ----- props -----
 function hostSpawnProps(seed) {
@@ -5743,9 +5791,9 @@ function explodeAt(x, y, z, rad, dmg, by, size = 1, wn = 'Explosion') {
   const ef = by === 'e' && wn === 'Mortar' ? 0.35 : 1;
   for (const E of [...H.en.values()]) { const d = Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z); if (d < rad + 1.5 * E.s) { const f = 1 - d / (rad + 1.5 * E.s) * 0.6; if (shieldUp(E) && d > 1.5 * E.s && frontal(E, x, z)) { damageEnemy(E, 'shield', dmg * f * 0.75 * ef, by, wn); damageEnemy(E, 'core', dmg * f * 0.25 * ef, by, wn); } else damageEnemy(E, 'core', dmg * f * ef, by, wn); if (H.pl.has(by)) stat(by).dmg += dmg * f; const a = Math.atan2(E.x - x, E.z - z); E.kx += Math.sin(a) * 14 * f / E.s; E.kz += Math.cos(a) * 14 * f / E.s; } }
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
-  for (const p of H.pl.values()) { if (p.down) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = wn; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.35 : 0.7), 'core', x, z); } }
+  for (const p of H.pl.values()) { if (p.down || ally(by, p.id)) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = wn; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.35 : 0.7), 'core', x, z); } }
 }
-function hurtPlayer(p, a, zone, sx, sz, kb) { if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (!G.vs) a *= DIFF; if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (kb) m.kb = [+kb[0].toFixed(1), +kb[1].toFixed(1)]; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
+function hurtPlayer(p, a, zone, sx, sz, kb) { if (vsShielded(p.id)) return; if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (!G.vs) a *= DIFF; if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (kb) m.kb = [+kb[0].toFixed(1), +kb[1].toFixed(1)]; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
 function propsStep(dt) {
   const chk = (H.supT = (H.supT || 0) - dt) <= 0; if (chk) H.supT = 0.2;
   for (const P of H.pr.values()) {
@@ -5793,7 +5841,7 @@ function propsStep(dt) {
           damageProp(P.id, 30, P.by); if (!H.pr.has(P.id)) break;
         }
       }
-      if (P.by === 'e' || (G.vs && P.by)) for (const p of H.pl.values()) { if (p.down || P.hitP === p.id || p.id === P.by) continue; if (Math.hypot(p.x - P.x, p.z - P.z) < D.r + 1.4 && P.y < p.y + 5) { P.hitP = p.id; if (G.vs && P.by !== 'e') { p.lastBy = P.by; p.lastW = 'flying ' + P.type; } hurtPlayer(p, 22 * D.mass, 'core', P.x, P.z); P.vx *= 0.3; P.vz *= 0.3; damageProp(P.id, 40, 'e'); break; } }
+      if (P.by === 'e' || (G.vs && P.by)) for (const p of H.pl.values()) { if (p.down || P.hitP === p.id || p.id === P.by || ally(P.by, p.id)) continue; if (Math.hypot(p.x - P.x, p.z - P.z) < D.r + 1.4 && P.y < p.y + 5) { P.hitP = p.id; if (G.vs && P.by !== 'e') { p.lastBy = P.by; p.lastW = 'flying ' + P.type; } hurtPlayer(p, 22 * D.mass, 'core', P.x, P.z); P.vx *= 0.3; P.vz *= 0.3; damageProp(P.id, 40, G.teamMode ? P.by : 'e'); break; } }
     }
   }
 }
@@ -5802,7 +5850,7 @@ function propsStep(dt) {
 function crushCheck(P, D) {
   const hit = P.hitE || (P.hitE = new Set()), byP = H.pl.has(P.by) ? P.by : null;
   for (const E of [...H.en.values()]) { if (hit.has(E.id) || !E.landed) continue; if (Math.hypot(E.x - P.x, E.z - P.z) < D.r + 1.3 * E.s && P.y < E.y + 5 * E.s && P.y > E.y + 0.5) { hit.add(E.id); damageEnemy(E, 'core', Math.min(260, 45 * D.mass), byP || (E.last && H.pl.has(E.last.by) ? E.last.by : 'hz'), 'falling ' + P.type); emitAll({ t: 'dust', x: E.x, z: E.z, n: 10, s: 2, shake: 0.4, snd: 1 }); } }
-  for (const p of H.pl.values()) { if (p.down || hit.has(p.id) || p.id === byP || (byP && !G.vs)) continue; if (Math.hypot(p.x - P.x, p.z - P.z) < D.r + 1.2 && P.y < p.y + 5 && P.y > p.y + 0.5) { hit.add(p.id); if (byP) p.lastBy = byP; p.lastW = 'falling ' + P.type; hurtPlayer(p, Math.min(70, 22 * D.mass), 'core', P.x, P.z); } }
+  for (const p of H.pl.values()) { if (p.down || hit.has(p.id) || p.id === byP || (byP && !G.vs) || ally(byP, p.id)) continue; if (Math.hypot(p.x - P.x, p.z - P.z) < D.r + 1.2 && P.y < p.y + 5 && P.y > p.y + 0.5) { hit.add(p.id); if (byP) p.lastBy = byP; p.lastW = 'falling ' + P.type; hurtPlayer(p, Math.min(70, 22 * D.mass), 'core', P.x, P.z); } }
 }
 
 // ----- hazards: compactor, magnet crane, molten pit (timing lives here, the look in world.js) -----
@@ -5820,14 +5868,14 @@ function hazardsStep(dt) {
 function compactorSlam() {
   const C = HZ.comp, inside = (x, z) => inCompactor(x, z, 0.8), by = H.pl.has(HZ.compBy) ? HZ.compBy : null; HZ.compBy = null;
   emitAll({ t: 'dust', x: C.x, z: C.z, n: 40, s: 7, shake: 1.4, snd: 1 });
-  for (const p of H.pl.values()) if (!p.down && inside(p.x, p.z) && p.y < 4) { p.lastW = C.name; if (G.vs && by && by !== p.id) p.lastBy = by; hurtPlayer(p, 170, 'core', C.x, C.z); }
+  for (const p of H.pl.values()) if (!p.down && inside(p.x, p.z) && p.y < 4 && !ally(by, p.id)) { p.lastW = C.name; if (G.vs && by && by !== p.id) p.lastBy = by; hurtPlayer(p, 170, 'core', C.x, C.z); }
   for (const E of [...H.en.values()]) if (E.landed && inside(E.x, E.z) && E.y < 4) { damageEnemy(E, 'legs', 300, by || hzBy(E), C.name); if (H.en.has(E.id)) damageEnemy(E, 'core', 600, by || hzBy(E), C.name); }
   for (const P of [...H.pr.values()]) if (!P.held && inside(P.x, P.z) && P.y < 4) damageProp(P.id, 9999, by || (H.pl.has(P.by) ? P.by : null));
 }
 function pitBurn(dt) {
   // an eruption reaches past the rim and up into the air, and burns three times as hot
   const er = HZ.erupt > 0, pad = er ? 5 : 0, top = er ? 4 : 0.8, k = er ? 3 : 1, by = er && H.pl.has(HZ.pitBy) ? HZ.pitBy : null;
-  for (const p of H.pl.values()) if (!p.down && inPit(p.x, p.z, pad) && p.y < top) { p.lastW = HZ.pit.name; if (G.vs && by && by !== p.id) p.lastBy = by; else if (by && !G.vs && !inPit(p.x, p.z)) continue; hurtPlayer(p, 20 * dt * (er ? 2 : 1), 'legs', p.x, p.z); }
+  for (const p of H.pl.values()) if (!p.down && inPit(p.x, p.z, pad) && p.y < top) { p.lastW = HZ.pit.name; if (G.vs && by && by !== p.id && !ally(by, p.id)) p.lastBy = by; else if (by && (!G.vs || ally(by, p.id)) && !inPit(p.x, p.z)) continue; hurtPlayer(p, 20 * dt * (er ? 2 : 1), 'legs', p.x, p.z); }
   for (const E of [...H.en.values()]) if (E.landed && inPit(E.x, E.z, pad) && E.y < top) { damageEnemy(E, 'legs', 45 * dt * k, by || hzBy(E), HZ.pit.name); if (H.en.has(E.id)) damageEnemy(E, 'core', 22 * dt * k, by || hzBy(E), HZ.pit.name); }
   if (er) for (const P of [...H.pr.values()]) if (!P.held && P.type !== 'drop' && inPit(P.x, P.z, pad) && !inPit(P.x, P.z) && P.y < top) damageProp(P.id, 30 * dt, by);
   for (const P of [...H.pr.values()]) if (!P.held && P.type !== 'drop' && inPit(P.x, P.z) && P.y < 1) { emitAll({ t: 'dust', x: P.x, z: P.z, n: 6, s: 1.5 }); damageProp(P.id, 9999, H.pl.has(P.by) ? P.by : null); }
@@ -5884,7 +5932,7 @@ function hzUse(from, m) {
 // the crane swings at full speed to the spot the pilot aimed at (or the nearest target there) and drops what it holds, grabbing the nearest metal first if it holds nothing
 function craneRush(by, ax, az) {
   const K = HZ.crane, ok = (x, z) => { const d = Math.hypot(x - K.x, z - K.z); return d > K.reach[0] && d < K.reach[1]; };
-  const pool = G.vs ? [...H.pl.values()].filter(q => !q.down && q.id !== by) : [...H.en.values()].filter(E => E.landed);
+  const pool = G.vs ? [...H.pl.values()].filter(q => !q.down && q.id !== by && !ally(by, q.id)) : [...H.en.values()].filter(E => E.landed);
   if (!isFinite(ax) || !isFinite(az)) { ax = K.x; az = K.z; }
   let T = null, bd = 12; for (const e of pool) { const d = Math.hypot(e.x - ax, e.z - az); if (d < bd && ok(e.x, e.z)) { bd = d; T = e; } }
   const a = Math.atan2(az - K.z, ax - K.x), d = clamp(Math.hypot(ax - K.x, az - K.z), K.reach[0] + 1, K.reach[1] - 1);
@@ -5902,7 +5950,7 @@ function firesBurn(dt) {
   for (let i = H.fires.length - 1; i >= 0; i--) {
     const F = H.fires[i]; F.t -= dt; if (F.t <= 0) { H.fires.splice(i, 1); continue; }
     const pb = H.pl.has(F.by) ? F.by : null, gy = groundAt(F.x, F.z, 3);
-    for (const p of H.pl.values()) if (!p.down && Math.hypot(p.x - F.x, p.z - F.z) < F.r + 0.6 && p.y < gy + 1.2) { if (pb && !G.vs && F.by !== 'e') continue; if (G.vs && pb && pb !== p.id) p.lastBy = pb; p.lastW = 'Fire'; hurtPlayer(p, 14 * dt, 'legs', F.x, F.z); }
+    for (const p of H.pl.values()) if (!p.down && Math.hypot(p.x - F.x, p.z - F.z) < F.r + 0.6 && p.y < gy + 1.2) { if ((pb && !G.vs && F.by !== 'e') || ally(pb, p.id)) continue; if (G.vs && pb && pb !== p.id) p.lastBy = pb; p.lastW = 'Fire'; hurtPlayer(p, 14 * dt, 'legs', F.x, F.z); }
     for (const E of [...H.en.values()]) if (E.landed && Math.hypot(E.x - F.x, E.z - F.z) < F.r + 1.2 * E.s && E.y < gy + 1.2) { damageEnemy(E, 'legs', 30 * dt, pb || hzBy(E), 'Fire'); if (H.en.has(E.id)) damageEnemy(E, 'core', 10 * dt, pb || hzBy(E), 'Fire'); }
     for (const P of [...H.pr.values()]) if (!P.held && PROPS[P.type].boom && Math.hypot(P.x - F.x, P.z - F.z) < F.r + PROPS[P.type].r && P.y < gy + 1) damageProp(P.id, (P.type === 'barrel' || P.type === 'tank' ? 9 : 14) * dt, pb);
   }
@@ -5950,7 +5998,7 @@ function wreckLand(o) {
   const T = WTOP[o.k], [dx, dz] = WK_DIR[o.dir], byP = o.by && H.pl.has(o.by) ? o.by : null, wn = 'falling ' + T.name;
   const under = (x, z, r) => { const a = (x - o.x) * dx + (z - o.z) * dz, q = Math.abs((x - o.x) * dz - (z - o.z) * dx); return a > -0.5 && a < T.h + 0.5 && q < T.hw + r; };
   for (const E of [...H.en.values()]) if (E.landed && E.y < 4 && under(E.x, E.z, 1.3 * E.s)) { damageEnemy(E, 'core', T.dmg, byP || hzBy(E), wn); emitAll({ t: 'dust', x: E.x, z: E.z, n: 10, s: 2, shake: 0.4, snd: 1 }); }
-  for (const p of H.pl.values()) { if (p.down || p.id === byP || (byP && !G.vs) || p.y > 4 || !under(p.x, p.z, 1.2)) continue; if (byP) p.lastBy = byP; p.lastW = wn; hurtPlayer(p, Math.min(70, T.dmg * 0.3), 'core', o.x, o.z); }
+  for (const p of H.pl.values()) { if (p.down || p.id === byP || (byP && !G.vs) || ally(byP, p.id) || p.y > 4 || !under(p.x, p.z, 1.2)) continue; if (byP) p.lastBy = byP; p.lastW = wn; hurtPlayer(p, Math.min(70, T.dmg * 0.3), 'core', o.x, o.z); }
   for (const P of [...H.pr.values()]) if (!P.held && P.type !== 'drop' && P.y < 3 && under(P.x, P.z, PROPS[P.type].r)) damageProp(P.id, 150, byP);
   for (const q of WK.all) if (q !== o && !(q.kind === 'seg' ? q.st >= 3 : q.st)) for (const c of wkBoxes(q)) { const cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2; if (under(cx, cz, Math.max(c.x1 - c.x0, c.z1 - c.z0) / 2)) { wreckHit(q.id, 400, byP, o.x, o.z, 'crush'); break; } }
   wkLanded(o, true);
@@ -6133,7 +6181,7 @@ function projStep(dt) {
           }
         }
       } else {
-        if (G.vs) for (const p of H.pl.values()) { if (p.down || p.id === J.owner) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1; if (dx * dx + dz * dz < 2.9 * ts * ts && h > 0 && h < 5.2 * ts) { p.lastBy = J.owner; p.lastW = J.w || 'Rocket Pod'; hurtPlayer(p, J.dmg * 0.4, 'core', J.x, J.z); projEnd(J, true); done = true; break; } }
+        if (G.vs) for (const p of H.pl.values()) { if (p.down || p.id === J.owner || ally(J.owner, p.id)) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1; if (dx * dx + dz * dz < 2.9 * ts * ts && h > 0 && h < 5.2 * ts) { p.lastBy = J.owner; p.lastW = J.w || 'Rocket Pod'; hurtPlayer(p, J.dmg * 0.4, 'core', J.x, J.z); projEnd(J, true); done = true; break; } }
         if (done) break;
         for (const E of H.en.values()) { const dx = J.x - E.x, dz = J.z - E.z, h = J.y - E.y; if (dx * dx + dz * dz < (1.7 * E.s) ** 2 && h > 0 && h < 5.5 * E.s) { damageEnemy(E, shieldUp(E) && frontal(E, J.x - J.vx * 0.1, J.z - J.vz * 0.1) ? 'shield' : h < 2.3 * E.s ? 'legs' : 'core', J.dmg * 0.5, J.owner, J.w || 'Rocket Pod'); stat(J.owner).dmg += J.dmg; projEnd(J, true); done = true; break; } }
       }
@@ -6440,9 +6488,10 @@ function wavesStep(dt) {
   if (H.over) return;
   airdropStep(dt);
   if (G.vs) {
-    G.wstate = 'vs'; G.wtimer -= dt;
+    G.wstate = H.vx && H.vx.sd ? 'sd' : 'vs'; G.wtimer -= dt;
     if (G.titanMode && (!G.titan || !H.pl.has(G.titan))) setTitan(pick([...H.pl.keys()]));
-    if (G.wtimer <= 0) { let best = null, tie = false; for (const id of H.pl.keys()) { const k = stat(id).kills; if (!best || k > stat(best).kills) { best = id; tie = false; } else if (k === stat(best).kills) tie = true; } finish(true, tie ? null : best); }
+    vsStep(dt); // the core, and a team with nobody left (versus.js)
+    if (G.wtimer <= 0 && !H.over) vsTimeUp(); // the leader wins; a tie goes to sudden death, and a tie there (or in Titan) is a draw
     return;
   }
   if (G.wstate === 'pre' || G.wstate === 'break' || G.wstate === 'clear') {
@@ -6468,9 +6517,9 @@ function wavesStep(dt) {
   const up = [...H.pl.values()];
   if (up.length && up.every(p => p.down)) { H.allDownT += dt; if (H.allDownT > 2.5) finish(false); } else H.allDownT = 0;
 }
-function finish(win, winner) {
+function finish(win, winner, ex) {
   H.over = true;
-  const ids = [...H.pl.keys()], S = id => stat(id), name = id => (H.pl.get(id) || {}).name || '?';
+  const ids = vsOrder([...H.pl.keys()]), S = id => stat(id), name = id => (H.pl.get(id) || {}).name || '?';
   const best = (k, lo) => { let b = null; for (const id of ids) { const v = S(id)[k]; if (b === null || (lo ? v < S(b)[k] : v > S(b)[k])) b = id; } return b; };
   const aw = [];
   const add = (title, k, fmt, lo) => { const b = best(k, lo); if (b !== null && (lo || S(b)[k] > 0)) aw.push({ title, who: name(b), what: fmt(S(b)[k]) }); };
@@ -6480,16 +6529,16 @@ function finish(win, winner) {
   add('Most Parts Swapped', 'swaps', v => v + ' parts bolted on');
   add('Field Medic', 'revives', v => v + ' crew rebooted');
   add('Never Died', 'downs', v => v === 0 ? 'Not downed once' : 'Fewest downs: ' + v, true);
-  const rows = ids.map(id => [name(id), S(id).kills, Math.round(S(id).dmg), S(id).throws, S(id).swaps, S(id).downs]);
-  emitAll({ t: 'over', win, wave: G.wave, aw, rows, ids, vs: G.vs, winner: winner ? name(winner) : null });
+  const rows = ids.map(id => [name(id), S(id).kills, Math.round(S(id).dmg), S(id).throws, S(id).swaps, S(id).downs, S(id).score, teamOf(id)]);
+  emitAll(Object.assign({ t: 'over', win, wave: G.wave, aw, rows, ids, vs: G.vs, winner: winner ? name(winner) : null }, ex || {}));
 }
 
 function buildSnap(full) {
   // an enemy: id, type, x, y, z, yaw, limbs, core health, scale, and (only when it has any) its elite and state bits
   const e = [...H.en.values()].map(E => { const a = [E.id, E.type, +E.x.toFixed(2), +E.y.toFixed(2), +E.z.toFixed(2), +E.yaw.toFixed(2), (E.arms.la ? 1 : 0) | (E.arms.ra ? 2 : 0) | (E.hp.legs > 0 ? 4 : 0), +(E.hp.core / E.max.core).toFixed(2), E.s], b = elBits(E); if (b) a.push(b); return a; });
   const p = []; for (const P of H.pr.values()) if (full || P.dirty || P.held) p.push([P.id, +P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2), +P.rx.toFixed(2), +P.ry.toFixed(2), +P.rz.toFixed(2), P.held || 0]);
-  const pl = [...H.pl.values()].map(q => [q.id, q.x, q.y, q.z, q.yaw, q.pitch, q.down, q.held, q.od, q.fl, q.spd, q.hpf]);
-  return { t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length, G.wev || 0], full, ti: G.titan };
+  const pl = [...H.pl.values()].map(q => [q.id, q.x, q.y, q.z, q.yaw, q.pitch, q.down, q.held, q.od, vsFl(q), q.spd, q.hpf]);
+  return vsSnap({ t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length, G.wev || 0], full, ti: G.titan });
 }
 function hostStep(dt) {
   if (H.over) return;
@@ -6502,6 +6551,384 @@ function hostStep(dt) {
     const snap = buildSnap(full); if (NET.online && (NET.conns.size || NET.bc)) toAll(snap);
     applySnap(snap); for (const P of H.pr.values()) P.dirty = false;
   } else hostView();
+}
+
+// ---------- versus: teams, Hold the Core, score limit, bounty and streaks, spawn shield, sudden death ----------
+// The host keeps the score and decides everything here; clients draw it. Titan mode keeps its own rules: no teams, core, bounty or score limit there.
+const TEAMS = [{ name: 'EMBER', col: 0xFF6A2B, css: '#ff6a2b' }, { name: 'VOLT', col: 0x3DFFB0, css: '#3dffb0' }];
+const VOBJS = [['kills', 'Kills only'], ['core', 'Hold the core']], SLIMITS = [0, 15, 25, 40];
+// the core: its radius, how long it stays, the warning before it moves, seconds alone in it for a point
+const ZONE = { r: 9, move: 90, warn: 10, tick: 3 }, SPAWN_SHIELD = 3, BOUNTY_AT = 3, SD_TIME = 120;
+// what a pilot sends when they shoot, swing, stomp or kick: any of these drops their spawn shield at the host ('shoff' is the client saying so itself)
+const VSFIRE = { hit: 1, rocket: 1, mortar: 1, shock: 1, stomp: 1, kick: 1, tr: 1, shoff: 1 };
+MODES.team = ['Team Scrap', 'Team Scrap: EMBER against VOLT for 20 minutes. No friendly fire. The team with the most points wins, and kills drop an upgrade kit.'];
+H.tm = new Map(); // pilot id -> team (0 EMBER, 1 VOLT): the host's copy, kept between matches
+H.sh = new Map(); // pilot id -> when their spawn shield runs out (performance.now(): real seconds, like the 4 second respawn)
+H.vx = null;      // this match: { team, obj, lim, ts: team scores, streak, sd: sudden death, zone, dn: last 'down' per pilot, rr }
+const VSV = { zone: null, next: null, sh: new Map(), shGeo: null, shMat: null, shWire: null, hud: '', card: '' };
+
+const teamOk = v => v === 0 || v === 1;
+// in a match everyone (the host too) reads teams from the start message
+function teamOf(id) { const t = G.teamMode && G.teams ? G.teams[id] : -1; return teamOk(t) ? t : -1; }
+function ally(a, b) { if (!G.teamMode || a === b) return false; const t = teamOf(a); return t >= 0 && t === teamOf(b); }
+function vsMate(id) { return ally(NET.myId, id); }
+function vsCol(v) { const t = teamOf(v.id); return t >= 0 ? TEAMS[t].css : paintCss(v.color); }
+function isBounty(id) { return !G.titanMode && !!G.sc && (G.sc.st[id] | 0) >= BOUNTY_AT; }
+const vsClock = s => { s = Math.max(0, Math.ceil(s)); return s > 59 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : s + 's'; };
+
+// ===== the host: lobby teams =====
+function teamCount() { const n = [0, 0]; for (const id of H.pl.keys()) { const t = H.tm.get(id); if (teamOk(t)) n[t]++; } return n; }
+// every pilot without a team joins the smaller one (EMBER on a tie); pilots who left are forgotten
+function teamAssign() {
+  for (const id of [...H.tm.keys()]) if (!H.pl.has(id)) H.tm.delete(id);
+  for (const id of H.pl.keys()) if (!teamOk(H.tm.get(id))) { const n = teamCount(); H.tm.set(id, n[1] < n[0] ? 1 : 0); }
+}
+function teamShuffle() { H.tm.clear(); teamAssign(); }
+// a match never starts with an empty team: the last pilot of the full one crosses over
+function teamFix() { teamAssign(); const n = teamCount(); if (H.pl.size < 2 || (n[0] && n[1])) return; const ids = [...H.pl.keys()]; H.tm.set(ids[ids.length - 1], n[0] ? 1 : 0); }
+function teamMap() { const tms = {}; for (const id of H.pl.keys()) tms[id] = H.tm.get(id) === 1 ? 1 : 0; return tms; }
+function vsLobbyExtra() { if (H.mode !== 'team') return {}; teamAssign(); return { tms: teamMap() }; }
+// a pilot asks to switch team. The host checks it: only in the lobby, only in Team Scrap, only EMBER or VOLT, not too often, and never leaving their own team empty
+function vsTeamPick(from, m) {
+  const p = H.pl.get(from), now = performance.now(); if (!p || G.mode !== 'lobby' || H.mode !== 'team' || !m || !teamOk(m.v)) return;
+  if (now - (p.tmT || 0) < 400) return; p.tmT = now; teamAssign();
+  const cur = H.tm.get(from), n = teamCount(); if (cur === m.v || (H.pl.size > 1 && n[cur] <= 1)) return;
+  H.tm.set(from, m.v); if (LOB.end) { LOB.end = now + 5000; LOB.cd = 5; } lobbyBroadcast();
+}
+
+// ===== the host: the match =====
+// called from hostStart with the host's (cleaned) options; what it returns rides at the end of the start message
+function vsHostStart(o) {
+  const mode = H.mode || 'coop', team = mode === 'team', plain = mode === 'vs' || team;
+  H.sh.clear(); H.vx = { team, obj: plain && o.obj === 'core', lim: plain && SLIMITS.includes(+o.lim) ? +o.lim : 0, ts: [0, 0], streak: {}, sd: false, zone: null, dn: {}, rr: 0 };
+  const out = { obj: H.vx.obj ? 'core' : 'kills', lim: H.vx.lim }; if (team) { teamFix(); out.tms = teamMap(); }
+  return out;
+}
+// one scrap per life: a 'down' is only taken once every few seconds, and never after the match
+function vsDownOk(p) { const X = H.vx, now = performance.now(); if (H.over || !X) return false; if (now - (X.dn[p.id] || -1e9) < 3500) return false; X.dn[p.id] = now; return true; }
+function vsShielded(id) { return G.vs && H.sh.size > 0 && H.sh.get(id) > performance.now(); }
+// a pilot's state flags as the crew sees them: bit 128 is a spawn shield
+function vsFl(q) { return (q.fl | 0) | (!q.down && vsShielded(q.id) ? 128 : 0); }
+function vsAdd(id, n) { stat(id).score += n; const t = teamOf(id); if (t >= 0 && H.vx) H.vx.ts[t] += n; }
+// p was scrapped, by k (or by nobody). Points: 1, 3 for the Titan, 2 for a pilot with a bounty on them. The victim's streak ends, their shield is set for the respawn, and they get the card
+function vsKilled(p, k, wasTitan) {
+  const X = H.vx, r = { bounty: false, n: 0 }; if (!X) return r;
+  const plain = !G.titanMode;
+  if (k) { r.bounty = plain && (X.streak[p.id] | 0) >= BOUNTY_AT; vsAdd(k.id, wasTitan ? 3 : r.bounty ? 2 : 1); if (plain) r.n = X.streak[k.id] = (X.streak[k.id] | 0) + 1; }
+  X.streak[p.id] = 0;
+  H.sh.set(p.id, performance.now() + (4 + SPAWN_SHIELD + 0.2) * 1000); // they are back in 4 seconds
+  toOne(p.id, { t: 'kd', by: k ? String(k.name || '') : '', c: k ? k.id : '', w: String(p.lastW || ''), hp: k ? +clamp(+k.hpf || 0, 0, 1).toFixed(2) : 0 });
+  return r;
+}
+function vsStreakFeed(k, n) {
+  if (n === 3) feed2(`<b>${esc(k.name)}</b> is on a 3 streak: there is a <b>BOUNTY</b> on them`);
+  else if (n === 5) feed2(`<b>${esc(k.name)}</b> is on a 5 streak: <b>RAMPAGE</b>`);
+  else if (n === 7) feed2(`<b>${esc(k.name)}</b> is on a 7 streak: <b>UNSTOPPABLE</b>`);
+}
+// points, scraps, downs and streaks for every pilot, and the two team scores
+function vsScoreSend() {
+  const X = H.vx, s = {}, k = {}, d = {}, st = {};
+  for (const id of H.pl.keys()) { const S = stat(id); s[id] = S.score; k[id] = S.kills; d[id] = S.downs; if (X && X.streak[id]) st[id] = X.streak[id]; }
+  const m = { t: 'score', s, k, d, st }; if (X && X.team) m.ts = X.ts.slice(); emitAll(m);
+}
+// who is ahead: a team in Team Scrap, a pilot otherwise
+function vsLead() {
+  const X = H.vx; if (X && X.team) { const [a, b] = X.ts; return { tie: a === b, wt: a > b ? 0 : 1, top: Math.max(a, b) }; }
+  let best = null, tie = false; for (const id of H.pl.keys()) { const k = stat(id).score; if (best === null || k > stat(best).score) { best = id; tie = false; } else if (k === stat(best).score) tie = true; }
+  return { tie, id: best, top: best === null ? 0 : stat(best).score };
+}
+function vsWin(L, why) { const X = H.vx; finish(true, X.team ? null : L.id, X.team ? { wt: L.wt, ts: X.ts.slice(), why, lim: X.lim } : { why, lim: X.lim }); }
+// after every point: the score limit, and in sudden death the first to take the lead
+function vsCheckEnd() {
+  const X = H.vx; if (H.over || !X || !G.vs || G.titanMode) return; const L = vsLead();
+  if (X.sd) { if (!L.tie) vsWin(L, 'sd'); return; }
+  if (X.lim && L.top >= X.lim && !L.tie) vsWin(L, 'lim');
+}
+// the clock ran out. The leader wins; a tie goes to sudden death (2 minutes, the next point that breaks it wins), and a tie after that is a draw. Titan keeps its rule: a tie is a draw at once
+function vsTimeUp() {
+  const X = H.vx, L = vsLead();
+  if (G.titanMode || !X) return finish(true, L.tie ? null : L.id);
+  if (!L.tie) return vsWin(L, X.sd ? 'sd' : 'time');
+  if (X.sd) return finish(true, null, X.team ? { ts: X.ts.slice(), why: 'sdt' } : { why: 'sdt' });
+  X.sd = true; G.wtimer = SD_TIME; G.wstate = 'sd'; emitAll({ t: 'sd' }); feed2('All tied: <b>SUDDEN DEATH</b>. The next point wins');
+}
+function vsStep(dt) {
+  const X = H.vx; if (!X || G.titanMode || H.over) return;
+  zoneStep(dt);
+  // a team with nobody left in the room forfeits
+  if (X.team && H.np > 1 && !H.over) { const n = [0, 0]; for (const id of H.pl.keys()) { const t = teamOf(id); if (t >= 0) n[t]++; } if (!n[0] !== !n[1]) finish(true, null, { wt: n[0] ? 0 : 1, ts: X.ts.slice(), why: 'left' }); }
+}
+// best first, for the results
+function vsOrder(ids) { return G.vs ? ids.sort((a, b) => stat(b).score - stat(a).score || stat(b).kills - stat(a).kills) : ids; }
+
+// ----- the core: a zone on open ground that moves every 90 seconds. A pilot (or a team) alone in it scores a point every 3 seconds; contested, nobody does -----
+function zonePts() { return MAP.zones && MAP.zones.length ? MAP.zones : MAP.vsp && MAP.vsp.length ? MAP.vsp : [[0, 0]]; }
+function zonePick(not) { const P = zonePts(); if (P.length < 2) return 0; let i = Math.floor(Math.random() * P.length); if (i === not) i = (i + 1 + Math.floor(Math.random() * (P.length - 1))) % P.length; return i; }
+function zoneXZ(i) { const P = zonePts(), q = P[clamp(i | 0, 0, P.length - 1)]; return [+q[0] || 0, +q[1] || 0]; }
+function zoneStep(dt) {
+  const X = H.vx; if (!X.obj) return; let Z = X.zone;
+  if (!Z) { const i = zonePick(-1), [x, z] = zoneXZ(i); Z = X.zone = { i, x, z, t: ZONE.move, ni: -1, hold: 0, last: 0, prog: 0, t0: G.t + 5.5 }; }
+  if (Z.t0 && G.t >= Z.t0) { Z.t0 = 0; emitAll({ t: 'zone', k: 'new', x: Z.x, z: Z.z }); } // announced once the match banner has gone
+  Z.t -= dt;
+  if (Z.ni < 0 && Z.t <= ZONE.warn) { Z.ni = zonePick(Z.i); const [x, z] = zoneXZ(Z.ni); emitAll({ t: 'zone', k: 'warn', x, z }); }
+  if (Z.t <= 0) { Z.i = Z.ni < 0 ? zonePick(Z.i) : Z.ni; [Z.x, Z.z] = zoneXZ(Z.i); Z.ni = -1; Z.t = ZONE.move; Z.hold = 0; Z.last = 0; Z.prog = 0; emitAll({ t: 'zone', k: 'move', x: Z.x, z: Z.z }); }
+  // who stands in it: one side alone holds it (a team is 't0' or 't1', a pilot their id), more than one and it is contested (-1)
+  const ins = []; for (const p of H.pl.values()) if (!p.down && Math.hypot(p.x - Z.x, p.z - Z.z) < ZONE.r) ins.push(p);
+  const sides = new Set(ins.map(p => X.team ? 't' + teamOf(p.id) : p.id)), hold = sides.size === 1 ? [...sides][0] : sides.size ? -1 : 0;
+  Z.hold = hold;
+  if (hold && hold !== -1) {
+    if (hold !== Z.last) { Z.last = hold; Z.prog = 0; } // a new holder starts their 3 seconds over
+    Z.prog += dt;
+    if (Z.prog >= ZONE.tick) { Z.prog -= ZONE.tick; const p = ins[X.rr++ % ins.length]; vsAdd(p.id, 1); vsScoreSend(); vsCheckEnd(); } // in a team the point goes to the team, and to each holder in turn
+  }
+  const [nx, nz] = Z.ni >= 0 ? zoneXZ(Z.ni) : [null, null];
+  G.zone = { x: Z.x, z: Z.z, t: Z.t, hold: Z.hold, nx, nz }; // the host's own view; everyone else gets it with the snapshot
+}
+function vsSnap(m) { const X = H.vx, Z = X && X.zone; if (Z && G.zone) m.vz = [Z.x, Z.z, +Math.max(0, Z.t).toFixed(1), Z.hold, G.zone.nx, G.zone.nz]; return m; }
+
+// ===== every client =====
+function vsCleanup() {
+  for (const k of ['zone', 'next']) { const g = VSV[k]; if (g) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); VSV[k] = null; } }
+  for (const m of VSV.sh.values()) if (m.parent) m.parent.remove(m); VSV.sh.clear();
+  VSV.hud = VSV.card = ''; G.zone = null; G.kd = null; $('tab')._vh = '';
+  const b = $('vsb'); if (b) { b.classList.add('hide'); b.innerHTML = ''; } const s = $('vshield'); if (s) s.classList.remove('on');
+  document.body.classList.remove('vson'); $('wv').classList.remove('sd');
+}
+// from the start message: the mode, the teams, the objective and the score limit. Everything is checked: a start message is only as good as its host
+function vsStart(m) {
+  G.teamMode = m.mode === 'team'; if (G.teamMode) G.vs = true;
+  G.teams = Object.create(null); if (G.teamMode) for (const p of m.roster) G.teams[p.id] = m.tms && typeof m.tms === 'object' && m.tms[p.id] === 1 ? 1 : 0;
+  const plain = G.vs && !G.titanMode;
+  G.obj = plain && m.obj === 'core'; G.lim = plain && SLIMITS.includes(+m.lim) ? +m.lim : 0;
+  G.sc = { k: {}, d: {}, st: {}, ts: [0, 0] }; G.zone = null; G.kd = null; G.respT = 0;
+}
+function vsIntro() {
+  const tail = (G.obj ? ' Hold the core for points.' : '') + (G.lim ? ` First to ${G.lim} wins.` : '');
+  if (G.teamMode) { const t = teamOf(NET.myId); return ['TEAM SCRAP', `You are ${t >= 0 ? TEAMS[t].name : 'in'}. ${G.vsMin} minutes, no friendly fire.` + tail]; }
+  return ['SCRAPYARD', `${G.vsMin} minutes. Most ${G.obj ? 'points' : 'scraps'} wins. Kills drop parts.` + tail];
+}
+// Team Scrap: each team starts together at its own end. The two ends are the pair of spawn points farthest apart
+function vsSpawnStart(m) {
+  if (!G.teamMode || !G.me) return; const P = MAP.vsp, t = teamOf(NET.myId); if (!P || P.length < 2 || t < 0) return;
+  let a = P[0], b = P[1], bd = -1; for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const d = Math.hypot(P[i][0] - P[j][0], P[i][1] - P[j][1]); if (d > bd) { bd = d; a = P[i]; b = P[j]; } }
+  const base = t ? b : a, k = Math.max(0, m.roster.filter(p => teamOf(p.id) === t).findIndex(p => p.id === NET.myId)), off = [[0, 0], [7, 0], [-7, 0]][k % 3];
+  const [x, z] = pushOut(base[0] + off[0], base[1] + off[1], 2, 0, 5); G.me.x = x; G.me.z = z; G.me.yaw = Math.atan2(x, z);
+}
+// where to come back: free-for-all as far from everyone as it gets; in teams clear of the enemy first, then near a teammate who is standing
+function vsSpawnPick() {
+  const P = MAP.vsp; let best = P[0], bs = -1e9;
+  for (const sp of P) {
+    let de = 1e9, dm = 1e9; for (const v of G.rv.values()) { if (v.dead) continue; const d = Math.hypot(v.x - sp[0], v.z - sp[1]); if (vsMate(v.id)) { if (!v.down) dm = Math.min(dm, d); } else de = Math.min(de, d); }
+    const s = G.teamMode ? Math.min(de, 70) - (dm < 1e9 ? Math.max(0, dm - 12) * 0.6 : 0) + rnd(6) : de + rnd(10);
+    if (s > bs) { bs = s; best = sp; }
+  }
+  return best;
+}
+function vsRespawned(me) { me.shT = performance.now() + SPAWN_SHIELD * 1000; G.kd = null; VSV.card = ''; }
+function vsMyShield() { const me = G.me; return !!me && !me.down && me.shT > performance.now(); }
+// firing, bashing or throwing drops your spawn shield early
+function vsFired() { if (vsMyShield()) { G.me.shT = 0; toHost({ t: 'shoff' }); } }
+function vsScore(m) {
+  const num = o => { const r = Object.create(null); if (o && typeof o === 'object') for (const k of Object.keys(o).slice(0, 12)) { const v = +o[k]; if (Number.isFinite(v)) r[k] = Math.round(v); } return r; };
+  const old = (G.sc && G.sc.st) || {}, n0 = v => Number.isFinite(+v) ? Math.round(+v) : 0;
+  G.score = num(m.s); G.sc = { k: num(m.k), d: num(m.d), st: G.titanMode ? {} : num(m.st), ts: Array.isArray(m.ts) ? [n0(m.ts[0]), n0(m.ts[1])] : [0, 0] };
+  // a pilot who just reached a 3 streak: everyone is told there is a bounty on them
+  for (const id in G.sc.st) {
+    if (G.sc.st[id] < BOUNTY_AT || (old[id] | 0) >= BOUNTY_AT || G.mode !== 'game') continue;
+    if (id === NET.myId) banner('BOUNTY ON YOU', 'A 3 streak. Scrapping you is worth +2', 2.6);
+    else { const v = G.rv.get(id); if (v) banner('BOUNTY: ' + String(v.name).toUpperCase(), vsMate(id) ? 'Your teammate is on a streak. The enemy gets +2 for them' : 'On a 3 streak. Scrap them for +2', 2.6); }
+    sfx('alarm', 0.5);
+  }
+}
+function vsMsg(m) {
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n);
+  if (m.t === 'kd') { G.kd = { by: str(m.by, 14), c: str(m.c, 64), w: str(m.w, 28), hp: clamp(+m.hp || 0, 0, 1) }; VSV.card = ''; if (G.me && G.me.down) vsCardDraw(); }
+  else if (m.t === 'sd') { if (G.mode === 'game') { banner('SUDDEN DEATH', 'All tied. The next point wins', 3.2); sfx('alarm'); sfx('wave', 0.8); } }
+  else if (m.t === 'zone') {
+    const x = +m.x, z = +m.z; if (!G.obj || !Number.isFinite(x) || !Number.isFinite(z) || G.mode !== 'game') return; const w = whereName(x, z);
+    if (m.k === 'new') { banner('HOLD THE CORE', `It is ${w}. Stand in the ring alone to score`, 3); sfx('wave', 0.7); }
+    else if (m.k === 'warn') { banner('CORE MOVING', `In ${ZONE.warn} seconds: ${w}`, 2.2); sfx('pickup', 0.8); }
+    else if (m.k === 'move') { feed(`The <b>core</b> moved: ${esc(w)}`); sfx('wave', 0.5); }
+  }
+}
+// the core as the snapshot carries it: [x, z, seconds until it moves, holder, next x, next z]
+function vsZoneSnap(vz) {
+  if (!G.obj || !Array.isArray(vz)) { if (!NET.host) G.zone = null; return; }
+  const n = v => Number.isFinite(+v) ? +v : 0, h = vz[3];
+  G.zone = { x: n(vz[0]), z: n(vz[1]), t: n(vz[2]), hold: h === -1 ? -1 : typeof h === 'string' ? h.slice(0, 64) : 0, nx: vz[4] == null ? null : n(vz[4]), nz: vz[5] == null ? null : n(vz[5]) };
+}
+// who holds the core, as a color and a name
+function zoneHolder(h) {
+  if (h === -1) return { css: '#ff3b2f', col: 0xff3b2f, name: 'CONTESTED' };
+  if (!h) return { css: '#ffc21a', col: 0xffc21a, name: '' };
+  if (G.teamMode) { const t = h === 't1' ? 1 : 0; return { css: TEAMS[t].css, col: TEAMS[t].col, name: TEAMS[t].name, mine: teamOf(NET.myId) === t }; }
+  const v = h === NET.myId ? G.me : G.rv.get(h); return { css: v ? paintCss(v.color) : '#ffffff', col: v ? paintOf(v.color) : 0xffffff, name: h === NET.myId ? 'YOU' : v ? v.name : '?', mine: h === NET.myId };
+}
+
+// ----- in the world: the core's ring, wall and beam; the ghost ring where it goes next; the shimmer of a spawn shield -----
+function zoneMesh(ghost) {
+  const g = new THREE.Group(), mats = [];
+  const add = (geo, op, k, y, flat) => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }); m.userData.op = op; m.userData.k = k; mats.push(m); const o = new THREE.Mesh(geo, m); if (flat) o.rotation.x = -Math.PI / 2; o.position.y = y; o.raycast = () => { }; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 3; g.add(o); return o; };
+  add(new THREE.RingGeometry(ZONE.r - 0.7, ZONE.r, 72), ghost ? 0.4 : 0.9, 1.8, 0.14, true);
+  if (!ghost) {
+    add(new THREE.CircleGeometry(ZONE.r - 0.7, 48), 0.1, 1, 0.1, true);
+    add(new THREE.RingGeometry(ZONE.r * 0.5 - 0.12, ZONE.r * 0.5, 48), 0.3, 1, 0.12, true);
+    add(new THREE.CylinderGeometry(ZONE.r, ZONE.r, 3.2, 72, 1, true), 0.2, 1.2, 1.6);
+    add(new THREE.CylinderGeometry(0.3, 0.3, 90, 8, 1, true), 0.55, 1.6, 45);
+    add(new THREE.CylinderGeometry(1.3, 1.3, 90, 12, 1, true), 0.1, 1, 45);
+    g.userData.gem = add(new THREE.OctahedronGeometry(1.1), 0.9, 1.8, 5.2);
+  }
+  g.userData.mats = mats; return g;
+}
+function zoneShow(key, x, z, col, pulse, ghost) {
+  let g = VSV[key]; if (!g) { g = VSV[key] = zoneMesh(ghost); R.scene.add(g); }
+  g.visible = true; g.position.set(x, groundAt(x, z, 10), z);
+  if (g.userData.col !== col) { g.userData.col = col; const c = lin(col); for (const m of g.userData.mats) m.color.copy(c).multiplyScalar(m.userData.k); }
+  for (const m of g.userData.mats) m.opacity = m.userData.op * pulse;
+  const gem = g.userData.gem; if (gem) { gem.rotation.y = G.t * 1.4; gem.position.y = 5.2 + Math.sin(G.t * 2) * 0.4; }
+}
+function vsView(dt) {
+  const Z = G.vs && G.obj && G.mode === 'game' ? G.zone : null;
+  if (Z) {
+    zoneShow('zone', Z.x, Z.z, zoneHolder(Z.hold).col, Z.hold === -1 ? 0.65 + 0.35 * Math.sin(G.t * 12) : Z.t < ZONE.warn ? 0.7 + 0.3 * Math.sin(G.t * 6) : 0.88 + 0.12 * Math.sin(G.t * 2.2), false);
+    if (Z.nx != null) zoneShow('next', Z.nx, Z.nz, 0xffffff, 0.6 + 0.4 * Math.sin(G.t * 5), true); else if (VSV.next) VSV.next.visible = false;
+  } else { if (VSV.zone) VSV.zone.visible = false; if (VSV.next) VSV.next.visible = false; }
+  // spawn shields on the other pilots (flag bit 128): a pale shell that turns slowly
+  for (const [id, m] of VSV.sh) { const v = G.rv.get(id); if (!v || v.down || !(v.fl & 128)) { if (m.parent) m.parent.remove(m); VSV.sh.delete(id); } }
+  if (!G.vs) return;
+  for (const v of G.rv.values()) {
+    if (v.down || !(v.fl & 128)) continue; let m = VSV.sh.get(v.id);
+    if (!m) {
+      if (!VSV.shGeo) { VSV.shGeo = new THREE.SphereGeometry(3.7, 14, 9); VSV.shMat = new THREE.MeshBasicMaterial({ color: lin(0x9fe8ff), transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }); VSV.shWire = new THREE.MeshBasicMaterial({ color: lin(0xcff6ff), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, wireframe: true }); }
+      m = new THREE.Group(); for (const M of [VSV.shMat, VSV.shWire]) { const o = new THREE.Mesh(VSV.shGeo, M); o.raycast = () => { }; o.castShadow = false; m.add(o); } m.scale.set(1, 1.2, 1); R.scene.add(m); VSV.sh.set(v.id, m);
+    }
+    m.position.set(v.x, v.y + 3.3, v.z); m.rotation.y = G.t * 0.9;
+  }
+  if (VSV.shMat) { VSV.shMat.opacity = 0.14 + 0.07 * Math.sin(G.t * 9); VSV.shWire.opacity = 0.26 + 0.12 * Math.sin(G.t * 7 + 1); }
+}
+// a pilot's mech in their team's color: a lit band round the chest, a stripe down the back, a bar on each shoulder and a ring at the feet. Their name tag takes the color too
+function teamDress(M, t) {
+  const T = TEAMS[t]; if (!T || !M || !M.core) return; const gl = glow(T.col), g = new THREE.Group(), cw = M.cfg && M.cfg.core === 'bulwark' ? 3.2 : 2.2;
+  g.add(box(cw + 0.14, 0.2, 2.14, gl, 0, 0.98, 0)); g.add(box(0.55, 1.0, 0.1, gl, 0, 0.3, 1.05));
+  M.core.add(g); tagMesh(g, 'core'); g.traverse(m => { if (m.isMesh) m.castShadow = false; }); bake(g);
+  for (const side of ['la', 'ra']) { const A = M.arms[side]; if (!A) continue; const sp = new THREE.Group(), sx = side === 'la' ? -1 : 1; const b = box(1.0, 0.1, 1.22, gl, sx * 0.08, 1.03, 0); b.rotation.z = -sx * 0.22; b.castShadow = false; sp.add(b); tagMesh(sp, side); A.add(sp); bake(sp); }
+  const r = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.08, 6, 36), gl); r.rotation.x = Math.PI / 2; r.position.y = 0.22; r.raycast = () => { }; r.castShadow = false; M.root.add(r);
+}
+function vsRemote(v, M) { const t = teamOf(v.id); if (t < 0) return; teamDress(M, t); v.tag.style.color = TEAMS[t].css; }
+function vsTag(v) { return isBounty(v.id) ? '<em>BOUNTY +2</em>' : ''; }
+// compass: the core as a diamond in its holder's color (where it goes next in grey), a bounty as a gold triangle
+function vsCompass(mark) {
+  if (!G.vs || G.titanMode) return; const Z = G.obj ? G.zone : null;
+  if (Z) { if (Z.nx != null) mark(Z.nx, Z.nz, '#9aa0a8', 5, 2); mark(Z.x, Z.z, zoneHolder(Z.hold).css, 7, 2); }
+  for (const v of G.rv.values()) if (!v.down && isBounty(v.id)) mark(v.x, v.z, '#ffc21a', 6, 1);
+}
+// radar (drawn in the turned frame, like the hazards): the core's circle, pinned to the rim when it is far; a gold ring round a bounty
+function vsRadar(x, me, sc, W) {
+  if (!G.vs || G.titanMode) return; const R2 = W / 2 - 6, Z = G.obj ? G.zone : null;
+  const at = (wx, wz) => { let dx = (wx - me.x) * sc, dz = (wz - me.z) * sc; const d = Math.hypot(dx, dz), far = d > R2; if (far) { dx *= R2 / d; dz *= R2 / d; } return [dx, dz, far]; };
+  const ring = (wx, wz, col, a) => { const [dx, dz, far] = at(wx, wz); x.globalAlpha = a; x.strokeStyle = col; x.fillStyle = col; x.lineWidth = 2.5; x.beginPath(); if (far) { x.arc(dx, dz, 4.5, 0, 7); x.fill(); } else { x.arc(dx, dz, Math.max(5, ZONE.r * sc), 0, 7); x.stroke(); x.globalAlpha = a * 0.22; x.fill(); } x.globalAlpha = 1; };
+  if (Z) { if (Z.nx != null) ring(Z.nx, Z.nz, '#9aa0a8', 0.7); ring(Z.x, Z.z, zoneHolder(Z.hold).css, 1); }
+  for (const v of G.rv.values()) if (!v.down && isBounty(v.id)) { const [dx, dz, far] = at(v.x, v.z); x.strokeStyle = '#ffc21a'; x.lineWidth = 2; x.beginPath(); x.arc(dx, dz, far ? 4 : 7, 0, 7); x.stroke(); }
+}
+
+// ----- HUD: the clock, the live scoreboard (teams: two bars; free-for-all: the top 3 and you), the core line and the notes -----
+function vsHud() {
+  const me = G.me, sc = G.score || {}, S = G.sc || { k: {}, d: {}, st: {}, ts: [0, 0] }, sd = G.wstate === 'sd', tl = Math.max(0, G.wtimer | 0);
+  $('wv').textContent = (sd ? 'SUDDEN DEATH' : G.titanMode ? 'TITAN' : G.teamMode ? 'TEAM SCRAP' : 'SCRAPYARD') + ` · ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`; $('wv').classList.toggle('sd', sd);
+  const B = $('vsb'), n = id => sc[id] | 0, shield = vsMyShield(); $('vshield').classList.toggle('on', shield);
+  if (!$('tab').classList.contains('hide')) vsCrewTable(); // the crew list stays live while it is held open
+  if (me.down) vsCardDraw();
+  if (G.titanMode) { // the Titan keeps its one line
+    let lead = null; for (const id in sc) if (!lead || sc[id] > lead[1]) lead = [id, sc[id]];
+    const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-';
+    $('ws').textContent = `You ${n(NET.myId)} · Leader: ${ln} ${lead ? lead[1] : 0}`; B.classList.add('hide'); return;
+  }
+  $('ws').textContent = ''; document.body.classList.add('vson');
+  let h = '';
+  if (G.teamMode) {
+    const ts = S.ts, my = teamOf(NET.myId), cap = G.lim || Math.max(10, ts[0], ts[1]), w = v => clamp(v / cap * 100, 0, 100).toFixed(0);
+    const side = t => `<span class="tn" style="color:${TEAMS[t].css}">${TEAMS[t].name}${my === t ? '<small>YOU</small>' : ''}</span>`;
+    h += `<div class="tsb">${side(0)}<b>${ts[0]}</b><i class="bar"><u style="width:${w(ts[0])}%;background:${TEAMS[0].css}"></u></i><em>${G.lim || 'VS'}</em><i class="bar r"><u style="width:${w(ts[1])}%;background:${TEAMS[1].css}"></u></i><b>${ts[1]}</b>${side(1)}</div>`;
+  } else {
+    const ids = [NET.myId, ...G.rv.keys()].sort((a, b) => n(b) - n(a)), show = ids.slice(0, 3); if (!show.includes(NET.myId)) show.push(NET.myId);
+    h += `<div class="fsb">${show.map((id, i) => { const v = id === NET.myId ? me : G.rv.get(id); return `<div class="r${id === NET.myId ? ' me' : ''}"><span>${ids.indexOf(id) + 1}</span><i style="background:${paintCss(v.color)}"></i><span class="n">${id === NET.myId ? 'You' : esc(v.name)}${isBounty(id) ? '<s>+2</s>' : ''}</span><b>${n(id)}${!i && G.lim ? `<small>/${G.lim}</small>` : ''}</b></div>`; }).join('')}</div>`; // the leader's row carries the score limit
+  }
+  const Z = G.obj ? G.zone : null;
+  if (Z) {
+    const Hh = zoneHolder(Z.hold), inZ = !me.down && Math.hypot(me.x - Z.x, me.z - Z.z) < ZONE.r;
+    const who = Z.hold === -1 ? `<b style="color:${Hh.css}">CONTESTED</b>` : Z.hold ? `<b style="color:${Hh.css}">${esc(Hh.name)}</b> ${Hh.name === 'YOU' ? 'hold' : 'holds'} it` : 'nobody in it';
+    h += `<div class="ob${Z.t <= ZONE.warn ? ' wn' : ''}${inZ ? ' in' : ''}"><i style="background:${Hh.css}"></i>CORE · ${who} · moves in ${vsClock(Z.t)}</div>`;
+  }
+  if (shield) h += `<div class="nt sh">SPAWN SHIELD ${((me.shT - performance.now()) / 1000).toFixed(1)}s · firing drops it</div>`;
+  else if (isBounty(NET.myId)) h += '<div class="nt bt">BOUNTY ON YOU · worth +2 to whoever scraps you</div>';
+  if (VSV.hud !== h) { B.innerHTML = h; VSV.hud = h; } B.classList.remove('hide');
+  B.classList.toggle('bn', +$('banner').style.opacity > 0.5); // on a short screen the core line and the notes step aside while a banner is up (shell.html)
+}
+// the crew list in versus: best first (by team in Team Scrap), with points, scraps and downs
+function vsCrewTable() {
+  const me = G.me, sc = G.score || {}, S = G.sc || { k: {}, d: {} }, hid = NET.host ? NET.myId : 'h' + NET.code, P = G.pings || {}, n = (o, id) => (o && o[id]) | 0;
+  const rows = [[me.name, me, NET.myId]].concat([...G.rv.values()].map(v => [v.name, v, v.id]));
+  rows.sort((a, b) => (G.teamMode ? teamOf(a[2]) - teamOf(b[2]) : 0) || n(sc, b[2]) - n(sc, a[2]) || n(S.k, b[2]) - n(S.k, a[2]));
+  const ping = id => { if (!NET.online) return '<td class="pg">solo</td>'; if (id === hid) return '<td class="pg"><span class="hst">HOST</span></td>'; const v = +P[id]; return Number.isFinite(v) && v >= 0 ? `<td class="pg ${v < 90 ? 'ok' : v < 180 ? 'mid' : 'bad'}">${Math.round(v)} ms</td>` : '<td class="pg">--</td>'; };
+  let h = '<table><tr><th>Pilot</th><th>Ping</th><th>Score</th><th>Scraps</th><th>Downs</th><th>Status</th><th>Left</th><th>Right</th></tr>', lt = -2;
+  for (const [nm, v, id] of rows) {
+    const i = v.info || v, t = teamOf(id), c = vsCol(Object.assign({ id }, { color: v.color }));
+    if (G.teamMode && t !== lt) { lt = t; if (t >= 0) h += `<tr class="tmh"><td colspan="8" style="color:${TEAMS[t].css}">${TEAMS[t].name} · ${(S.ts || [0, 0])[t] | 0}</td></tr>`; }
+    h += `<tr><td style="color:${c}"><i style="background:${c}"></i>${esc(nm)}${id === NET.myId ? ' (you)' : ''}${isBounty(id) ? ' <span class="hst">BOUNTY</span>' : ''}</td>${ping(id)}<td><b>${n(sc, id)}</b></td><td>${n(S.k, id)}</td><td>${n(S.d, id)}</td><td>${v.down ? 'SCRAPPED' : 'OK'}</td><td>${esc(partName('la', i.la))}</td><td>${esc(partName('ra', i.ra))}</td></tr>`;
+  }
+  h += '</table>'; const T = $('tab'); if (T._vh !== h) { T.innerHTML = h; T._vh = h; }
+}
+// while you wait to come back: who scrapped you, with what, how much core they had left, and the countdown
+function vsDownCard(sec) { G.respT = performance.now() + sec * 1000; VSV.card = ''; vsCardDraw(); }
+function vsCardDraw() {
+  const k = G.kd, left = Math.max(0, Math.ceil(((G.respT || 0) - performance.now()) / 1000)); let h;
+  if (k && k.by) { const v = G.rv.get(k.c), pc = Math.round(k.hp * 100); h = `<div class="kdc"><div class="k1">SCRAPPED BY</div><div class="k2" style="color:${v ? vsCol(v) : '#fff'}">${esc(k.by)}</div><div class="k3">${esc(k.w || 'Scrap')}</div><div class="k4"><span>Their core</span><i><u style="width:${pc}%"></u></i><b>${pc}%</b></div>`; }
+  else h = `<div class="kdc"><div class="k1">SCRAPPED</div>${k ? `<div class="k3">${/Compactor|Molten Pit|Fire|falling|flying/.test(k.w) ? esc(k.w) + '. ' : ''}Nobody takes the point</div>` : ''}`; // until the host's card arrives (a moment), just the countdown
+  h += `<div class="k5">Rebuilding your mech · back in <b>${left}</b></div></div>`;
+  if (VSV.card !== h) { VSV.card = h; $('downed').firstChild.innerHTML = h; }
+}
+
+// ----- results -----
+function vsOverSub(m) {
+  const min = G.vsMin || 20, why = m.why;
+  if (why === 'lim') return `First to ${+m.lim || G.lim} points.`;
+  if (why === 'sd') return 'Tied on time, then won in sudden death.';
+  if (why === 'sdt') return 'Still tied after two minutes of sudden death.';
+  if (why === 'left') return 'The other team left the yard.';
+  if (why === 'time') return `Ahead on points when the ${min} minutes ran out.`;
+  return m.winner ? `Most scraps when the ${min} minutes ran out.` : `Tied on scraps when the ${min} minutes ran out.`;
+}
+// the versus scoreboard, best first: points, scraps and downs, then the rest. In Team Scrap the two totals sit on top and every row wears its team's color
+function vsOverTable(m, rows, ids, mi, show, pc) {
+  const num = v => Number.isFinite(+v) ? Math.round(+v) : 0, ts = Array.isArray(m.ts) ? [num(m.ts[0]), num(m.ts[1])] : null;
+  const cols = [[6, 'Score'], [1, 'Scraps'], [5, 'Downs'], [2, 'Damage'], [3, 'Thrown'], [4, 'Parts']];
+  const head = ts ? `<div class="ovt"><b style="color:${TEAMS[0].css}">${TEAMS[0].name} ${ts[0]}</b><span>:</span><b style="color:${TEAMS[1].css}">${ts[1]} ${TEAMS[1].name}</b></div>` : '';
+  return head + `<table class="otab"><tr><th>Pilot</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr>${rows.map((r, i) => {
+    const t = teamOk(r[7]) ? r[7] : -1, c = t >= 0 ? TEAMS[t].css : pc(i), best = k => k !== 5 && rows.length > 1 && num(r[k]) > 0 && rows.every(q => num(q[k]) <= num(r[k]));
+    return `<tr class="${ids[i] === NET.myId ? 'me' : ''}" style="--pc:${c}"><td>${i + 1}. ${esc(r[0])}${ids[i] === NET.myId ? ' <small style="color:var(--dim)">(you)</small>' : ''}${t >= 0 ? ` <small style="color:${c}">${TEAMS[t].name}</small>` : ''}${i === mi && show ? '<span class="crown">MVP</span>' : ''}</td>${cols.map(([k]) => `<td class="${best(k) ? 'top' : ''}">${num(r[k])}</td>`).join('')}</tr>`;
+  }).join('')}</table>`;
+}
+
+// ----- lobby: the two team columns, and the versus options (objective, score limit) -----
+function vsLobbyNote(mode, o) { if (mode !== 'vs' && mode !== 'team') return ''; return (o.obj === 'core' ? ' Hold the core: stand alone in the glowing ring for a point every 3 seconds. It moves every 90.' : '') + (o.lim ? ` First to ${o.lim} points wins.` : ''); }
+function vsLobby(RO, mode) {
+  const box = $('lteams'); box.classList.toggle('hide', mode !== 'team'); if (mode !== 'team') return;
+  const tms = G.lobbyTms && typeof G.lobbyTms === 'object' ? G.lobbyTms : {}, of = id => tms[id] === 1 ? 1 : 0, my = of(NET.myId), cnt = [0, 0]; for (const p of RO) cnt[of(p.id)]++;
+  const stuck = RO.length > 1 && cnt[my] <= 1; // the last pilot of a team stays: no empty teams
+  box.innerHTML = [0, 1].map(t => `<div class="tc" style="--tc:${TEAMS[t].css}"><h3>${TEAMS[t].name}<small>${cnt[t]}</small></h3><ul>${RO.filter(p => of(p.id) === t).map(p => `<li class="${p.id === NET.myId ? 'me' : ''}">${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}</li>`).join('') || '<li class="no">Nobody yet</li>'}</ul>${t !== my ? `<button data-team="${t}"${stuck ? ' disabled title="Your team needs you: it would be empty"' : ''}>Join ${TEAMS[t].name}</button>` : ''}</div>`).join('');
+}
+function vsSyncOpts(o, mode) {
+  for (const [id, k] of [['oObj', 'obj'], ['oLim', 'lim']]) { $(id).value = String(o[k]); $(id).disabled = !NET.host; }
+  const plain = mode === 'vs' || mode === 'team'; $('lobj').classList.toggle('hide', !plain); $('llim').classList.toggle('hide', !plain);
+}
+function vsWireLobby(fill) {
+  fill('oObj', VOBJS); fill('oLim', SLIMITS.map(v => [v, v ? 'First to ' + v : 'Off']));
+  for (const [id, k] of [['oObj', 'obj'], ['oLim', 'lim']]) $(id).addEventListener('change', e => {
+    if (!NET.host) return syncOpts();
+    const o = myOpts(); o[k] = k === 'lim' ? +e.target.value : e.target.value; CFG.lopts = cleanOpts(o); saveCfg(); syncOpts();
+    if (G.mode === 'lobby') lobbyOptChanged(k === 'obj' ? 'Objective: ' + VOBJS.find(v => v[0] === CFG.lopts.obj)[1] : 'Score limit: ' + (CFG.lopts.lim ? 'first to ' + CFG.lopts.lim : 'off'));
+  });
+  $('lteams').addEventListener('click', e => { const b = e.target.closest('button[data-team]'); if (b && !b.disabled && G.mode === 'lobby') toHost({ t: 'team', v: +b.dataset.team }); });
 }
 
 // ---------- cockpit HUD ----------
@@ -6549,10 +6976,10 @@ function hudUpdate(dt) {
   for (const id of ['sL', 'sC', 'sR']) $(id).classList.toggle('flk', f < 0.25 && !me.down);
   $('xh').className = (G.aimE ? 'lock' : '') + (G.t - KC.t < 0.35 ? ' kill' : '');
   // wave readout
-  if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; const tl = Math.max(0, G.wtimer | 0); $('wv').textContent = (G.titanMode ? 'TITAN' : 'SCRAPYARD') + ` · ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
+  if (G.vs) vsHud(); // the clock, the live scoreboard, the core and the spawn shield (versus.js)
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
   $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
-  $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
+  if (!G.vs) $('vsb').classList.add('hide'); $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
   radar();
 }
 // an arm's HUD name: the weapon, its Mk in the tier color and a green dot per mod (or a super's shots)
@@ -6569,11 +6996,12 @@ function radar() {
   for (const P of G.pv.values()) if (PROPS[P.type].grab && P.type !== 'barrel') dot(P.x, P.z, '#5a6a6a', 2.5);
   for (const K of G.kv.values()) dot(K.x, K.z, '#ffc21a', 4);
   const ec = ecss(); for (const E of G.ev.values()) dot(E.x, E.z, ec, 3 + E.s * 1.5);
-  for (const v of G.rv.values()) dot(v.x, v.z, paintCss(v.color), 4);
+  for (const v of G.rv.values()) dot(v.x, v.z, vsCol(v), 4);
   worldRadar(x, me, sc, W);
+  vsRadar(x, me, sc, W); // the core and any bounty (versus.js)
   for (const M of COM.mk.values()) { const dx = clamp((M.x - me.x) * sc, -W / 2 + 6, W / 2 - 6), dz = clamp((M.z - me.z) * sc, -W / 2 + 6, W / 2 - 6); x.save(); x.translate(dx, dz); x.rotate(-me.yaw + Math.PI / 4); x.fillStyle = M.col; x.fillRect(-4, -4, 8, 8); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.strokeRect(-4, -4, 8, 8); x.restore(); x.strokeStyle = M.col; x.globalAlpha = 1 - (G.t * 1.2 % 1); x.beginPath(); x.arc(dx, dz, 6 + (G.t * 1.2 % 1) * 10, 0, 7); x.stroke(); x.globalAlpha = 1; }
   x.restore();
-  x.fillStyle = paintCss(me.color); x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
+  x.fillStyle = vsCol(me); x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
 }
 function tagsUpdate() {
   const v3 = new THREE.Vector3(), w = innerWidth, h = innerHeight;
@@ -6582,7 +7010,7 @@ function tagsUpdate() {
     const show = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
     v.tag.style.display = show ? '' : 'none'; if (!show) continue;
     v.tag.style.left = ((v3.x + 1) / 2 * w) + 'px'; v.tag.style.top = ((1 - v3.y) / 2 * h) + 'px';
-    const t = esc(v.name) + upTag(v.info) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
+    const t = esc(v.name) + upTag(v.info) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : vsTag(v)); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
   }
 }
 const EBARS = [];
@@ -6604,6 +7032,7 @@ let bannerTO;
 function banner(t, sub, dur = 1.6) { const b = $('banner'); b.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.opacity = 1; clearTimeout(bannerTO); bannerTO = setTimeout(() => b.style.opacity = 0, dur * 1000); }
 // crew table: the host is marked, everyone else shows their round trip to the host (from the host's pings)
 function crewTable() {
+  if (G.vs) return vsCrewTable(); // versus: score, scraps and downs, best first (versus.js)
   const rows = [[G.me.name, G.me, NET.myId]].concat([...G.rv.values()].map(v => [v.name, v, v.id])), hid = NET.host ? NET.myId : 'h' + NET.code, P = G.pings || {};
   const ping = id => { if (!NET.online) return '<td class="pg">solo</td>'; if (id === hid) return '<td class="pg"><span class="hst">HOST</span></td>'; const v = +P[id]; return Number.isFinite(v) && v >= 0 ? `<td class="pg ${v < 90 ? 'ok' : v < 180 ? 'mid' : 'bad'}">${Math.round(v)} ms</td>` : '<td class="pg">--</td>'; };
   $('tab').innerHTML = `<table><tr><th>Pilot</th><th>Ping</th><th>Status</th><th>Left</th><th>Right</th><th>Legs</th><th>Core</th></tr>${rows.map(([n, v, id]) => { const i = v.info || v; return `<tr><td style="color:${paintCss(v.color)}"><i style="background:${paintCss(v.color)}"></i>${esc(n)}${id === NET.myId ? ' (you)' : ''}</td>${ping(id)}<td>${v.dead ? 'SCRAPPED' : v.down ? 'DOWN' : 'OK'}</td><td>${esc(partName('la', i.la))}</td><td>${esc(partName('ra', i.ra))}</td><td>${esc(partName('legs', i.legs))}</td><td>${esc(partName('core', i.core))}</td></tr>`; }).join('')}</table>`;
@@ -6628,7 +7057,8 @@ function compass() {
   const mark = (wx, wz, col, r, shape) => { const b = Math.atan2(wx - me.x, -(wz - me.z)), a = angDiff(hd, b); if (Math.abs(a) > half) return; const X = px(a); x.globalAlpha = 1 - Math.pow(Math.abs(a) / half, 3) * 0.7; x.fillStyle = col; x.beginPath(); if (shape === 2) { x.moveTo(X, 17); x.lineTo(X + r, 17 + r); x.lineTo(X, 17 + r * 2); x.lineTo(X - r, 17 + r); } else if (shape) { x.moveTo(X, 23); x.lineTo(X - r, 23 + r * 1.6); x.lineTo(X + r, 23 + r * 1.6); } else x.arc(X, 27, r, 0, 7); x.fill(); };
   for (const K of G.kv.values()) if (Math.hypot(K.x - me.x, K.z - me.z) < 90) mark(K.x, K.z, '#ffc21a', 2.5);
   const ec = ecss(); for (const E of G.ev.values()) if (Math.hypot(E.x - me.x, E.z - me.z) < 120) mark(E.x, E.z, ec, E.s > 2 ? 6 : 3.5, 1);
-  for (const v of G.rv.values()) if (!v.dead) mark(v.x, v.z, paintCss(v.color), 4);
+  for (const v of G.rv.values()) if (!v.dead) mark(v.x, v.z, vsCol(v), 4);
+  vsCompass(mark); // the core and any bounty (versus.js)
   for (const M of COM.mk.values()) mark(M.x, M.z, M.col, 6, 2);
   x.globalAlpha = 1;
 }
@@ -6637,7 +7067,7 @@ const DN = [], DNV = new THREE.Vector3();
 function dmgNums(h) {
   if (CFG.dnum === 0 || !G.me || G.mode !== 'game' || !Array.isArray(h)) return;
   for (const [id, zone, dmg] of h) {
-    const T = typeof id === 'number' ? G.ev.get(id) : typeof id === 'string' && id[0] === 'r' ? G.rv.get(id.slice(1)) : null; if (!T || !(dmg > 0)) continue;
+    const T = typeof id === 'number' ? G.ev.get(id) : typeof id === 'string' && id[0] === 'r' ? G.rv.get(id.slice(1)) : null; if (!T || !(dmg > 0) || (typeof id === 'string' && T.fl & 128)) continue; // nothing lands on a spawn shield
     const crit = zone === 'vent', v = dmg * (typeof id === 'string' ? (crit ? 0.6 : 0.45) : crit ? 3 : 1); let n = DN.find(d => d.T === T && G.t - d.t0 < 0.4);
     if (!n) { const el = document.createElement('b'); $('dnums').appendChild(el); n = { T, v: 0, crit: false, born: G.t, el, ox: rnd(-0.8, 0.8), x: T.x, z: T.z, y: (T.y || 0) + 5.4 * (T.s || 1) }; DN.push(n); }
     n.v += v; n.t0 = G.t; n.crit = n.crit || crit; n.el.textContent = Math.round(n.v); n.el.className = n.crit ? 'cr' : '';
@@ -6811,7 +7241,8 @@ function renderLobby() {
   $('pcount').textContent = `${RO.length} / 6`;
   $('bStart').classList.toggle('hide', !NET.host); $('bMode').classList.toggle('hide', !NET.host);
   const mode = G.lobbyMode || 'coop', o = NET.host ? myOpts() : cleanOpts(G.lobbyOpts);
-  $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = (NET.host ? '' : MODES[mode][0] + '. ') + MODES[mode][1].replace('20 minutes', o.vt + ' minutes');
+  $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = (NET.host ? '' : MODES[mode][0] + '. ') + MODES[mode][1].replace('20 minutes', o.vt + ' minutes') + vsLobbyNote(mode, o);
+  vsLobby(RO, mode); // the two team columns (versus.js)
   syncOpts();
   const me = RO.find(p => p.id === NET.myId), rdy = !!(me && me.rdy), nr = RO.filter(p => p.rdy).length, cd = G.lobbyCd | 0, lc = $('lcd');
   $('bReady').textContent = rdy ? 'Ready! (press to cancel)' : 'Ready up'; $('bReady').classList.toggle('on', rdy); $('bReady').setAttribute('aria-pressed', rdy);
@@ -6874,7 +7305,7 @@ function wireMenu() {
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
-  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'coop' }[H.mode || 'coop']; lobbyOptChanged('Mode: ' + MODES[H.mode][0]); };
+  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'team', team: 'coop' }[H.mode || 'coop']; if (H.mode === 'team') teamShuffle(); lobbyOptChanged('Mode: ' + MODES[H.mode][0]); };
   $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
   $('bAgain').onclick = () => {
@@ -6894,6 +7325,7 @@ function hostStart() {
   const o = myOpts(), D = DIFFS.find(d => d[0] === o.diff), map = mapPick(TUT.want && !NET.online ? MAPS[0].id : o.map, seed); for (const p of H.pl.values()) p.rdy = 0; LOB.end = LOB.cd = 0;
   buildArena(seed, map); hostSpawnProps(seed);
   const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: TOD[o.wx] ? o.wx : todPick(seed), wx: o.wx, map, diff: D ? D[2] : 1, vt: o.vt, th: o.th };
+  Object.assign(m, vsHostStart(o)); // versus extras at the end: obj, lim and, in Team Scrap, tms (versus.js)
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
@@ -6901,19 +7333,21 @@ function cleanupMatch() {
   for (const b of EBARS) b.style.display = 'none'; dnClear(); markClear(); if (TUT.on) { TUT.on = false; $('tut').classList.add('hide'); $('bSkipTut').classList.add('hide'); } if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; } KC.t = -9; $('kc').classList.remove('on'); G.pings = {};
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
-  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null;
+  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null; vsCleanup();
 }
 function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed, mapId(m.map));
   fxInit(m);
   G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {};
+  vsStart(m); // teams, the objective and the score limit (versus.js)
   DIFF = Number.isFinite(+m.diff) ? clamp(+m.diff, 0.5, 2) : 1; G.titanHp = Number.isFinite(+m.th) ? clamp(+m.th, 0.5, 3) : 1; G.vsMin = VTIMES.includes(+m.vt) ? +m.vt : VS_TIME / 60; if (G.vs) G.wtimer = G.vsMin * 60;
   for (const p of m.props) addPropView(p);
   const idx = m.roster.findIndex(p => p.id === NET.myId);
   const mine = m.roster[idx] || myInfo();
   G.me = makeMe(Object.assign({}, mine, { id: NET.myId }), Math.max(0, idx));
   if (G.vs) { const sp = MAP.vsp[Math.max(0, idx) % MAP.vsp.length]; G.me.x = sp[0]; G.me.z = sp[1]; G.me.yaw = Math.atan2(sp[0], sp[1]); }
+  vsSpawnStart(m); // Team Scrap: each team starts together, the two as far apart as the map allows
   G.me.y = groundAt(G.me.x, G.me.z, 10);
   for (const p of m.roster) if (p.id !== NET.myId) updateRemoteInfo(p);
   buildFpArms();
@@ -6921,7 +7355,7 @@ function startMatch(m, already) {
   seedCracks(); R.fit(); warmShaders(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
   if (TUT.want && !NET.online && !G.vs) tutStart(TUT.want === 'train'); TUT.want = '';
-  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner('SCRAPYARD', `${G.vsMin} minutes. Most scraps wins. Kills drop parts`, 2.5); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
+  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner(...vsIntro(), 3); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function warmShaders() {
   try {
@@ -6957,22 +7391,25 @@ function gameOver(m) {
   $('bAgain').textContent = !NET.online ? 'Back to garage' : NET.host ? 'Back to lobby with this crew' : 'Leave room';
   $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
-  $('otitle').textContent = m.vs ? (m.winner ? m.winner.toUpperCase() + ' WINS' : 'DRAW') : m.win ? 'YARD HELD' : 'SCRAPPED';
-  stinger(m.vs ? (m.winner && G.me && m.winner === G.me.name ? 'win' : 'lose') : m.win ? 'win' : 'lose');
-  $('osub').textContent = m.vs ? (m.winner ? `Most scraps when the ${G.vsMin || 20} minutes ran out.` : `Tied on scraps when the ${G.vsMin || 20} minutes ran out.`) : `${NET.online ? 'Your crew' : 'You'} held out until wave ${m.wave}.`;
+  const wt = m.vs && teamOk(m.wt) ? m.wt : -1; $('otitle').style.color = wt >= 0 ? TEAMS[wt].css : '';
+  $('otitle').textContent = m.vs ? (wt >= 0 ? TEAMS[wt].name + ' WINS' : m.winner ? m.winner.toUpperCase() + ' WINS' : 'DRAW') : m.win ? 'YARD HELD' : 'SCRAPPED';
+  stinger(m.vs ? ((wt >= 0 ? teamOf(NET.myId) === wt : m.winner && G.me && m.winner === G.me.name) ? 'win' : 'lose') : m.win ? 'win' : 'lose');
+  $('osub').textContent = m.vs ? vsOverSub(m) : `${NET.online ? 'Your crew' : 'You'} held out until wave ${m.wave}.`;
   $('awards').innerHTML = (m.aw || []).map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   // the MVP: the winner in versus, otherwise most scraps, then most damage. Their card shows a snapshot of their mech
   const rows = Array.isArray(m.rows) ? m.rows : [], ids = Array.isArray(m.ids) ? m.ids : [], num = v => Number.isFinite(+v) ? Math.round(+v) : 0;
   const infoOf = i => { const id = ids[i]; return id === NET.myId ? G.me : id && G.rv.get(id) ? G.rv.get(id).info : null; }, pc = i => { const I = infoOf(i); return I ? paintCss(I.color) : '#8a8f96'; };
   let mi = -1; rows.forEach((r, i) => { if (mi < 0 || num(r[1]) > num(rows[mi][1]) || (num(r[1]) === num(rows[mi][1]) && num(r[2]) > num(rows[mi][2]))) mi = i; });
   if (m.vs && m.winner) { const w = rows.findIndex(r => r[0] === m.winner); if (w >= 0) mi = w; }
+  if (wt >= 0) { const w = rows.findIndex(r => r[7] === wt); if (w >= 0) mi = w; } // the winning team's best pilot (the rows come best first)
   const mv = $('mvp'), show = mi >= 0 && (num(rows[mi][1]) > 0 || num(rows[mi][2]) > 0); mv.classList.toggle('hide', !show);
   if (show) {
     const r = rows[mi], I = infoOf(mi), snap = I ? mechSnap(I) : null;
     mv.style.setProperty('--pc', pc(mi));
-    mv.innerHTML = `${snap ? `<img class="snap" src="${snap}" alt="">` : '<i class="snap"></i>'}<div><div class="t">MVP</div><div class="n" style="color:${pc(mi)}">${esc(r[0])}</div><div class="k"><span><b>${num(r[1])}</b>scraps</span><span><b>${num(r[2])}</b>damage</span><span><b>${num(r[3])}</b>thrown</span><span><b>${num(r[4])}</b>parts</span></div>${I ? `<div class="ld">${esc(partName('la', I.la))} · ${esc(partName('ra', I.ra))} · ${esc(partName('legs', I.legs))} · ${esc(partName('core', I.core))}</div>` : ''}</div>`;
+    mv.innerHTML = `${snap ? `<img class="snap" src="${snap}" alt="">` : '<i class="snap"></i>'}<div><div class="t">MVP</div><div class="n" style="color:${pc(mi)}">${esc(r[0])}</div><div class="k">${m.vs ? `<span><b>${num(r[6])}</b>points</span>` : ''}<span><b>${num(r[1])}</b>scraps</span><span><b>${num(r[2])}</b>damage</span><span><b>${num(r[3])}</b>thrown</span><span><b>${num(r[4])}</b>parts</span></div>${I ? `<div class="ld">${esc(partName('la', I.la))} · ${esc(partName('ra', I.ra))} · ${esc(partName('legs', I.legs))} · ${esc(partName('core', I.core))}</div>` : ''}</div>`;
   }
   $('ostats').innerHTML = `<table class="otab"><tr><th>Pilot</th><th>Scraps</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${rows.map((r, i) => { const best = k => rows.every(q => num(q[k]) <= num(r[k])) && num(r[k]) > 0; return `<tr class="${ids[i] === NET.myId ? 'me' : ''}" style="--pc:${pc(i)}"><td>${esc(r[0])}${ids[i] === NET.myId ? ' <small style="color:var(--dim)">(you)</small>' : ''}${i === mi && show ? '<span class="crown">MVP</span>' : ''}</td>${[1, 2, 3, 4, 5].map(k => `<td class="${k < 5 && best(k) && rows.length > 1 ? 'top' : ''}">${num(r[k])}</td>`).join('')}</tr>`; }).join('')}</table>`;
+  if (m.vs) $('ostats').innerHTML = vsOverTable(m, rows, ids, mi, show, pc); // versus: the ordered scoreboard, and the team totals (versus.js)
   $('over').classList.remove('hide');
 }
 
@@ -6983,7 +7420,7 @@ const VTIMES = [10, 20, 30], TITANHP = [[0.75, 'Light (x0.75)'], [1, 'Standard']
 const EMOTES = ['Ready!', 'Wait', 'GG', "Let's go"], QUICK = ['Need help!', 'On my way', 'Fall back', 'Nice one!'];
 const LOB = { end: 0, cd: 0, emo: {}, seen: null, shown: 0, sayT: [] };
 GLYPH.ping = ['Z', '▶'];
-function cleanOpts(o) { o = o && typeof o === 'object' ? o : {}; return { wx: WEATHERS.some(w => w[0] === o.wx) ? o.wx : 'random', map: o.map === 'random' || MAPS.some(m => m.id === o.map) ? o.map : MAPS[0].id, diff: DIFFS.some(d => d[0] === o.diff) ? o.diff : 'normal', vt: VTIMES.includes(+o.vt) ? +o.vt : 20, th: TITANHP.some(t => t[0] === +o.th) ? +o.th : 1 }; }
+function cleanOpts(o) { o = o && typeof o === 'object' ? o : {}; return { wx: WEATHERS.some(w => w[0] === o.wx) ? o.wx : 'random', map: o.map === 'random' || MAPS.some(m => m.id === o.map) ? o.map : MAPS[0].id, diff: DIFFS.some(d => d[0] === o.diff) ? o.diff : 'normal', vt: VTIMES.includes(+o.vt) ? +o.vt : 20, th: TITANHP.some(t => t[0] === +o.th) ? +o.th : 1, obj: VOBJS.some(v => v[0] === o.obj) ? o.obj : 'kills', lim: SLIMITS.includes(+o.lim) ? +o.lim : 0 }; }
 function myOpts() { return CFG.lopts = cleanOpts(CFG.lopts); }
 // the map option: the host picks in the lobby (everyone sees it), solo picks in the garage. 'random' is settled by the match seed when the match starts
 function mapPick(id, seed) { return id === 'random' ? MAPS[((seed >>> 0) % 7919) % MAPS.length].id : mapId(id); }
@@ -7019,6 +7456,7 @@ function lobbyOptChanged(txt) { if (LOB.end) { LOB.end = performance.now() + 500
 // at the host: ready flags, chat lines and map pings from every pilot (hostMsg hands over what it does not know)
 function lobbyMsg(from, m) {
   const p = H.pl.get(from); if (!p || !m) return; const now = performance.now();
+  if (m.t === 'team') return vsTeamPick(from, m);
   if (m.t === 'rdy') { if (G.mode !== 'lobby') return; p.rdy = m.r ? 1 : 0; lobbyBroadcast(); }
   else if (m.t === 'chat') {
     // at most 4 lines in 6 seconds, half a second apart
@@ -7057,6 +7495,7 @@ function syncOpts() {
   for (const [id, k] of [['oWx', 'wx'], ['oDiff', 'diff'], ['oVt', 'vt'], ['oTh', 'th']]) { $(id).value = String(o[k]); $(id).disabled = !NET.host; }
   $('sWx').value = mine.wx; $('sDiff').value = mine.diff; syncMapOpt(o, mine);
   $('ldiff').classList.toggle('hide', mode !== 'coop'); $('lvt').classList.toggle('hide', mode === 'coop'); $('lth').classList.toggle('hide', mode !== 'titan');
+  vsSyncOpts(o, mode);
 }
 function wireLobby() {
   const fill = (id, list) => { $(id).innerHTML = list.map(([v, n, , d]) => `<option value="${v}">${n}${d ? ' · ' + d : ''}</option>`).join(''); };
@@ -7073,7 +7512,7 @@ function wireLobby() {
   $('bSay').onclick = sayChat; $('lchat').addEventListener('keydown', e => { if (e.key === 'Enter') sayChat(); });
   // every real click on a button ticks on the interface bus (the pad's own presses already make a sound)
   addEventListener('click', e => { if (!e.isTrusted) return; const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) uiSnd('click'); }, true);
-  syncOpts();
+  vsWireLobby(fill); syncOpts();
 }
 
 // ---------- in-match comms: map pings on what you aim at, and four quick lines ----------
@@ -7089,7 +7528,7 @@ function pingPress() {
   if (me.down || me.dead) best = { k: 'help', x: me.x, y: me.y, z: me.z };
   else {
     for (const E of G.ev.values()) take(E.x, E.y + 2.6 * E.s, E.z, 2.4 * E.s, { k: 'foe', e: E.id, y0: E.y });
-    for (const r of G.rv.values()) { if (G.vs && !r.down) take(r.x, r.y + 2.6, r.z, 2.2, { k: 'foe', e: 'r' + r.id }); else if (!G.vs && r.down && !r.dead) take(r.x, r.y + 1.5, r.z, 2.2, { k: 'help' }); }
+    for (const r of G.rv.values()) { if (G.vs && !r.down && !vsMate(r.id)) take(r.x, r.y + 2.6, r.z, 2.2, { k: 'foe', e: 'r' + r.id }); else if (!G.vs && r.down && !r.dead) take(r.x, r.y + 1.5, r.z, 2.2, { k: 'help' }); }
     for (const P of G.pv.values()) if (P.type === 'car' || P.type === 'van') take(P.x, P.y + 1, P.z, 2.4, { k: 'car', e: 'p' + P.id }, 0.15);
     for (const K of G.kv.values()) take(K.x, (K.m ? K.m.position.y : 0) + 1, K.z, 1.8, { k: 'part' }, 0.1);
     if (best && best.y0 !== undefined) best.y = best.y0;
