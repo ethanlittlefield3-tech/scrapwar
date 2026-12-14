@@ -33,9 +33,78 @@ const SUPERS = {
   jcannon: { name: 'Juggernaut Cannon', kind: 'beam', sup: 1, ammo: 10, dmg: 210, rate: 1.5, charge: 0.45, heat: 0, range: 300, kb: 34, armor: 230, col: 0xff4a1a, desc: 'Charge-up beam that pierces everything in line and hurls it back', fx: 'charged beam, 210 dmg, pierces all, huge knockback' },
   mortar: { name: 'Siege Mortar', kind: 'lob', sup: 1, ammo: 12, dmg: 170, splash: 12, rate: 1.15, heat: 0, range: 150, grav: 34, armor: 210, col: 0xffd21a, desc: 'Lobs huge shells onto the crosshair. Wide blast', fx: 'lobs shells on the crosshair, 170 dmg, 12 m blast' },
   fist: { name: 'Titan Fist', kind: 'fist', sup: 1, ammo: 8, dmg: 240, reach: 9, lunge: 30, kb: 46, rate: 1.2, heat: 0, armor: 260, col: 0xb05cff, desc: 'Rocket punch: lunges in and smashes everything in a wide arc', fx: 'rocket punch, 240 dmg, lunges 9 m, sends them flying' },
+  // field weapons (fld): smaller limited-shot arm weapons found only out in the yard (airdrops, elites, now and then a kill), never in the garage. Same shots, HUD and eject as the boss supers
+  gauss: { name: 'Gauss Shotgun', kind: 'gauss', sup: 1, fld: 1, ammo: 10, dmg: 18, pellets: 8, spread: 0.05, range: 70, pierce: true, pierceN: 2, kb: 9, rate: 0.7, heat: 0, armor: 150, col: 0x45ffb0, desc: 'Magnetic slugs that punch through and shove', fx: '8 slugs × 18 dmg, punch through one, shove back' },
+  harpoon: { name: 'Harpoon Gun', kind: 'harpoon', sup: 1, fld: 1, ammo: 8, dmg: 70, rate: 0.85, heat: 0, range: 90, pull: 55, armor: 150, col: 0x4ab8ff, desc: 'Spears a target and reels it in', fx: 'spears for 70 dmg and reels in enemies, cars and barrels' },
+  shock: { name: 'Shock Launcher', kind: 'shock', sup: 1, fld: 1, ammo: 6, dmg: 70, splash: 9, stun: 2.5, rate: 1, heat: 0, range: 120, grav: 30, armor: 140, col: 0xa6f0ff, desc: 'Lobs a shock grenade that stuns everything near it', fx: 'lobbed grenade, 9 m blast, stuns for 2.5 s' },
 };
+const FIELDW = ['gauss', 'harpoon', 'shock'];
 for (const k in SUPERS) Object.defineProperty(PARTS.arm, k, { value: SUPERS[k], enumerable: false });
 const isSup = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(SUPERS, id);
+const isFld = id => isSup(id) && !!SUPERS[id].fld;
+// ---------- field upgrades: Mk tiers and mods for the parts you carry. Only drops give them, so the yard offers what the garage can't ----------
+// a part's upgrades are { t: tier 0..2 (stock, Mk II, Mk III), m: [mod ids, 2 at most] }, kept per slot in me.up. Clients own them, partsOf keeps a peer's honest.
+// A Mk kit fully repairs the part it goes on. Upgrades stay between waves, and go when the limb is shot off, the part is swapped or the mech goes down
+const MAXTIER = 2, MAXMODS = 2, MODCOL = 0x7dff6a;
+const TIERS = [{ n: '', col: 0x8a8f96 }, { n: 'Mk II', col: 0x3fd0ff }, { n: 'Mk III', col: 0xff9a1a }];
+// what each tier above stock adds, as a share of the stock stat (Mk III twice this). rate is the time between shots, so less is faster
+const TIERUP = { arm: { dmg: 0.15, rate: -0.05, heat: -0.12, armor: 0.12, block: 0.04 }, legs: { speed: 0.05, jump: 0.05, armor: 0.15 }, core: { armor: 0.15, heatCap: 0.1, cool: 0.12 } };
+const TIERLBL = { dmg: ['dmg', 1], rate: ['fire rate', 0], heat: ['heat', 0], armor: ['armor', 1], block: ['block', 1], speed: ['speed', 1], jump: ['jump', 1], heatCap: ['heat sink', 1], cool: ['cooling', 1] };
+// mods: on: the one weapon it fits; kind: any part of that kind ('arm' means any arm that heats up), '*' any part
+const MODS = {
+  pellets: { name: 'Extra Pellets', fx: '+3 pellets a shot', on: ['scatter'], f: P => { P.pellets += 3; } },
+  twin: { name: 'Twin-Feed', fx: 'fires 35% faster', on: ['autocannon'], f: P => { P.rate *= 0.74; } },
+  splash: { name: 'Splash+', fx: '+50% blast radius, +10% dmg', on: ['rockets'], f: P => { P.splash *= 1.5; P.dmg *= 1.1; } },
+  cap: { name: 'Charge Capacitor', fx: '+35% dmg, pierces 5 deep', on: ['rail'], f: P => { P.dmg *= 1.35; P.pierceN = 5; } },
+  fork: { name: 'Fork Coil', fx: 'jumps to 2 more enemies', on: ['arc'], f: P => { P.chain += 2; } },
+  napalm: { name: 'Napalm Mix', fx: '+25% dmg, +5 m reach', on: ['flamer'], f: P => { P.dmg *= 1.25; P.range += 5; } },
+  heavy: { name: 'Heavy Head', fx: '+25% dmg, +1.5 m reach', on: ['hammer'], f: P => { P.dmg *= 1.25; P.reach += 1.5; } },
+  reel: { name: 'Fast Reel', fx: 'twice the hooks, +25 m', on: ['grapple'], f: P => { P.rate *= 0.5; P.range += 25; } },
+  brace: { name: 'Brace Struts', fx: 'blocks 92%, wears half as fast', on: ['shield'], f: P => { P.block = Math.max(P.block, 0.92); P.wear *= 0.5; } },
+  coolant: { name: 'Coolant', fx: '-35% heat', kind: 'arm', f: P => { P.heat *= 0.65; } },
+  plating: { name: 'Reinforced Plating', fx: '+25% armor', kind: '*', f: P => { P.armor *= 1.25; } },
+  servo: { name: 'Servo Boost', fx: '+10% speed, +15% jump', kind: 'legs', f: P => { P.speed *= 1.1; P.jump *= 1.15; } },
+  odcell: { name: 'Overdrive Cell', fx: 'Overdrive charges 50% faster', kind: 'core', f: P => { P.ult *= 1.5; } },
+  sink: { name: 'Heat Sink', fx: '+30% heat sink, +15% cooling', kind: 'core', f: P => { P.heatCap *= 1.3; P.cool *= 1.15; } },
+};
+const hasOwn = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+function modFits(mod, kind, id) {
+  const M = hasOwn(MODS, mod) ? MODS[mod] : null, P = PARTS[kind] && hasOwn(PARTS[kind], id) ? PARTS[kind][id] : null; if (!M || !P || isSup(id)) return false;
+  if (M.on) return kind === 'arm' && M.on.includes(id); if (M.kind === 'arm') return kind === 'arm' && P.heat > 0; return M.kind === '*' || M.kind === kind;
+}
+// a part's stats with its tier and mods applied (the stock entry when it has none). Cached: fireArm asks every shot
+const STATC = {};
+function partStat(kind, id, u) {
+  const P = PARTS[kind] && PARTS[kind][id]; if (!P || isSup(id) || !u) return P;
+  const t = Number.isInteger(u.t) ? clamp(u.t, 0, MAXTIER) : 0, ms = Array.isArray(u.m) ? u.m.filter(m => modFits(m, kind, id)).slice(0, MAXMODS) : []; if (!t && !ms.length) return P;
+  const k = kind + '|' + id + '|' + t + '|' + ms.join(); if (STATC[k]) return STATC[k];
+  const Q = Object.assign({}, P), T = TIERUP[kind]; for (const s in T) if (typeof P[s] === 'number' && P[s]) Q[s] = P[s] * (1 + T[s] * t);
+  if (Q.block) Q.block = Math.min(0.95, Q.block); for (const m of ms) MODS[m].f(Q);
+  Q.tier = t; Q.mods = ms; return STATC[k] = Q;
+}
+// 'Autocannon Mk II', with its mods after a plus when asked
+function upName(kind, id, u, withMods) { const P = PARTS[kind] && PARTS[kind][id]; if (!P) return ''; const t = u ? u.t | 0 : 0, ms = u && Array.isArray(u.m) ? u.m : []; return P.name + (t ? ' ' + TIERS[t].n : '') + (withMods && ms.length ? ' + ' + ms.map(m => MODS[m] ? MODS[m].name : m).join(' + ') : ''); }
+// what one more Mk does to a part of this kind: '+15% dmg · -12% heat ...'
+function tierFx(kind, id) { const T = TIERUP[kind], P = PARTS[kind][id] || {}, out = []; for (const s in T) { if (!P[s]) continue; const v = Math.round(T[s] * 100); const w = s === 'rate' ? -v : v; out.push((w > 0 ? '+' : '') + w + '% ' + TIERLBL[s][0]); } return out.join(' · '); }
+// why a kit (K.kit 'mk' or 'mod') can't go on the part in this slot, or '' when it can. Both the prompt and the host ask
+function kitNo(K, slot, id, u, alive) {
+  const kind = SLOTKIND[slot]; if (!kind || !id) return 'Nothing in that slot'; if (isSup(id)) return 'Special weapons take no upgrades'; if (!alive) return 'That limb is gone: bolt on a part first';
+  const t = u ? u.t | 0 : 0, ms = u && Array.isArray(u.m) ? u.m : [];
+  if (K.kit === 'mk') return t >= MAXTIER ? partName(slot, id) + ' is already Mk III' : '';
+  if (K.kit === 'mod') { const M = MODS[K.mod]; if (!M) return 'Unknown mod'; if (!modFits(K.mod, kind, id)) return 'Fits ' + (M.on ? M.on.map(i => PARTS.arm[i].name).join(', ') : M.kind === 'arm' ? 'any weapon that heats up' : M.kind === 'legs' ? 'any legs' : M.kind === 'core' ? 'any core' : 'any part'); if (ms.includes(K.mod)) return 'Already fitted'; if (ms.length >= MAXMODS) return '2 mods max on a part'; return ''; }
+  return '';
+}
+// a peer's upgrades, kept honest: a known tier (else stock), known mods that fit the part in that slot, no repeats, 2 at most. Super weapons and empty slots take none
+function upsOf(raw, parts) {
+  const out = {}; if (!raw || typeof raw !== 'object') return out;
+  for (const s of ['la', 'ra', 'legs', 'core']) {
+    const v = raw[s], id = parts[s]; if (!v || typeof v !== 'object' || !id || isSup(id)) continue;
+    const t = Number.isInteger(v.t) && v.t >= 0 && v.t <= MAXTIER ? v.t : 0, ms = [];
+    if (Array.isArray(v.m)) for (const k of v.m) if (ms.length < MAXMODS && modFits(k, SLOTKIND[s], id) && !ms.includes(k)) ms.push(k);
+    if (t || ms.length) out[s] = { t, m: ms };
+  }
+  return out;
+}
 // the one-line effect a pickup prompt shows for a part
 function partFx(kind, id) {
   const P = PARTS[kind] && PARTS[kind][id]; if (!P) return '';
@@ -44,8 +113,8 @@ function partFx(kind, id) {
   return P.desc;
 }
 // what a pickup changes against the part it replaces: [label, difference, higher is better] for each stat that moves
-function partDiff(kind, id, cur) {
-  const a = (k, i) => kind === 'arm' ? armStat(i) : PARTS[k][i] || {}, A = a(kind, id), B = cur ? a(kind, cur) : {}, out = [];
+function partDiff(kind, id, cur, uA, uB) {
+  const a = (k, i, u) => kind === 'arm' ? armStat(i, u) : partStat(k, i, u) || {}, A = a(kind, id, uA), B = cur ? a(kind, cur, uB) : {}, out = [];
   const rows = kind === 'arm' ? [['dps', 'dps', 1], ['range', 'm range', 1], ['hps', 'heat/s', 0], ['armor', 'armor', 1]] : kind === 'legs' ? [['speed', 'speed', 1], ['jump', 'jump', 1], ['armor', 'armor', 1]] : [['armor', 'armor', 1], ['heatCap', 'heat sink', 1], ['cool', 'cooling', 1]];
   for (const [k, lbl, good] of rows) { const d = (A[k] || 0) - (B[k] || 0); if (Math.abs(d) >= 0.5) out.push([lbl, Math.round(d), good ? d > 0 : d < 0]); }
   return out;
@@ -83,7 +152,9 @@ function lookCfg(p) { const L = lookOf(p); return { color: paintOf(L.color), tri
 function partsOf(m, inGame) {
   m = m || {}; const C = typeof m.cls === 'string' && Object.prototype.hasOwnProperty.call(CLASSES, m.cls) ? m.cls : 'assault', D = CLASSES[C];
   const ok = (T, id, def, arm) => { if (arm && inGame && id === null) return null; if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(T, id)) return def; if (isSup(id) && !inGame) return def; return id; };
-  return { cls: C, la: ok(PARTS.arm, m.la, D.la, 1), ra: ok(PARTS.arm, m.ra, D.ra, 1), legs: ok(PARTS.legs, m.legs, D.legs), core: ok(PARTS.core, m.core, D.core) };
+  const o = { cls: C, la: ok(PARTS.arm, m.la, D.la, 1), ra: ok(PARTS.arm, m.ra, D.ra, 1), legs: ok(PARTS.legs, m.legs, D.legs), core: ok(PARTS.core, m.core, D.core) };
+  if (inGame) o.up = upsOf(m.up, o); else if (m.up !== undefined) o.up = {}; // upgrades only exist mid-match: the lobby and the garage never carry any
+  return o;
 }
 var CLASSES = {
   assault: { name: 'Assault', la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor', perk: 'Weapons run 15% cooler' },
@@ -119,7 +190,7 @@ const ELITES = {
 const ELITEOK = { scrapper: ['berserk', 'volatile'], gunner: ['armored', 'berserk', 'shield', 'volatile', 'repair'], bruiser: ['armored', 'shield', 'repair', 'volatile'], lancer: ['armored', 'shield', 'volatile'], mortar: ['armored', 'shield', 'repair'], boss: ['armored'] };
 const elNames = el => Object.values(ELITES).filter(X => el & X.bit);
 // wave events: [banner, what it means]. Boss waves every 10th bring a variant; the others come every few waves from wave 7
-const WEVENTS = { blackout: ['BLACKOUT', 'The lamps are out. Watch for their visors'], scrap: ['SCRAP RAIN', 'Parts are falling all wave long'], pack: ['ELITE PACK', 'Fewer of them, and every one is elite'], swarm: ['DRONE SWARM', 'Splash and scatter shred drones'], warlord: ['WARLORD', 'The Juggernaut brings a shielded escort'], twin: ['TWIN JUGGERNAUTS', 'Two of them. Split their fire'] };
+const WEVENTS = { blackout: ['BLACKOUT', 'The lamps are out. Watch for their visors'], scrap: ['SCRAP RAIN', 'Upgrade kits are falling all wave long'], pack: ['ELITE PACK', 'Fewer of them, and every one is elite'], swarm: ['DRONE SWARM', 'Splash and scatter shred drones'], warlord: ['WARLORD', 'The Juggernaut brings a shielded escort'], twin: ['TWIN JUGGERNAUTS', 'Two of them. Split their fire'] };
 // damage enemy weapons deal to players, per projectile
 // flamer, arc and shield are player-only parts: no enemy carries them
 const EDMG = { hammer: 0, grapple: 0, flamer: 0, arc: 0, shield: 0, autocannon: 4.2, scatter: 3.2, rockets: 15, rail: 24, emortar: 30 };
@@ -147,9 +218,9 @@ const PROPS = {
 
 const WAVES = 10;
 const VS_TIME = 20 * 60, TITAN_S = 2.2;
-const MODES = { coop: ['Waves', 'Waves: hold out together against endless, harder waves. A Juggernaut every 5th. One reboot each.'], vs: ['Versus Scrapyard', 'Versus: free-for-all for 20 minutes. Most scraps wins, and kills drop the victim\'s parts.'], titan: ['Versus Titan', 'Titan: one pilot is a giant mech against everyone for 20 minutes. Scrap the Titan (3 points) to become it.'] };
+const MODES = { coop: ['Waves', 'Waves: hold out together against endless, harder waves. A Juggernaut every 5th. One reboot each.'], vs: ['Versus Scrapyard', 'Versus: free-for-all for 20 minutes. Most scraps wins, and kills drop an upgrade kit for the victim\'s best part.'], titan: ['Versus Titan', 'Titan: one pilot is a giant mech against everyone for 20 minutes. Scrap the Titan (3 points) to become it.'] };
 const PUBLIC_URL = 'https://ethanlittlefield3-tech.github.io/scrapwar/';
-const TIPS = ['Shoot the glowing chest vent for triple damage', 'Scrap the Juggernaut for a super weapon with limited shots', 'G picks which arm a part bolts onto', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not', 'A glowing ring marks an elite: blue shields block from the front, so flank them', 'Kill the green Repairer first: it mends everything near it', 'Amber Volatiles blow up a beat after they die. Back off', 'A red circle on the ground is a mortar shell on its way'];
+const TIPS = ['Shoot the glowing chest vent for triple damage', 'Scrap the Juggernaut for a super weapon with limited shots', 'G picks which arm a part bolts onto', 'Press E by a car to lift it as a shield, then click to throw it', 'Wrecks drop Mk kits and mods for the parts you carry. Hold E on one to fit it', 'Elites and airdrops drop special weapons you cannot pick in the garage', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not', 'A glowing ring marks an elite: blue shields block from the front, so flank them', 'Kill the green Repairer first: it mends everything near it', 'Amber Volatiles blow up a beat after they die. Back off', 'A red circle on the ground is a mortar shell on its way'];
 const ARENA = 104; // half size: junkyard in the west and middle, the clean district east of x = 56
 
 // ---------- utils ----------
@@ -165,8 +236,8 @@ let UID = 1;
 const uid = () => UID++;
 function partName(slot, id) { const k = SLOTKIND[slot] || slot; return PARTS[k] && PARTS[k][id] ? PARTS[k][id].name : id; }
 // ---------- garage stats: one number per part for the bars, and a summary for a whole loadout ----------
-function armStat(id) {
-  const P = PARTS.arm[id]; if (!P) return { dps: 0, range: 0, hps: 0, armor: 0 };
+function armStat(id, u) {
+  const P = partStat('arm', id, u); if (!P) return { dps: 0, range: 0, hps: 0, armor: 0 };
   const dps = P.kind === 'shield' ? 0 : P.dmg * (P.pellets || 1) / P.rate * (P.chain ? 1.3 : 1);
   const range = P.kind === 'melee' || P.kind === 'fist' ? P.reach : P.kind === 'proj' ? 120 : P.range || 0;
   return { dps, range, hps: P.heat / P.rate, armor: P.armor };

@@ -30,7 +30,8 @@ function hostMsg(from, m) {
       break;
     }
     case 'mortar': { const S = PARTS.arm.mortar; spawnProj('pmortar', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, S.dmg, S.splash, S.grav, S.name); break; }
-    case 'rocket': spawnProj('prock', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, PARTS.arm.rockets.dmg, PARTS.arm.rockets.splash); break;
+    case 'rocket': { const p = H.pl.get(from), R = p && (m.s === 'la' || m.s === 'ra') && p[m.s] === 'rockets' ? partStat('arm', 'rockets', (p.up || {})[m.s]) : PARTS.arm.rockets; spawnProj('prock', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, R.dmg, R.splash); break; }
+    case 'shock': { const S = PARTS.arm.shock, p = H.pl.get(from); if (!p || (p.la !== 'shock' && p.ra !== 'shock')) break; const J = spawnProj('pshock', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, S.dmg, S.splash, S.grav, S.name); J.stun = S.stun; break; }
     case 'grab': { const P = H.pr.get(m.id); if (P && !P.held && PROPS[P.type].grab) { P.held = from; P.rest = false; P.dirty = true; } break; }
     case 'throw': { const P = H.pr.get(m.id); if (P && P.held === from) { const p = H.pl.get(from); P.held = 0; P.vx = m.vx; P.vy = m.vy; P.vz = m.vz; P.wx = rnd(-3, 3); P.wz = rnd(-3, 3); P.by = from; P.rest = false; P.dirty = true; if (p) { const [x, y, z] = heldPose(p.x, p.y, p.z, p.yaw, P.type); P.x = x; P.y = y; P.z = z; } if (Math.hypot(m.vx, m.vz) > 5) stat(from).throws++; } break; }
     case 'kick': { const P = H.pr.get(m.id); if (P && P.type === 'block') damageProp(P.id, 40, from); if (P && H.pr.has(P.id) && !P.held && P.type !== 'pillar') { P.vx = m.vx / PROPS[P.type].mass; P.vy = m.vy; P.vz = m.vz / PROPS[P.type].mass; P.by = from; P.rest = false; P.wx = rnd(-4, 4); } else if (P && P.type === 'pillar') damageProp(P.id, 60, from); break; }
@@ -43,10 +44,16 @@ function hostMsg(from, m) {
     case 'scav': {
       const K = H.pk.get(m.id); if (!K) return;
       if (isSup(K.part) && G.titanMode && G.titan === from) return; // the Titan is big enough: super weapons are for the hunters
-      H.pk.delete(m.id);
-      const slot = K.slot === 'arm' ? (m.slot === 'ra' ? 'ra' : 'la') : K.slot; stat(from).swaps++;
-      emitAll({ t: 'pk-', id: m.id, by: from, slot, part: K.part, ammo: K.ammo });
-      const p = H.pl.get(from); if (p) feed2(isSup(K.part) ? `<b>${esc(p.name)}</b> bolted on the <b>${esc(partName(K.slot, K.part))}</b>` : `<b>${esc(p.name)}</b> bolted on a ${esc(partName(K.slot, K.part))}`);
+      const slot = K.slot === 'arm' ? (m.slot === 'ra' ? 'ra' : 'la') : K.slot, p = H.pl.get(from);
+      // an upgrade kit has to fit the part the pilot has in that slot (the host's copy of their loadout), or it stays on the ground
+      if (K.kit === 'mk' || K.kit === 'mod') {
+        if (!p) return; const bit = { la: 1, ra: 2, legs: 4 }[slot], u = (p.up = p.up || {})[slot];
+        if (kitNo(K, slot, p[slot], u, !bit || !!((p.fl === undefined ? 7 : p.fl) & bit))) return;
+        const n = { t: u ? u.t | 0 : 0, m: u && u.m ? u.m.slice() : [] }; if (K.kit === 'mk') n.t++; else n.m.push(K.mod); p.up[slot] = n;
+      }
+      H.pk.delete(m.id); stat(from).swaps++;
+      const out = { t: 'pk-', id: m.id, by: from, slot, part: K.part, ammo: K.ammo }; for (const k of ['kit', 'mod', 'mk', 'mods']) if (K[k] !== undefined) out[k] = K[k]; emitAll(out);
+      if (p) { const u = p.up && p.up[slot]; feed2(K.kit === 'mk' ? `<b>${esc(p.name)}</b> upgraded their ${esc(upName(SLOTKIND[slot], p[slot], u))}` : K.kit === 'mod' ? `<b>${esc(p.name)}</b> fitted ${esc(MODS[K.mod].name)} to their ${esc(partName(slot, p[slot]))}` : K.kit === 'fix' ? `<b>${esc(p.name)}</b> patched up with salvage` : isSup(K.part) ? `<b>${esc(p.name)}</b> bolted on the <b>${esc(partName(K.slot, K.part))}</b>` : `<b>${esc(p.name)}</b> bolted on ${K.mk ? 'an elite' : 'a'} ${esc(partName(K.slot, K.part))}`); }
       break;
     }
     case 'sdrop': { const p = H.pl.get(from); if (p && G.titanMode && G.titan === from) dropSup(p, m.sup); break; }
@@ -59,6 +66,12 @@ function hostMsg(from, m) {
     case 'down': { const p = H.pl.get(from); if (p && p.down === 2) break; if (p && G.vs) { vsKill(p, m.sup); p.down = 1; setTimeout(() => { p.down = 0; }, 3800); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } break; } if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down. Reboot them!`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
   }
 }
+// the best part a pilot carries (highest Mk, then most mods): a Mk kit for that kind of part, and one of its mods as a mod kit. Stock all over: a Mk kit for any part
+function vsKit(p) {
+  let best = null, bs = 0; for (const s of ['la', 'ra', 'legs', 'core']) { const u = (p.up || {})[s]; if (!u || !p[s] || isSup(p[s])) continue; const sc = (u.t | 0) * 3 + (u.m || []).length; if (sc > bs) { bs = sc; best = s; } }
+  const kind = best ? SLOTKIND[best] : pick(['arm', 'arm', 'legs', 'core']); spawnPickup(kind, null, p.x + rnd(-1.5, 1.5), p.z + rnd(-1.5, 1.5), 0, { kit: 'mk' });
+  const ms = best ? p.up[best].m || [] : []; if (ms.length) spawnPickup(kind, null, p.x + rnd(-2.5, 2.5), p.z + rnd(-2.5, 2.5), 0, { kit: 'mod', mod: pick(ms) });
+}
 function setTitan(id) { G.titan = id; emitAll({ t: 'titan', id }); const p = H.pl.get(id); if (p) feed2(`<b>${esc(p.name)}</b> is the TITAN`); }
 function vsKill(p, sup) {
   stat(p.id).downs++;
@@ -67,8 +80,8 @@ function vsKill(p, sup) {
   if (k && k.id !== p.id) { stat(k.id).kills += wasTitan ? 3 : 1; emitAll({ t: 'kc', to: k.id, n: p.name }); feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
   else feed2(`<b>${esc(p.name)}</b> scrapped themselves`);
   p.lastBy = null;
-  // the victim drops one of their parts for the hunters: a super weapon they carried (with the shots left in it), or else a copy of a stock part
-  if (!dropSup(p, sup)) { const o = pick([['arm', p.la], ['arm', p.ra], ['legs', p.legs], ['core', p.core]].filter(x => x[1] && !isSup(x[1]))); if (o) spawnPickup(o[0], o[1], p.x, p.z); }
+  // the victim drops what they carried for the hunters: any super or field weapon (with the shots left in it), and an upgrade kit for their best part
+  dropSup(p, sup); vsKit(p);
   // a dethroned Titan leaves its fist behind
   if (wasTitan && ![...H.pl.values()].some(q => q.id !== p.id && (q.la === 'fist' || q.ra === 'fist'))) { const a = rnd(6.283); supDrop('fist', p.x + Math.cos(a) * 3.5, p.z + Math.sin(a) * 3.5, `<b>${esc(p.name)}</b> was dethroned and dropped the <b>Titan Fist</b>`); }
   const s = {}; for (const id of H.pl.keys()) s[id] = stat(id).kills; emitAll({ t: 'score', s });
@@ -384,8 +397,8 @@ function rarePart(used) {
 }
 function openDrop(P, by, broke) {
   if (!H.pr.has(P.id)) return; H.pr.delete(P.id); emitAll({ t: 'pd', id: P.id, q: 1 });
-  const n = 2 + (Math.random() < 0.5 ? 1 : 0), used = new Set();
-  for (let i = 0; i < n; i++) { const [k, id] = rarePart(used), a = i / n * 6.283 + rnd(0.6); spawnPickup(k, id, P.x + Math.cos(a) * 3.2, P.z + Math.sin(a) * 3.2); }
+  const n = 2 + (Math.random() < 0.5 ? 1 : 0), a0 = rnd(6.283), at = i => [P.x + Math.cos(a0 + i / n * 6.283) * 3.2, P.z + Math.sin(a0 + i / n * 6.283) * 3.2];
+  fieldWeapon(...at(0), null); const [k, id] = rarePart(new Set()); elitePart(k, id, ...at(1)); if (n > 2) spawnPickup(pick(['arm', 'legs', 'core']), null, ...at(2), 0, { kit: 'mk' });
   emitAll({ t: 'fix', x: +P.x.toFixed(1), z: +P.z.toFixed(1), r: 14, only: G.vs && H.pl.has(by) ? by : 0 });
   const p = H.pl.get(by); feed2(p ? `<b>${esc(p.name)}</b> ${broke ? 'smashed' : 'cracked'} the airdrop` : 'The airdrop burst open');
 }
@@ -425,8 +438,8 @@ function damageEnemy(E, zone, dmg, by, wpn) {
   E.hp[zone] -= dmg;
   if ((zone === 'la' || zone === 'ra') && E.hp[zone] <= 0 && E.arms[zone]) {
     E.arms[zone] = false; E.hp.core -= 10;
-    // a shot-off arm drops as a part you can bolt on
-    if (Math.random() < 0.55 && !isSup(E.def[zone])) spawnPickup('arm', E.def[zone], E.x + rnd(-3, 3), E.z + rnd(-3, 3));
+    // a shot-off arm drops as scrap: mostly an upgrade kit or salvage, sometimes the weapon itself (an elite's comes upgraded)
+    if (Math.random() < 0.55 && !isSup(E.def[zone])) fieldDrop(['arm', E.def[zone]], E.x + rnd(-3, 3), E.z + rnd(-3, 3), E.el, 0.15);
   }
   if (zone === 'legs' && E.hp.legs < 0) { E.hp.core += E.hp.legs; E.hp.legs = 0; }
   if (E.hp.core <= 0) { killEnemy(E); return true; }
@@ -446,7 +459,9 @@ function killEnemy(E) {
   // a Volatile elite goes off a beat after it dies: a ring on the ground shows the blast
   if (E.el & ELITES.volatile.bit) { const V = ELITES.volatile, r = V.boom * Math.max(1, E.s * 0.8); H.vb.push({ x: E.x, y: E.y + 1.5 * E.s, z: E.z, r, t: V.fuse, dmg: V.bdmg * waveDmg(G.wave) }); emitAll({ t: 'vwarn', x: +E.x.toFixed(2), z: +E.z.toFixed(2), r, d: V.fuse }); }
   // (the Juggernaut's spread on a ring, so the super weapon in the middle is easy to pick out)
-  for (let i = 0; i < n; i++) { const o = E.type === 'boss' ? [['arm', 'rail'], ['arm', 'rockets'], ['legs', 'tread'], ['core', 'bulwark']][i] : pick(opts), a = i * 1.571 + 0.4; spawnPickup(o[0], o[1], E.type === 'boss' ? E.x + Math.cos(a) * 4.5 : E.x + rnd(-2.5, 2.5), E.type === 'boss' ? E.z + Math.sin(a) * 4.5 : E.z + rnd(-2.5, 2.5)); }
+  // the Juggernaut: two Mk kits, a mod kit and an elite part round the ring. Everyone else: one roll of the field drop table, and now and then a field weapon
+  for (let i = 0; i < n; i++) { const a = i * 1.571 + 0.4, x = E.x + Math.cos(a) * 4.5, z = E.z + Math.sin(a) * 4.5; if (E.type !== 'boss') { fieldDrop(pick(opts), E.x + rnd(-2.5, 2.5), E.z + rnd(-2.5, 2.5), E.el, 0.1); continue; } if (i < 2) spawnPickup(i ? pick(['legs', 'core']) : 'arm', null, x, z, 0, { kit: 'mk' }); else if (i === 2) modDrop(x, z); else elitePart(...pick([['arm', 'rail'], ['arm', 'rockets'], ['legs', 'tread'], ['core', 'bulwark']]), x, z); }
+  if (E.type !== 'boss' && !D.fly && fldOk() && Math.random() < (E.el ? 0.12 : E.s > 1.05 || E.type === 'lancer' ? 0.03 : 0.012)) { H.fldK = (H.fldK || 0) + 1; fieldWeapon(E.x + rnd(-2, 2), E.z + rnd(-2, 2), `The ${E.el ? 'elite ' : ''}${esc(E.def.name)} dropped a`); }
   // every Juggernaut leaves one super weapon: its cannon, then its mortar, taking turns
   if (E.type === 'boss') { const id = ['jcannon', 'mortar'][(H.bossN = (H.bossN || 0) + 1) % 2 ? 0 : 1]; supDrop(id, E.x, E.z, `The Juggernaut dropped the <b>${esc(partName('arm', id))}</b>: limited shots`); }
   if (D.wreck) {
@@ -455,19 +470,54 @@ function killEnemy(E) {
   if (H.carry) { }
   for (const P of H.pr.values()) if (P.held === 'e' + E.id) { P.held = 0; P.rest = false; }
 }
-function spawnPickup(slot, part, x, z, ammo) {
-  // too much scrap on the ground: the oldest stock part goes. Super weapons are never cleared for room
+// ex: what else a pickup is. { kit: 'mk' } a Mk kit for any part of that kind (part null), { kit: 'mod', mod } a mod kit, { kit: 'fix' } salvage that patches every limb,
+// { mk: 1, mods: [mod] } a whole part that comes upgraded (an elite part). Nothing: a stock part, or a super or field weapon with its shots
+function spawnPickup(slot, part, x, z, ammo, ex) {
+  // too much scrap on the ground: the oldest stock part or kit goes. Super and field weapons are never cleared for room
   if (H.pk.size > 16) { const old = [...H.pk.values()].find(K => !isSup(K.part)); if (old) { H.pk.delete(old.id); emitAll({ t: 'pk-', id: old.id }); } }
   [x, z] = pushOut(x, z, 1, 0, 5);
-  const sup = isSup(part), id = uid(), K = { id, slot, part, x, z, t: sup ? 150 : 60 }; if (sup) K.ammo = ammo > 0 ? ammo : PARTS.arm[part].ammo;
-  H.pk.set(id, K); emitAll({ t: 'pk+', id, slot, part, x, z, ammo: K.ammo }); return K;
+  const sup = isSup(part), id = uid(), K = Object.assign({ id, slot, part, x, z, t: sup ? 150 : ex && ex.mk ? 90 : 60 }, ex || {}); if (sup) K.ammo = ammo > 0 ? ammo : PARTS.arm[part].ammo;
+  const m = { t: 'pk+', id, slot, part, x, z, ammo: K.ammo }; for (const k of ['kit', 'mod', 'mk', 'mods']) if (K[k] !== undefined) m[k] = K[k];
+  H.pk.set(id, K); emitAll(m); return K;
+}
+// ----- field drops -----
+// every part a standing pilot carries (stock or upgraded, never a super): the mod kits that drop are ones the crew can use
+function crewParts() { const o = []; for (const p of H.pl.values()) if (!p.down) for (const s of ['la', 'ra', 'legs', 'core']) if (p[s] && !isSup(p[s])) o.push([SLOTKIND[s], p[s]]); return o; }
+// a mod kit that fits a part someone carries, from the source weapon's own mods first (a Scatter drops Extra Pellets when someone has a Scatter)
+function modDrop(x, z, src) {
+  const have = crewParts(), fits = k => have.some(([kind, id]) => modFits(k, kind, id)), own = src ? Object.keys(MODS).filter(k => MODS[k].on && MODS[k].on.includes(src) && fits(k)) : [];
+  const ok = own.length && Math.random() < 0.6 ? own : Object.keys(MODS).filter(fits); if (!ok.length) return spawnPickup('arm', null, x, z, 0, { kit: 'fix' });
+  const mod = pick(ok), M = MODS[mod]; return spawnPickup(M.on || M.kind === 'arm' ? 'arm' : M.kind === '*' ? pick(['arm', 'legs', 'core']) : M.kind, null, x, z, 0, { kit: 'mod', mod });
+}
+// an elite part: a whole part, already Mk II, with one mod built in. The rare, worthwhile swap
+function elitePart(kind, id, x, z) { const ms = Object.keys(MODS).filter(k => modFits(k, kind, id)), own = ms.filter(k => MODS[k].on); return spawnPickup(kind, id, x, z, 0, { mk: 1, mods: [pick(own.length && Math.random() < 0.7 ? own : ms)] }); }
+// one roll of the drop table for a part an enemy carried (o: [kind, id]). An elite drops its part upgraded 4 times in 10.
+// Otherwise: 4 in 10 Mk kits, a fifth mod kits, salvage, and only `whole` of the time the plain part itself
+function fieldDrop(o, x, z, el, whole) {
+  let r = Math.random();
+  if (el) { if (r < 0.4) return elitePart(o[0], o[1], x, z); r = (r - 0.4) / 0.6; }
+  if (r < 0.4) return spawnPickup(o[0], null, x, z, 0, { kit: 'mk' });
+  if (r < 0.62) return modDrop(x, z, o[1]);
+  if (r < 1 - whole) return spawnPickup(o[0], null, x, z, 0, { kit: 'fix' });
+  return spawnPickup(o[0], o[1], x, z);
+}
+// field weapons: no more than two on the ground, and kills give at most two a wave
+function fldOk() { if (H.fldW !== G.wave) { H.fldW = G.wave; H.fldK = 0; } return (H.fldK || 0) < 2 && [...H.pk.values()].filter(K => isFld(K.part)).length < 2; }
+function fieldWeapon(x, z, txt) {
+  const there = new Set([...H.pk.values()].map(K => K.part)), opts = FIELDW.filter(k => !there.has(k)), id = pick(opts.length ? opts : FIELDW);
+  return supDrop(id, x, z, txt ? `${txt} <b>${esc(partName('arm', id))}</b>: ${PARTS.arm[id].ammo} shots` : null);
+}
+// the Shock Launcher's blast: everything in it stops dead for a moment (the Juggernaut for half as long) and a charging rail shot fizzles
+function stunAt(x, y, z, r, d) {
+  const ids = []; for (const E of H.en.values()) { if (Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z) > r + 1.5 * E.s) continue; E.stun = Math.max(E.stun || 0, d * (E.s > 2 ? 0.5 : 1)); if (E.charge > 0) { E.charge = 0; E.cd[E.chSide] = 2; } ids.push(E.id); }
+  if (ids.length) emitAll({ t: 'stun', ids, d });
 }
 // g: gravity for shells that arc, w: the weapon name the feed credits
 function spawnProj(k, x, y, z, vx, vy, vz, owner, dmg, splash = 0, g = 0, w) {
-  const id = uid(); H.pj.set(id, { id, k, x, y, z, vx, vy, vz, owner, dmg, splash, g, w, life: g ? 7 : 4 });
-  const m = { t: 'pj', id, k, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), vx: +vx.toFixed(2), vy: +vy.toFixed(2), vz: +vz.toFixed(2) }; if (g) m.g = g; emitAll(m);
+  const id = uid(), J = { id, k, x, y, z, vx, vy, vz, owner, dmg, splash, g, w, life: g ? 7 : 4 }; H.pj.set(id, J);
+  const m = { t: 'pj', id, k, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), vx: +vx.toFixed(2), vy: +vy.toFixed(2), vz: +vz.toFixed(2) }; if (g) m.g = g; emitAll(m); return J;
 }
-function projEnd(J, boom) { H.pj.delete(J.id); if (!J.splash) wreckPoint(J.x, J.y, J.z, J.dmg, J.owner); const big = J.k === 'pmortar' || J.k === 'emortar'; emitAll({ t: 'px', id: J.id, x: +J.x.toFixed(2), y: +J.y.toFixed(2), z: +J.z.toFixed(2), b: boom || big ? (big ? (J.k === 'emortar' ? 1.1 : 1.7) : J.k === 'prock' ? 0.6 : 0.5) : 0 }); if (J.splash) explodeAt(J.x, J.y, J.z, J.splash, J.dmg * (J.owner === 'e' ? 1 : 0.7), J.owner, 0, J.w); }
+function projEnd(J, boom) { H.pj.delete(J.id); if (!J.splash) wreckPoint(J.x, J.y, J.z, J.dmg, J.owner); const big = J.k === 'pmortar' || J.k === 'emortar'; emitAll({ t: 'px', id: J.id, x: +J.x.toFixed(2), y: +J.y.toFixed(2), z: +J.z.toFixed(2), b: boom || big ? (big ? (J.k === 'emortar' ? 1.1 : 1.7) : J.k === 'prock' ? 0.6 : 0.5) : 0 }); if (J.splash) explodeAt(J.x, J.y, J.z, J.splash, J.dmg * (J.owner === 'e' ? 1 : 0.7), J.owner, 0, J.w); if (J.stun) stunAt(J.x, J.y, J.z, J.splash, J.stun); }
 function projStep(dt) {
   for (const J of [...H.pj.values()]) {
     const steps = J.k === 'rail' ? 4 : 1, sdt = dt / steps; let done = false;
@@ -642,7 +692,7 @@ function foesStep(dt) {
     if (!tick || !(E.el & ELITES.repair.bit) || !E.landed) continue;
     const A = ELITES.repair; for (const O of H.en.values()) { if (Math.hypot(O.x - E.x, O.z - E.z) > A.aura) continue; const k = A.heal * 0.5 * (O === E ? 0.5 : 1); for (const z in O.hp) { if (z === 'la' || z === 'ra' ? !O.arms[z] : z === 'legs' ? !(O.hp.legs > 0) : false) continue; O.hp[z] = Math.min(O.max[z], O.hp[z] + O.max[z] * k); } if (O.shmax && O.shp > 0) O.shp = Math.min(O.shmax, O.shp + O.shmax * k); }
   }
-  if (G.wev === 'scrap' && G.wstate === 'fight') { H.rainT = (H.rainT || 6) - dt; if (H.rainT <= 0) { H.rainT = rnd(7, 11); const pl = [...H.pl.values()].filter(p => !p.down); if (pl.length) { const p = pick(pl), a = rnd(6.283), r = rnd(6, 14), ks = pick(['arm', 'arm', 'legs', 'core']), x = clamp(p.x + Math.cos(a) * r, -ARENA + 6, ARENA - 6), z = clamp(p.z + Math.sin(a) * r, -ARENA + 6, ARENA - 6); spawnPickup(ks, pick(Object.keys(PARTS[ks])), x, z); emitAll({ t: 'dust', x, z, n: 10, s: 2, snd: 1 }); } } }
+  if (G.wev === 'scrap' && G.wstate === 'fight') { H.rainT = (H.rainT || 6) - dt; if (H.rainT <= 0) { H.rainT = rnd(7, 11); const pl = [...H.pl.values()].filter(p => !p.down); if (pl.length) { const p = pick(pl), a = rnd(6.283), r = rnd(6, 14), ks = pick(['arm', 'arm', 'legs', 'core']), x = clamp(p.x + Math.cos(a) * r, -ARENA + 6, ARENA - 6), z = clamp(p.z + Math.sin(a) * r, -ARENA + 6, ARENA - 6); fieldDrop([ks, pick(Object.keys(PARTS[ks]))], x, z, 0, 0.1); emitAll({ t: 'dust', x, z, n: 10, s: 2, snd: 1 }); } } }
 }
 // which event a wave brings: a boss variant every 10th, otherwise every few waves from wave 7 (never two in a row)
 function waveEvent(n) {
@@ -660,10 +710,11 @@ function enemiesStep(dt) {
   for (const E of list) {
     const D = E.def, s = E.s;
     if (!H.en.has(E.id)) continue;
-    if (D.fly) { if (!E.landed) { E.y += E.vy * dt; if (E.y <= groundAt(E.x, E.z, 60) + 7) E.landed = true; continue; } E.tgt = pickTarget(E, pl, ag); droneStep(E, dt, E.tgt, ag); continue; }
+    if (E.stun > 0) E.stun -= dt; // stunned: no target, so it neither walks nor fires (a knock still moves it)
+    if (D.fly) { if (!E.landed) { E.y += E.vy * dt; if (E.y <= groundAt(E.x, E.z, 60) + 7) E.landed = true; continue; } if (E.stun > 0) continue; E.tgt = pickTarget(E, pl, ag); droneStep(E, dt, E.tgt, ag); continue; }
     if (!E.landed) { E.vy -= 40 * dt; E.y += E.vy * dt; const gy = groundAt(E.x, E.z, E.y); if (E.y <= gy) { E.y = gy; E.landed = true; emitAll({ t: 'dust', x: E.x, z: E.z, n: 14 * s, s: 3 * s, shake: 0.5 * s, snd: 1 }); } continue; }
     if (E.side === undefined) { E.side = Math.random() < 0.5 ? 1 : -1; E.stT = 0; E.hv = 0; E.hop = D.legs !== 'tread' && s < 2; E.see = false; E.blind = 0; E.losT = 0; E.pgT = 0; E.lostT = 0; E.relocT = 0; E.unst = 0; E.wantT = 0; }
-    const tgt = pickTarget(E, pl, ag); E.tgt = tgt;
+    const tgt = E.stun > 0 ? null : pickTarget(E, pl, ag); E.tgt = tgt;
     let mx = 0, mz = 0, go = false, climb = false, gx = 0, gz = 0;
     const noArms = !E.arms.la && !E.arms.ra;
     E.inHz = hazardZone(E.x, E.z, 0.3);
@@ -743,7 +794,7 @@ function enemiesStep(dt) {
     E.lostT = E.see ? 0 : E.lostT + dt; E.atkT = (E.atkT || 0) + dt; const lost = Math.max(E.lostT, (E.noPg || 0) - 10, E.atkT - 20);
     if (lost > 40 && (lost > 70 || !pl.some(p => losClear(E.x, E.y + 3.2 * s, E.z, p.x, p.y + 2.6, p.z)))) { H.en.delete(E.id); for (const P of H.pr.values()) if (P.held === 'e' + E.id) { P.held = 0; P.rest = false; } H.q.unshift(E.type + (E.el ? '|' + E.el : '')); continue; }
     const sp = D.speed * (E.hp.legs > 0 ? 1 : 0.4) * (noArms ? 1.3 : 1) * (E.el & BK ? ELITES.berserk.speed : 1) * (1 + 0.12 * ag);
-    if (!(E.lt > 0)) { E.vx += (mx * sp - E.vx) * Math.min(1, dt * 3); E.vz += (mz * sp - E.vz) * Math.min(1, dt * 3); }
+    if (E.stun > 0) E.vx = E.vz = 0; else if (!(E.lt > 0)) { E.vx += (mx * sp - E.vx) * Math.min(1, dt * 3); E.vz += (mz * sp - E.vz) * Math.min(1, dt * 3); }
     const px = E.x, pz = E.z, knocked = Math.hypot(E.kx, E.kz) > 3;
     E.x += (E.vx + E.kx) * dt; E.z += (E.vz + E.kz) * dt; E.kx *= Math.pow(0.04, dt); E.kz *= Math.pow(0.04, dt);
     // never walks into the pit or the compactor on its own: only a knock (a hit, a blast, a thrown car) puts it in
@@ -811,8 +862,8 @@ function wavesStep(dt) {
     }
     if (!H.q.length && !H.en.size) {
       G.wstate = 'clear'; G.wtimer = 14; emitAll({ t: 'wave', n: G.wave, st: 'clear' });
-      // fresh scrap between waves: drop a part near the crew, and new cars rain in
-      for (let i = 0; i < Math.min(3, H.np + 1); i++) { const ks = pick(['arm', 'arm', 'legs', 'core']); const part = pick(Object.keys(PARTS[ks])); spawnPickup(ks, part, rnd(-20, 20), rnd(-10, 30)); }
+      // fresh scrap between waves near the crew: Mk kits, mod kits for what they carry, salvage. And new cars rain in
+      for (let i = 0; i < Math.min(3, H.np + 1); i++) { const ks = pick(['arm', 'arm', 'legs', 'core']), r = Math.random(), x = rnd(-20, 20), z = rnd(-10, 30); if (r < 0.45) spawnPickup(ks, null, x, z, 0, { kit: 'mk' }); else if (r < 0.8) modDrop(x, z); else spawnPickup(ks, null, x, z, 0, { kit: 'fix' }); }
       for (let i = 0; i < 3 && H.pr.size < 85; i++) { const id = H.nextProp++; const type = pick(['car', 'car', 'barrel', 'van', 'crate']); const P = { id, type, x: rnd(-40, 40), y: 30 + i * 4, z: rnd(-40, 40), rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -5, vz: 0, wx: rnd(-1, 1), wz: 0, hp: PROPS[type].hp, held: 0, rest: false, dirty: true }; [P.x, P.z] = pushOut(P.x, P.z, 3, 0, 5); H.pr.set(id, P); emitAll({ t: 'ps', p: [id, type, P.x, P.y, P.z, P.ry] }); }
     }
   }

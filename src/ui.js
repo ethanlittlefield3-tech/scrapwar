@@ -15,7 +15,7 @@ function seedCracks() { CRACKS.length = 0; const r = mulberry(99); const spots =
 let hudT = 0;
 function hudUpdate(dt) {
   const me = G.me; if (!me) return;
-  const C = PARTS.core[me.core];
+  const C = myStat('core');
   // glass cracks follow core armor
   const f = me.hp.core / me.max.core, lvl = f > 0.8 ? 0 : f > 0.6 ? 1 : f > 0.4 ? 2 : f > 0.2 ? 4 : 5;
   if (lvl !== G.crack) { G.crack = lvl; drawCracks(); }
@@ -31,10 +31,10 @@ function hudUpdate(dt) {
   const col = (k) => { if (!me.max[k] || me.hp[k] <= 0) return '#3a1010'; const v = me.hp[k] / me.max[k]; return v > 0.6 ? '#3fd6c8' : v > 0.3 ? '#ffc21a' : '#ff3b2f'; };
   $('lC').setAttribute('fill', col('core')); $('lLA').setAttribute('fill', col('la')); $('lRA').setAttribute('fill', col('ra')); $('lLG').setAttribute('fill', col('legs'));
   const pc = k => me.max[k] ? Math.max(0, Math.round(me.hp[k] / me.max[k] * 100)) + '%' : '--';
-  const lt = `<span>CORE ${pc('core')} · ${esc(PARTS.core[me.core].name)}</span><span>L ARM ${me.hp.la > 0 ? pc('la') : 'LOST'}</span><span>R ARM ${me.hp.ra > 0 ? pc('ra') : 'LOST'}</span><span>LEGS ${me.hp.legs > 0 ? pc('legs') : 'CRIPPLED'} · ${esc(PARTS.legs[me.legs].name)}</span>`;
+  const lt = `<span>CORE ${pc('core')} · ${upHud('core')}</span><span>L ARM ${me.hp.la > 0 ? pc('la') : 'LOST'}</span><span>R ARM ${me.hp.ra > 0 ? pc('ra') : 'LOST'}</span><span>LEGS ${me.hp.legs > 0 ? pc('legs') : 'CRIPPLED'} · ${upHud('legs')}</span>`;
   if ($('ltxt')._h !== lt) { $('ltxt').innerHTML = lt; $('ltxt')._h = lt; }
-  $('wL').textContent = me.hp.la > 0 && me.la ? (PAD.act ? 'LT · ' : 'L-click · ') + PARTS.arm[me.la].name + supCount('la') : 'Left arm LOST';
-  $('wR').textContent = me.hp.ra > 0 && me.ra ? PARTS.arm[me.ra].name + supCount('ra') + (PAD.act ? ' · RT' : ' · R-click') : 'Right arm LOST';
+  const wl = me.hp.la > 0 && me.la ? (PAD.act ? 'LT · ' : 'L-click · ') + armLbl('la') : 'Left arm LOST', wr = me.hp.ra > 0 && me.ra ? armLbl('ra') + (PAD.act ? ' · RT' : ' · R-click') : 'Right arm LOST';
+  if ($('wL')._h !== wl) { $('wL').innerHTML = wl; $('wL')._h = wl; } if ($('wR')._h !== wr) { $('wR').innerHTML = wr; $('wR')._h = wr; }
   supHud();
   const hp = clamp(me.heat / C.heatCap, 0, 1); $('heat').firstChild.style.width = hp * 100 + '%'; $('htx').textContent = me.lock > 0 ? 'LOCKED' : me.od > 0 ? 'OVERDRIVE' : Math.round(hp * 100) + '%';
   $('ult').firstChild.style.width = me.ult + '%'; $('utx').textContent = me.ult >= 100 ? 'READY' : Math.floor(me.ult) + '%';
@@ -49,6 +49,10 @@ function hudUpdate(dt) {
   $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
   radar();
 }
+// an arm's HUD name: the weapon, its Mk in the tier color and a green dot per mod (or a super's shots)
+function armLbl(s) { const me = G.me, u = (me.up || {})[s], t = u ? u.t | 0 : 0, n = u && u.m ? u.m.length : 0; return esc(PARTS.arm[me[s]].name) + (t ? ` <b style="color:${hexCss(TIERS[t].col)}">${TIERS[t].n}</b>` : '') + (n ? ` <b style="color:${hexCss(MODCOL)}" title="${esc(u.m.map(k => MODS[k].name).join(', '))}">${'●'.repeat(n)}</b>` : '') + supCount(s); }
+// legs and core in the limb readout: 'Strider Legs Mk II ●'
+function upHud(s) { const me = G.me, u = (me.up || {})[s], t = u ? u.t | 0 : 0, n = u && u.m ? u.m.length : 0; return esc(PARTS[s][me[s]].name) + (t ? ` <b style="color:${hexCss(TIERS[t].col)}">${TIERS[t].n}</b>` : '') + (n ? ` <b style="color:${hexCss(MODCOL)}">${'●'.repeat(n)}</b>` : ''); }
 function radar() {
   const c = $('radar'), x = c.getContext('2d'), W = c.width, me = G.me, sc = W / 2 / 80;
   x.clearRect(0, 0, W, W); x.save(); x.translate(W / 2, W / 2);
@@ -72,7 +76,7 @@ function tagsUpdate() {
     const show = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
     v.tag.style.display = show ? '' : 'none'; if (!show) continue;
     v.tag.style.left = ((v3.x + 1) / 2 * w) + 'px'; v.tag.style.top = ((1 - v3.y) / 2 * h) + 'px';
-    const t = esc(v.name) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
+    const t = esc(v.name) + upTag(v.info) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : ''); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
   }
 }
 const EBARS = [];
@@ -682,7 +686,7 @@ function howtoHtml() {
   const k = keyGlyph;
   return `<h3>THE IDEA</h3><p>Pilot a junkyard mech with up to 5 friends. <b>Waves</b>: hold the yard against endless drops, with a Juggernaut every 5th. <b>Versus</b>: everyone for themselves, most scraps wins. <b>Titan</b>: one giant mech against everyone. Scrap it to become it.</p>
 <h3>FIGHTING</h3><p>${k('fire1')} ${k('fire2')} fire each arm. Hit the glowing chest vents for triple damage. Firing builds heat: ${k('vent')} vents it. Hits charge Overdrive, ${k('od')}.</p>
-<h3>SCRAP</h3><p>Shot-off limbs drop as glowing parts. Hold ${k('use')} on one to bolt it on: it fully repairs that limb. Juggernauts drop super weapons with limited shots.</p>
+<h3>SCRAP</h3><p>Wrecks drop scrap. Hold ${k('use')} on it: <b>Mk kits</b> raise a part you carry to Mk II, then Mk III (more damage, less heat, more armor), <b>mods</b> add an effect like Extra Pellets or Coolant (2 per part), <b>salvage</b> patches you up. Elites and airdrops drop <b>elite parts</b> (Mk II with a mod built in) and <b>special weapons</b> with limited shots you can't get in the garage. Upgrades last until that limb is shot off or you go down. Juggernauts drop super weapons.</p>
 <h3>THE YARD</h3><p>${k('use')} lifts cars and barrels as a shield, ${k('click')} throws them. Consoles slam the compactor, swing the crane or set off the molten pit. Jump pads throw you onto the decks.</p>
 <h3>CREW</h3><p>A downed crewmate comes back if you hold ${k('use')} beside them. ${k('ping')} pings what you aim at; hold it for quick chat. ${k('crew')} shows the crew.</p>
 <p style="color:var(--dim);margin-top:8px">New here? <b>Training</b> walks you through it in about two minutes.</p>`;

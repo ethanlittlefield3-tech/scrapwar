@@ -24,24 +24,34 @@ function myInfo() { return Object.assign({ id: NET.myId, name: (CFG.name || 'Pil
 
 // ---------- local player ----------
 function maxHp(p) { const t = G.titanMode && G.titan === p.id ? 5 * (G.titanHp || 1) : 1; const m = maxHp0(p); for (const k in m) m[k] *= t; return m; }
-function maxHp0(p) { return { la: p.la ? PARTS.arm[p.la].armor : 0, ra: p.ra ? PARTS.arm[p.ra].armor : 0, legs: PARTS.legs[p.legs].armor, core: PARTS.core[p.core].armor }; }
+function maxHp0(p) { const u = p.up || {}; return { la: p.la ? partStat('arm', p.la, u.la).armor : 0, ra: p.ra ? partStat('arm', p.ra, u.ra).armor : 0, legs: partStat('legs', p.legs, u.legs).armor, core: partStat('core', p.core, u.core).armor }; }
+// a part's stats with this pilot's Mk tier and mods on it
+function myStat(slot) { const me = G.me; return partStat(SLOTKIND[slot], me[slot], me.up && me.up[slot]); }
 function makeMe(info, idx) {
-  const me = Object.assign({}, info, { x: -8 + (idx % 3) * 8, y: 0, z: 22 + Math.floor(idx / 3) * 7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.05, down: false, held: null, od: 0, heat: 0, ult: 0, cd: { la: 0, ra: 0 }, lock: 0, ground: true, stepD: 0, fuel: 100, boostCd: 0, dashT: 0, ventT: 0, bob: 0, alarmT: 0, rams: new Set() });
+  const me = Object.assign({}, info, { x: -8 + (idx % 3) * 8, y: 0, z: 22 + Math.floor(idx / 3) * 7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.05, down: false, held: null, od: 0, heat: 0, ult: 0, cd: { la: 0, ra: 0 }, lock: 0, ground: true, stepD: 0, fuel: 100, boostCd: 0, dashT: 0, ventT: 0, bob: 0, alarmT: 0, rams: new Set(), up: {} });
   me.max = maxHp(me); me.hp = Object.assign({}, me.max); if (!CLASSES[me.cls]) me.cls = CFG.cls;
   return me;
 }
 function buildFpArms() {
-  for (const s of ['la', 'ra']) { if (G.fpArms[s]) R.cam.remove(G.fpArms[s]); const a = fpArm(G.me.hp[s] > 0 ? G.me[s] : null, s, paintOf(G.me.color)); R.cam.add(a); a.userData.base = a.position.clone(); G.fpArms[s] = a; }
+  for (const s of ['la', 'ra']) { if (G.fpArms[s]) R.cam.remove(G.fpArms[s]); const a = fpArm(G.me.hp[s] > 0 ? G.me[s] : null, s, paintOf(G.me.color)); if (G.me.hp[s] > 0 && G.me[s]) upMarks(a, (G.me.up || {})[s], 'fp'); R.cam.add(a); a.userData.base = a.position.clone(); G.fpArms[s] = a; }
   cockpitTrinket();
 }
-function sendInfo() { toHost({ t: 'info', p: Object.assign({ id: NET.myId, name: G.me.name, cls: G.me.cls, la: G.me.la, ra: G.me.ra, legs: G.me.legs, core: G.me.core }, lookOf(G.me)) }); }
+function sendInfo() { toHost({ t: 'info', p: Object.assign({ id: NET.myId, name: G.me.name, cls: G.me.cls, la: G.me.la, ra: G.me.ra, legs: G.me.legs, core: G.me.core, up: G.me.up || {} }, lookOf(G.me)) }); }
+// the glow that shows a part's upgrades: a band per Mk in the tier's color, and a green stud per mod. where: 'fp' (your cockpit arm), 'arm', 'legs' or 'core' on a mech
+function upMarks(g, u, where, y) {
+  if (!g || !u || (!(u.t > 0) && !(u.m && u.m.length))) return; const t = clamp(u.t | 0, 0, MAXTIER), n = u.m ? Math.min(u.m.length, MAXMODS) : 0, tc = glow(TIERS[t].col), mc = glow(MODCOL), add = (m, fp) => { m.raycast = () => { }; m.castShadow = false; if (fp) m.renderOrder = 2; g.add(m); };
+  if (where === 'fp') { for (let i = 0; i < t; i++) for (const sx of [-1, 1]) add(box(0.06, 0.06, 1.0, tc, sx * (0.42 + i * 0.09), 0.36 - i * 0.12, -0.25), 1); for (let i = 0; i < n; i++) add(box(0.15, 0.15, 0.15, mc, -0.16 + i * 0.32, 0.5, 0.25), 1); return; }
+  if (where === 'arm') { for (let i = 0; i < t; i++) add(box(1.0 + i * 0.08, 0.1, 1.22 + i * 0.08, tc, 0.08 * (g.position.x < 0 ? -1 : 1), 0.98 + i * 0.16, 0)); for (let i = 0; i < n; i++) add(box(0.18, 0.18, 0.18, mc, 0, 0.72, -0.62 + i * 0.3)); return; }
+  if (where === 'legs') { for (let i = 0; i < t; i++) add(box(2.5, 0.1, 1.0, tc, 0, (y || 2.4) - 0.15 - i * 0.2, 0)); for (let i = 0; i < n; i++) add(box(0.2, 0.2, 0.2, mc, -0.5 + i, (y || 2.4) + 0.1, -0.55)); return; }
+  if (where === 'core') { for (let i = 0; i < t; i++) add(box(2.25, 0.1, 0.1, tc, 0, 0.7 - i * 0.2, -1.08)); for (let i = 0; i < n; i++) add(box(0.2, 0.2, 0.2, mc, -0.75 + i * 1.5, 0.95, -1.05)); }
+}
 
 const FWD = new THREE.Vector3(), TMP = new THREE.Vector3(), RAY = new THREE.Raycaster();
 function camFwd(out = FWD) { const me = G.me; out.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)); return out; }
 function eyeY(p) { return PARTS.legs[p.legs].eye * (G.titanMode && G.titan === p.id ? TITAN_S : 1); }
 
 function updateMe(dt) {
-  const me = G.me, K = G.keys, L = PARTS.legs[me.legs], C = PARTS.core[me.core];
+  const me = G.me, K = G.keys, L = myStat('legs'), C = myStat('core');
   if (me.down && !G.vs && !me.dead) {
     me.bleed -= dt; const d = $('downed').firstChild, t = `SYSTEMS DOWN<small>A crewmate can reboot you once: they stand close and hold E. ${Math.max(0, Math.ceil(me.bleed))}s left</small>`; if (d._h !== t) { d.innerHTML = t; d._h = t; }
     if (me.bleed <= 0) die();
@@ -173,7 +183,7 @@ function hitInfo(obj) { let o = obj; const zone = obj.userData.zone; while (o) {
 function muzzle(side) { const a = G.fpArms[side]; const v = new THREE.Vector3(0, 0, (a && a.userData.mz) || -3); if (a) a.localToWorld(v); return v; }
 
 function fireArm(side) {
-  const me = G.me, id = me[side], P = PARTS.arm[id];
+  const me = G.me, id = me[side], P = myStat(side);
   me.cd[side] = P.rate / (me.od > 0 ? 1.6 : 1);
   if (me.od <= 0) me.heat += P.heat * (me.cls === 'assault' ? 0.85 : 1);
   if (P.sup) return fireSup(side, P, id);
@@ -187,22 +197,28 @@ function fireArm(side) {
   sfx(id, 0.8);
   if (P.kind === 'proj') {
     const d = camFwd(new THREE.Vector3());
-    toHost({ t: 'rocket', x: mz.x, y: mz.y, z: mz.z, vx: d.x * P.speed, vy: d.y * P.speed, vz: d.z * P.speed });
+    toHost({ t: 'rocket', s: side, x: mz.x, y: mz.y, z: mz.z, vx: d.x * P.speed, vy: d.y * P.speed, vz: d.z * P.speed });
     return;
   }
-  const targets = aimTargets(), hits = {}; let crit = false, any = false, firstE = null;
+  fireHits(P, id, mz, origin);
+}
+// hitscan guns (and the Gauss Shotgun): every pellet rays out, pierces if it can, with aim help on a near miss. P.kb shoves every enemy it hits
+function fireHits(P, id, mz, origin) {
+  const me = G.me, targets = aimTargets(), hits = {}, kbs = {}; let crit = false, any = false, firstE = null;
   const pellets = P.pellets || 1;
   for (let i = 0; i < pellets; i++) {
     const d = camFwd(new THREE.Vector3()); d.x += rnd(-1, 1) * P.spread; d.y += rnd(-1, 1) * P.spread; d.z += rnd(-1, 1) * P.spread; d.normalize();
     RAY.set(origin, d); RAY.far = P.range;
     const res = RAY.intersectObjects(targets, true);
-    let end = origin.clone().addScaledVector(d, P.range), pierced = 0, hitE = false;
+    let end = origin.clone().addScaledVector(d, P.range), pierced = 0, hitE = false; const seen = new Set();
     for (const r of res) {
       const wid = wkPick(r), hi = wid !== undefined ? { p: 'w' + wid } : hitInfo(r.object);
       if (hi.e !== undefined) {
+        if (P.fld) { if (seen.has(hi.e)) continue; seen.add(hi.e); } // a Gauss slug that punches through counts each mech once
         const k = hi.e + '|' + hi.zone; hits[k] = (hits[k] || 0) + P.dmg * (me.cls === 'sniper' && r.distance > 40 ? 1.2 : 1); hitE = true; any = true; if (hi.zone === 'vent') crit = true; if (!firstE && typeof hi.e === 'number') firstE = G.ev.get(hi.e);
         sparks(r.point.x, r.point.y, r.point.z, 5, 7, hi.zone === 'vent' ? [1, 0.9, 0.2] : hi.zone === 'shield' ? [0.4, 0.75, 1] : [1, 0.6, 0.3]); if (hi.zone === 'shield' && firstE) firstE.shHit = G.t + 0.12;
-        if (P.pierce && hi.zone !== 'shield' && ++pierced < 3) continue;
+        if (P.kb && typeof hi.e === 'number') kbs[hi.e] = [d.x * P.kb, d.z * P.kb];
+        if (P.pierce && hi.zone !== 'shield' && ++pierced < (P.pierceN || 3)) continue;
         end = r.point; break;
       }
       if (hi.p !== undefined) { const k = 'p' + hi.p; hits[k] = (hits[k] || 0) + P.dmg; any = true; sparks(r.point.x, r.point.y, r.point.z, 4, 6); end = r.point; if (wid !== undefined) wkShotMark(r, id === 'rail'); break; }
@@ -216,10 +232,10 @@ function fireArm(side) {
         TMP.set(E.x - origin.x, E.y + 2.6 * E.s - origin.y, E.z - origin.z); const dist = TMP.length(); if (dist > P.range || dist > end.distanceTo(origin) + 2) continue;
         const ang = TMP.normalize().angleTo(d) - Math.atan(1.2 * E.s / dist) * 0.6; if (ang < bd) { bd = ang; best = E; }
       }
-      if (best) { const k = best.id + '|core'; hits[k] = (hits[k] || 0) + P.dmg * 0.8; any = true; if (!firstE && typeof best.id === 'number') firstE = best; end = new THREE.Vector3(best.x, best.y + 2.6 * best.s, best.z); sparks(end.x, end.y, end.z, 4, 6); }
+      if (best) { const k = best.id + '|core'; hits[k] = (hits[k] || 0) + P.dmg * 0.8; any = true; if (P.kb && typeof best.id === 'number') kbs[best.id] = [d.x * P.kb, d.z * P.kb]; if (!firstE && typeof best.id === 'number') firstE = best; end = new THREE.Vector3(best.x, best.y + 2.6 * best.s, best.z); sparks(end.x, end.y, end.z, 4, 6); }
     }
-    const w = id === 'rail' ? 0.22 : id === 'scatter' ? 0.05 : 0.09;
-    tracer(mz.x, mz.y, mz.z, end.x, end.y, end.z, P.col, w, id === 'rail' ? 0.25 : 0.06);
+    const w = id === 'rail' ? 0.22 : id === 'scatter' ? 0.05 : id === 'gauss' ? 0.1 : 0.09;
+    tracer(mz.x, mz.y, mz.z, end.x, end.y, end.z, P.col, w, id === 'rail' ? 0.25 : id === 'gauss' ? 0.14 : 0.06);
     if (i < 3) toHost({ t: 'tr', a: [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1), +end.x.toFixed(1), +end.y.toFixed(1), +end.z.toFixed(1), P.col, w] });
   }
   // the arc jumps from the first enemy it hits to the nearest others
@@ -234,7 +250,7 @@ function fireArm(side) {
   }
   if (any) {
     const h = Object.entries(hits).map(([k, v]) => k[0] === 'p' ? ['p' + k.slice(1), 'prop', v] : k[0] === 'r' ? [k.split('|')[0], k.split('|')[1], v] : [+k.split('|')[0], k.split('|')[1], v]);
-    toHost({ t: 'hit', w: P.name, h }); hitMark(crit); sfx(crit ? 'crit' : 'hit', 0.5);
+    const kb = Object.entries(kbs).map(([k, v]) => [+k, +v[0].toFixed(1), +v[1].toFixed(1)]); toHost(kb.length ? { t: 'hit', w: P.name, h, kbs: kb } : { t: 'hit', w: P.name, h }); hitMark(crit); sfx(crit ? 'crit' : 'hit', 0.5);
   }
 }
 // a cone of fire in front of the cockpit: hits every enemy, pilot (in versus) and prop in it that no wall shields
@@ -304,7 +320,7 @@ function findInteract() {
   if (best) return best;
   const dr = dropNear(me); if (dr) return dr;
   bd = 4;
-  for (const K of G.kv.values()) { const d = Math.hypot(K.x - me.x, K.z - me.z); if (d < bd) { bd = d; best = { kind: 'scav', id: K.id, slot: K.slot, part: K.part, ammo: K.ammo, no: isSup(K.part) && G.titanMode && G.titan === NET.myId ? 'The Titan cannot use super weapons' : '' }; } }
+  for (const K of G.kv.values()) { const d = Math.hypot(K.x - me.x, K.z - me.z); if (d < bd) { bd = d; best = { kind: 'scav', id: K.id, slot: K.slot, part: K.part, ammo: K.ammo, kit: K.kit, mod: K.mod, mk: K.mk, mods: K.mods, no: isSup(K.part) && G.titanMode && G.titan === NET.myId ? 'The Titan cannot use super weapons' : '' }; } }
   if (best) return best;
   if (me.held) return { kind: 'throw' };
   const cn = consoleNear(me); if (cn) return cn;
@@ -320,7 +336,7 @@ function findInteract() {
 function armForPart() { const me = G.me; if (me.hp.la <= 0 || !me.la) return 'la'; if (me.hp.ra <= 0 || !me.ra) return 'ra'; return (me.hp.la / me.max.la) <= (me.hp.ra / me.max.ra) ? 'la' : 'ra'; }
 function updateInteract(dt) {
   const me = G.me, it = findInteract(); G.hint = it;
-  const pr = $('prompt'); pr.classList.toggle('sup', !!(it && it.kind === 'scav' && isSup(it.part)));
+  const pr = $('prompt'), glw = it && it.kind === 'scav' ? pkCss(it) : ''; pr.classList.toggle('sup', !!glw);
   if (G.hold) {
     const h = G.hold; const still = it && it.kind === h.kind && it.id === h.id;
     if (!G.keys.KeyE || !still) { G.hold = null; }
@@ -335,7 +351,7 @@ function updateInteract(dt) {
   let txt = '';
   if (it.kind === 'rev') txt = `Hold ${keyGlyph('use')} to reboot ${esc(it.name)}`;
   if (it.kind === 'scav') txt = scavText(it).replace(/<kbd>E<\/kbd>/g, keyGlyph('use')).replace(/<kbd>G<\/kbd>/g, keyGlyph('swap'));
-  if (it.kind === 'scav' && isSup(it.part)) pr.style.setProperty('--sc', supCss(it.part));
+  if (glw) pr.style.setProperty('--sc', glw);
   if (it.kind === 'open') txt = `Hold ${keyGlyph('use')} to crack open the airdrop <small>(rare parts and a repair kit)</small>`;
   if (it.kind === 'hz') txt = consoleText(it);
   if (it.kind === 'throw') txt = `${keyGlyph('click')} or ${keyGlyph('use')} to throw · ${keyGlyph('drop')} to drop`;
@@ -347,7 +363,7 @@ function interactPress() {
   const it = G.hint, me = G.me; if (!it || me.down) return;
   const fast = me.cls === 'engineer' ? 0.5 : 1;
   if (it.kind === 'rev') G.hold = { kind: 'rev', id: it.id, t: 0, need: 2.4 * fast };
-  else if (it.kind === 'scav' && !it.no) G.hold = { kind: 'scav', id: it.id, slot: it.slot2, t: 0, need: 1.8 * fast };
+  else if (it.kind === 'scav' && !it.no && !it.bad) G.hold = { kind: 'scav', id: it.id, slot: it.slot2, t: 0, need: (it.kit ? 1 : 1.8) * fast };
   else if (it.kind === 'open') G.hold = { kind: 'open', id: it.id, t: 0, need: 1.6 };
   else if (it.kind === 'hz') { if (it.ready) G.hold = { kind: 'hz', id: it.id, t: 0, need: 0.7 }; }
   else if (it.kind === 'throw') throwHeld();
@@ -370,7 +386,7 @@ function onClient(m) {
     case 'chat': case 'mk': commsMsg(m); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
-    case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k === 'pmortar' || m.k === 'emortar') { if (!me || m.k === 'emortar' || Math.hypot(m.x - me.x, m.z - me.z) > 6) { sfxAt('mortar', m.x, m.z, 1); smoke(m.x, m.y, m.z, 6, 2, 0.3, 1.5); flash(m.x, m.y, m.z, 4, 0.15, PARTS.arm.mortar.col); } } else if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
+    case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); if (m.k === 'pshock') { v.material = glow(PARTS.arm.shock.col); v.scale.setScalar(0.5); } v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k === 'pmortar' || m.k === 'emortar') { if (!me || m.k === 'emortar' || Math.hypot(m.x - me.x, m.z - me.z) > 6) { sfxAt('mortar', m.x, m.z, 1); smoke(m.x, m.y, m.z, 6, 2, 0.3, 1.5); flash(m.x, m.y, m.z, 4, 0.15, PARTS.arm.mortar.col); } } else if (m.k !== 'prock' && m.k !== 'pshock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock' && m.k !== 'pshock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
     case 'px': { const v = G.jv.get(m.id); if (v) { R.scene.remove(v.m); G.jv.delete(m.id); } if (m.b) explosion(m.x, m.y, m.z, m.b); else sparks(m.x, m.y, m.z, 6, 6); break; }
     case 'tr': if (m.from !== NET.myId) { const a = m.a; if (m.k === 'j') supTrace(a, false); else if (m.k === 'f') { for (let i = 0; i < 14; i++) { const f = rnd(0.25, 1), L = Math.hypot(a[3] - a[0], a[4] - a[1], a[5] - a[2]) || 1, sp = rnd(13, 20); emit(i % 3 ? 0 : 1, a[0], a[1], a[2], (a[3] - a[0]) / L * sp + rnd(-2.5, 2.5), (a[4] - a[1]) / L * sp + rnd(-1, 2), (a[5] - a[2]) / L * sp + rnd(-2.5, 2.5), 1, rnd(0.35, 0.65), 0.1, rnd(0.4, 0.7) * f + 0.2, -2); } if (Math.random() < 0.6) sfxAt('flamer', a[0], a[2], 0.45); } else { tracer(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], 0.07); sfxAt('autocannon', a[0], a[2], 0.3); } } break;
     case 'boom': explosion(m.x, m.y, m.z, m.s); wallScorch(m.x, m.y, m.z, m.s); break;
@@ -381,8 +397,9 @@ function onClient(m) {
     case 'kc': if (m.to === NET.myId) killConfirm(String(m.n || '').slice(0, 14), 1); break;
     case 'png': toHost({ t: 'pong', c: m.c }); break;
     case 'pings': G.pings = m.p && typeof m.p === 'object' ? m.p : {}; break;
-    case 'pk+': { const v = pickupModel(m.slot, m.part); v.position.set(m.x, groundAt(m.x, m.z, 30), m.z); R.scene.add(v); G.kv.set(m.id, { id: m.id, slot: m.slot, part: m.part, x: m.x, z: m.z, m: v, ammo: m.ammo }); break; }
-    case 'pk-': { const K = G.kv.get(m.id); if (K) { R.scene.remove(K.m); G.kv.delete(m.id); } if (G.scavPick && G.scavPick.id === m.id) G.scavPick = null; if (m.by === NET.myId && me) applyPart(m.slot, m.part, m.ammo); break; }
+    case 'pk+': { const ex = pkEx(m), T = PARTS[SLOTKIND[m.slot] || m.slot]; if (!T || (!ex.kit && !hasOwn(T, m.part) && !isSup(m.part))) break; const v = pickupModel(m.slot, m.part, ex); v.position.set(m.x, groundAt(m.x, m.z, 30), m.z); R.scene.add(v); G.kv.set(m.id, Object.assign({ id: m.id, slot: m.slot, part: m.part, x: m.x, z: m.z, m: v, ammo: m.ammo }, ex)); break; }
+    case 'pk-': { const K = G.kv.get(m.id); if (K) { R.scene.remove(K.m); G.kv.delete(m.id); } if (G.scavPick && G.scavPick.id === m.id) G.scavPick = null; if (m.by === NET.myId && me) { if (m.kit) applyKit(m); else applyPart(m.slot, m.part, m.ammo, m.mk || (m.mods && m.mods.length) ? upsOf({ [m.slot]: { t: m.mk | 0, m: m.mods || [] } }, { [m.slot]: m.part })[m.slot] : null); } break; }
+    case 'stun': for (const id of m.ids || []) { const E = G.ev.get(id); if (E) { E.stunT = G.t + (+m.d || 0); flash(E.x, E.y + 3 * E.s, E.z, 4, 0.3, PARTS.arm.shock.col); sparks(E.x, E.y + 3 * E.s, E.z, 14, 8, [0.65, 0.95, 1]); } } break;
     case 'supdrop': supDropMsg(m); break;
     case 'ps': addPropView(m.p); break;
     case 'pd': { const P = G.pv.get(m.id); if (P && m.q) { R.scene.remove(P.m); G.pv.delete(m.id); smoke(P.x, P.y + 1, P.z, 6, 1, 0.2, 2); break; } if (P) { if (P.type === 'pillar') { for (let i = 0; i < 14; i++) debris(P.x + rnd(-1, 1), rnd(1, 8), P.z + rnd(-1, 1), 0x8a8580, rnd(0.6, 1.4)); dust(P.x, P.z, 20, 3); sfxAt('smash', P.x, P.z, 1); } else if (!PROPS[P.type].boom) { for (let i = 0; i < 6; i++) debris(P.x, P.y + 1, P.z, 0x6a4a2a, rnd(0.4, 0.9)); sfxAt('smash', P.x, P.z, 1); } R.scene.remove(P.m); G.pv.delete(m.id); if (P.col) { const i = COL.indexOf(P.col); if (i >= 0) COL.splice(i, 1); } if (me && me.held === m.id) me.held = null; } break; }
@@ -395,7 +412,7 @@ function onClient(m) {
     case 'charge': { const E = G.ev.get(m.id); if (E) { E.charge = m.d; sfxAt('charge', E.x, E.z, 1); } break; }
     case 'over': gameOver(m); break;
     case 'gone': { const v = G.rv.get(m.id); if (v) { disposeMech(v.M); v.tag.remove(); G.rv.delete(m.id); feed(`<b>${esc(v.name)}</b> left the yard`); } break; }
-    case 'ult': if (me) me.ult = Math.min(100, me.ult + m.a * PARTS.core[me.core].ult); break;
+    case 'ult': if (me) me.ult = Math.min(100, me.ult + m.a * myStat('core').ult); break;
     case 'tolobby': if (!NET.host) backToLobby(); break;
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': G.score = m.s; break;
@@ -403,12 +420,25 @@ function onClient(m) {
     case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); supTitan(); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
   }
 }
-function applyPart(slot, part, ammo) {
-  const me = G.me; supBolt(slot, part, ammo); me[slot] = part; const mx = maxHp(me); me.max = mx; me.hp[slot] = mx[slot];
+// up: the upgrades a part comes with (an elite part); a plain part comes stock. Either way it takes the place of the old part's upgrades
+function applyPart(slot, part, ammo, up) {
+  const me = G.me; supBolt(slot, part, ammo); me[slot] = part; me.up = me.up || {}; if (up && !isSup(part)) me.up[slot] = up; else if (!isSup(part)) delete me.up[slot];
+  const mx = maxHp(me); me.max = mx; me.hp[slot] = mx[slot];
   if (slot === 'core') me.heat = 0;
   buildFpArms(); sendInfo(); sfx('pickup');
-  if (isSup(part)) supOnline(slot, part); else banner('BOLTED ON', partName(slot, part), 1.2);
+  if (isSup(part)) supOnline(slot, part); else banner(up ? 'ELITE PART' : 'BOLTED ON', upName(SLOTKIND[slot], part, up, 1), 1.4);
 }
+// a kit from the scrap: a Mk tier or a mod for the part in that slot (and that part fully repaired), or salvage that patches every limb
+function applyKit(m) {
+  const me = G.me, slot = m.slot; me.up = me.up || {};
+  if (m.kit === 'fix') { repair(0.3); sfx('pickup'); banner('SALVAGE', 'Every limb patched 30%', 1.2); return; }
+  const kind = SLOTKIND[slot], u0 = me.up[slot], alive = me.max[slot] > 0 && me.hp[slot] > 0; if (kitNo(m, slot, me[slot], u0, alive)) return;
+  const u = { t: u0 ? u0.t | 0 : 0, m: u0 && u0.m ? u0.m.slice() : [] }; if (m.kit === 'mk') u.t = Math.min(MAXTIER, u.t + 1); else u.m.push(m.mod); me.up[slot] = u;
+  me.max = maxHp(me); me.hp[slot] = me.max[slot]; buildFpArms(); sendInfo(); sfx('pickup'); sfx('supon', 0.35);
+  if (m.kit === 'mk') banner('UPGRADED TO ' + TIERS[u.t].n.toUpperCase(), `${upName(kind, me[slot], u)}: ${tierFx(kind, me[slot])}`, 1.8); else banner('MOD FITTED', `${MODS[m.mod].name} on your ${partName(slot, me[slot])}: ${MODS[m.mod].fx}`, 1.8);
+}
+// a part's upgrades go when the limb is shot off; going down takes them all
+function upLose(slot) { const me = G.me; if (!me.up) return; if (slot) delete me.up[slot]; else me.up = {}; me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); }
 function repair(f) { const me = G.me; if (me.down) return; for (const k of ['la', 'ra', 'legs', 'core']) if (me.max[k]) me.hp[k] = Math.min(me.max[k], Math.max(me.hp[k], 0) + me.max[k] * f); buildFpArms(); }
 function takeDamage(a, zone, sx, sz) {
   const me = G.me; if (me.down) return;
@@ -416,23 +446,23 @@ function takeDamage(a, zone, sx, sz) {
   if (me.cls === 'tank') a *= 0.9;
   // a raised Riot Shield soaks most of a hit from the front; the shield arm takes a share and can be broken off
   const sa = me.shieldUp;
-  if (sa && sx !== undefined && me.hp[sa] > 0) { const dx = sx - me.x, dz = sz - me.z, L = Math.hypot(dx, dz) || 1; if ((dx * -Math.sin(me.yaw) + dz * -Math.cos(me.yaw)) / L > 0.4) { const bl = a * PARTS.arm[me[sa]].block; a -= bl; me.hp[sa] -= bl * (PARTS.arm[me[sa]].wear || 0.35); sfx('block', 0.8); const m = muzzle(sa); sparks(m.x, m.y + 1, m.z, 6, 6, [0.7, 0.9, 1]); if (me.hp[sa] <= 0) { me.hp[sa] = 0.01; zone = sa; a += 0.02; } } }
+  if (sa && sx !== undefined && me.hp[sa] > 0) { const dx = sx - me.x, dz = sz - me.z, L = Math.hypot(dx, dz) || 1; if ((dx * -Math.sin(me.yaw) + dz * -Math.cos(me.yaw)) / L > 0.4) { const SP = myStat(sa), bl = a * SP.block; a -= bl; me.hp[sa] -= bl * (SP.wear || 0.35); sfx('block', 0.8); const m = muzzle(sa); sparks(m.x, m.y + 1, m.z, 6, 6, [0.7, 0.9, 1]); if (me.hp[sa] <= 0) { me.hp[sa] = 0.01; zone = sa; a += 0.02; } } }
   if (!me.max[zone] || me.hp[zone] <= 0) zone = 'core';
   me.hp[zone] -= a;
   if (zone !== 'core' && me.hp[zone] <= 0) {
     me.hp.core += me.hp[zone] * 0.5; me.hp[zone] = 0;
-    if (zone === 'la' || zone === 'ra') { const fa = G.fpArms[zone]; if (fa && fa.children.length) { const p = new THREE.Vector3(); fa.getWorldPosition(p); for (let i = 0; i < 5; i++) debris(p.x, p.y, p.z, 0x444444, 0.5); } if (isSup(me[zone])) supEject(zone, true); buildFpArms(); banner((zone === 'la' ? 'LEFT' : 'RIGHT') + ' ARM LOST', 'Bolt on a new weapon from the scrap', 1.6); sfx('alarm'); }
-    if (zone === 'legs') { banner('LEGS BLOWN OFF', 'Crawling on your stumps. Bolt on new legs', 1.8); FX.shake = 1.2; sfx('smash', 1.2); sfx('alarm'); sparks(me.x, me.y + 1, me.z, 30, 10); for (let i = 0; i < 4; i++) debris(me.x + rnd(-1, 1), me.y + 1.5, me.z + rnd(-1, 1), 0x3a3d42, rnd(0.6, 1.1)); }
+    if (zone === 'la' || zone === 'ra') { const fa = G.fpArms[zone]; if (fa && fa.children.length) { const p = new THREE.Vector3(); fa.getWorldPosition(p); for (let i = 0; i < 5; i++) debris(p.x, p.y, p.z, 0x444444, 0.5); } if (isSup(me[zone])) supEject(zone, true); upLose(zone); buildFpArms(); banner((zone === 'la' ? 'LEFT' : 'RIGHT') + ' ARM LOST', 'Bolt on a new weapon from the scrap', 1.6); sfx('alarm'); }
+    if (zone === 'legs') { upLose('legs'); banner('LEGS BLOWN OFF', 'Crawling on your stumps. Bolt on new legs', 1.8); FX.shake = 1.2; sfx('smash', 1.2); sfx('alarm'); sparks(me.x, me.y + 1, me.z, 30, 10); for (let i = 0; i < 4; i++) debris(me.x + rnd(-1, 1), me.y + 1.5, me.z + rnd(-1, 1), 0x3a3d42, rnd(0.6, 1.1)); }
     sendInfo();
   }
   G.hurtT = 0.35; G.lastHurt = G.t; sfx('hurt', 0.7); FX.shake = Math.max(FX.shake, Math.min(0.7, a / 25));
   if (sx !== undefined) G.hurtDir = Math.atan2(sx - me.x, sz - me.z);
-  if (me.hp.core <= 0) { me.hp.core = 0; me.down = true; if (me.held) dropHeld(); G.hold = null; $('downed').classList.remove('hide'); sfx('overheat'); toHost({ t: 'down', sup: G.vs ? supLoss() : undefined });
+  if (me.hp.core <= 0) { me.hp.core = 0; me.down = true; if (me.held) dropHeld(); G.hold = null; $('downed').classList.remove('hide'); sfx('overheat'); toHost({ t: 'down', sup: G.vs ? supLoss() : undefined }); upLose(); buildFpArms(); sendInfo();
     if (!G.vs) { const crew = G.rv.size > 0; me.bleed = me.revived || !crew ? 0 : 25; if (me.revived || !crew) die(); }
     if (G.vs) { $('downed').firstChild.innerHTML = 'SCRAPPED<small>Rebuilding your mech in 4 seconds</small>'; setTimeout(respawnVs, 4000); } }
 }
 function die() {
-  const me = G.me; me.dead = true; me.down = true; G.spec = null; toHost({ t: 'dead', sup: supLoss() });
+  const me = G.me; me.dead = true; me.down = true; G.spec = null; toHost({ t: 'dead', sup: supLoss() }); upLose();
   banner('SCRAPPED', 'Your mech is done for this run', 2);
 }
 // dead pilots watch through a teammate's eyes
@@ -453,7 +483,7 @@ const VSPAWN = [[-60, 64], [30, -50], [80, -36], [20, 64], [-90, 6], [80, 40], [
 function respawnVs() {
   const me = G.me; if (!me || G.mode !== 'game') return;
   let best = VSPAWN[0], bd = -1; for (const sp of VSPAWN) { let d = 1e9; for (const v of G.rv.values()) d = Math.min(d, Math.hypot(v.x - sp[0], v.z - sp[1])); d += rnd(10); if (d > bd) { bd = d; best = sp; } }
-  me.x = best[0]; me.z = best[1]; me.y = groundAt(me.x, me.z, 10); me.yaw = Math.atan2(me.x, me.z); me.down = false; me.max = maxHp(me); me.hp = Object.assign({}, me.max); me.heat = 0; me.lock = 0;
+  me.x = best[0]; me.z = best[1]; me.y = groundAt(me.x, me.z, 10); me.yaw = Math.atan2(me.x, me.z); me.down = false; me.up = {}; me.max = maxHp(me); me.hp = Object.assign({}, me.max); me.heat = 0; me.lock = 0;
   $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1);
 }
 function dropLimb(E, side) {
@@ -520,7 +550,7 @@ function updateRemoteInfo(p) {
   let v = G.rv.get(p.id);
   if (v) { supRemoteDrop(v, p); disposeMech(v.M); }
   const M = buildMech(Object.assign({ la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookCfg(p)));
-  R.scene.add(M.root);
+  R.scene.add(M.root); const up = p.up || {}; for (const s of ['la', 'ra']) upMarks(M.arms[s], up[s], 'arm'); upMarks(M.legG, up.legs, 'legs', M.hipY); upMarks(M.core, up.core, 'core');
   if (!v) { const tag = document.createElement('div'); $('tags').appendChild(tag); v = { id: p.id, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tag, fl: 7 }; G.rv.set(p.id, v); }
   Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = paintCss(p.color);
   M.root.position.set(v.x, v.y, v.z);
@@ -652,24 +682,48 @@ const SLOTNAME = { la: 'Left arm', ra: 'Right arm', legs: 'Legs', core: 'Core' }
 const supCss = id => '#' + ((PARTS.arm[id] || {}).col || 0xffc21a).toString(16).padStart(6, '0');
 function supOf(side) { const me = G.me; return me && me.sup && me.sup[side] && isSup(me[side]) ? me.sup[side] : null; }
 function supCount(side) { const S = supOf(side); return S ? ` ${S.ammo}/${S.max}` : ''; }
+const hexCss = c => '#' + (c >>> 0).toString(16).padStart(6, '0');
+// a pilot's name tag: the best Mk on their mech, in its color
+function upTag(p) { const u = p && p.up; if (!u) return ''; let t = 0; for (const k in u) t = Math.max(t, u[k] && u[k].t | 0); return t ? ` <b style="color:${hexCss(TIERS[clamp(t, 1, MAXTIER)].col)}">${TIERS[clamp(t, 1, MAXTIER)].n}</b>` : ''; }
+// what a pickup is beyond its part, as the host sent it: { kit, mod } for kits, { mk, mods } for an elite part
+function pkEx(m) { const o = {}; if (m.kit === 'mk' || m.kit === 'fix' || (m.kit === 'mod' && hasOwn(MODS, m.mod))) { o.kit = m.kit; if (m.kit === 'mod') o.mod = m.mod; } if (m.mk > 0 && !m.kit) { o.mk = clamp(m.mk | 0, 1, MAXTIER); o.mods = Array.isArray(m.mods) ? m.mods.filter(k => hasOwn(MODS, k)).slice(0, MAXMODS) : []; } return o; }
+// the prompt's glow: a super or field weapon's own color, a Mk kit's or an elite part's tier color, a mod kit's green. Plain scrap: none
+function pkCss(it) { return isSup(it.part) ? supCss(it.part) : it.kit === 'mk' ? hexCss(TIERS[1].col) : it.kit === 'mod' ? hexCss(MODCOL) : it.mk ? hexCss(TIERS[clamp(it.mk, 1, MAXTIER)].col) : ''; }
+const diffHtml = (diff, extra) => diff.length || extra ? `<span class="sub">${diff.map(([l, d, good]) => `<i class="${good ? 'up' : 'dn'}">${d > 0 ? '▲ +' : '▼ '}${d} ${l}</i>`).join('')}${extra || ''}</span>` : '';
+// a kit's prompt: which part it goes on (the arm it fits best, G for the other), what you get, or why it can't go on
+function kitText(it, kind, arm) {
+  const me = G.me; me.up = me.up || {};
+  if (it.kit === 'fix') { it.slot2 = arm ? 'la' : it.slot; it.bad = ''; return `Hold <kbd>E</kbd> <b style="color:${hexCss(MODCOL)}">SALVAGE</b> <small>(scrap to patch up with)</small><span class="sub">every limb repaired 30%</span>`; }
+  const ok = s => !kitNo(it, s, me[s], me.up[s], me.max[s] > 0 && me.hp[s] > 0);
+  let slot = kind;
+  if (arm) { if (G.scavPick && G.scavPick.id === it.id) slot = G.scavPick.side; else { const c = ['la', 'ra'].filter(ok).sort((a, b) => ((me.up[a] || {}).t | 0) - ((me.up[b] || {}).t | 0)); slot = c[0] || 'la'; } }
+  it.slot2 = slot; const id = me[slot], u = me.up[slot], t = u ? u.t | 0 : 0, alive = me.max[slot] > 0 && me.hp[slot] > 0, no = it.bad = kitNo(it, slot, id, u, alive), G2 = arm ? ' · <kbd>G</kbd> other arm' : '';
+  const M = MODS[it.mod], nm = it.kit === 'mk' ? `<b style="color:${hexCss(TIERS[Math.min(MAXTIER, t + 1)].col)}">${no ? 'MK' : TIERS[t + 1].n.toUpperCase()} UPGRADE KIT</b>` : `<b style="color:${hexCss(MODCOL)}">MOD: ${esc(M.name.toUpperCase())}</b>`;
+  if (no) return `${nm} → ${SLOTNAME[slot]} <small>· ${esc(no)}</small>${G2}<span class="sub">${it.kit === 'mk' ? 'raises a part one Mk: Mk II, then Mk III' : esc(M.fx)}</span>`;
+  const nu = it.kit === 'mk' ? { t: t + 1, m: u ? u.m : [] } : { t, m: (u ? u.m : []).concat(it.mod) };
+  let h = `Hold <kbd>E</kbd> ${nm} → ${SLOTNAME[slot]} <small>(${it.kit === 'mk' ? `your ${esc(upName(kind, id, u))} becomes ${TIERS[t + 1].n}` : `on your ${esc(partName(slot, id))}, mod ${nu.m.length}/${MAXMODS}`})</small>${G2}`;
+  h += `<span class="sub"><span class="tg">${it.kit === 'mk' ? 'UPGRADE' : 'MOD'}</span> · ${esc(it.kit === 'mk' ? tierFx(kind, id) : M.fx)} · fully repaired</span>`;
+  return h + diffHtml(partDiff(kind, id, id, nu, u));
+}
 // the pickup prompt: what it is, where it goes, what it replaces, what it does and what changes
 function scavText(it) {
-  const me = G.me, kind = SLOTKIND[it.slot] || it.slot, arm = kind === 'arm', P = PARTS[kind] && PARTS[kind][it.part]; if (!P) return '';
+  const me = G.me, kind = SLOTKIND[it.slot] || it.slot, arm = kind === 'arm'; it.bad = ''; if (it.kit && !it.no) return kitText(it, kind, arm);
+  const P = PARTS[kind] && PARTS[kind][it.part]; if (!P) return '';
   const slot = arm ? (G.scavPick && G.scavPick.id === it.id ? G.scavPick.side : armForPart()) : it.slot; it.slot2 = slot;
-  const sup = isSup(it.part), cur = me[slot], lost = !cur || !(me.hp[slot] > 0), curS = supOf(slot);
-  const nm = sup ? `<b style="color:${supCss(it.part)}">${esc(P.name.toUpperCase())}</b>` : `<b>${esc(P.name)}</b>`;
+  const sup = isSup(it.part), fld = isFld(it.part), cur = me[slot], lost = !cur || !(me.hp[slot] > 0), curS = supOf(slot), uCur = lost ? null : (me.up || {})[slot], uNew = it.mk ? { t: it.mk, m: it.mods || [] } : null;
+  const nm = sup ? `<b style="color:${supCss(it.part)}">${esc(P.name.toUpperCase())}</b>` : uNew ? `<b style="color:${hexCss(TIERS[clamp(it.mk, 1, MAXTIER)].col)}">ELITE ${esc(upName(kind, it.part, uNew).toUpperCase())}</b>` : `<b>${esc(P.name)}</b>`;
   if (it.no) return `${nm} <small>· ${esc(it.no)}</small>`;
-  const rep = !cur ? 'empty arm' : (lost ? 'replaces lost ' : 'replaces ') + partName(slot, cur) + (curS && !lost ? `, ${curS.ammo} shots left` : '');
+  const rep = !cur ? 'empty arm' : (lost ? 'replaces lost ' : 'replaces ') + (lost ? partName(slot, cur) : upName(kind, cur, uCur)) + (curS && !lost ? `, ${curS.ammo} shots left` : '') + (uCur && !sup ? ': its upgrades go' : '');
   let h = `Hold <kbd>E</kbd> ${nm} → ${SLOTNAME[slot]} <small>(${esc(rep)}${sup ? ' until the shots run out' : ''})</small>${arm ? ' · <kbd>G</kbd> other arm' : ''}`;
-  h += `<span class="sub">${sup ? '<span class="tg">SUPER WEAPON</span> · ' : ''}${esc(partFx(kind, it.part))}${sup ? ` · <b>${it.ammo || P.ammo}/${P.ammo} shots</b>` : ''}</span>`;
-  const diff = partDiff(kind, it.part, lost && arm ? null : cur);
+  h += `<span class="sub">${sup ? `<span class="tg">${fld ? 'SPECIAL WEAPON' : 'SUPER WEAPON'}</span> · ` : uNew ? '<span class="tg">ELITE PART</span> · ' : ''}${esc(partFx(kind, it.part))}${uNew ? esc(uNew.m.map(k => ' · ' + MODS[k].name + ': ' + MODS[k].fx).join('')) : ''}${sup ? ` · <b>${it.ammo || P.ammo}/${P.ammo} shots</b>` : ''}</span>`;
+  const diff = partDiff(kind, it.part, lost && arm ? null : cur, uNew, uCur);
   const rep2 = !arm || lost || me.hp[slot] < me.max[slot] * 0.99;
   if (diff.length || rep2) h += `<span class="sub">${diff.map(([l, d, good]) => `<i class="${good ? 'up' : 'dn'}">${d > 0 ? '▲ +' : '▼ '}${d} ${l}</i>`).join('')}${rep2 ? '<i class="up">+ repaired</i>' : ''}</span>`;
   return h;
 }
 // G: bolt the part in reach onto the other arm
 function scavSwap() {
-  const it = G.hint; if (!it || it.kind !== 'scav' || it.no || (SLOTKIND[it.slot] || it.slot) !== 'arm') return;
+  const it = G.hint; if (!it || it.kind !== 'scav' || it.no || it.kit === 'fix' || (SLOTKIND[it.slot] || it.slot) !== 'arm') return;
   const side = it.slot2 === 'la' ? 'ra' : 'la'; G.scavPick = { id: it.id, side }; it.slot2 = side;
   if (G.hold && G.hold.kind === 'scav' && G.hold.id === it.id) G.hold.slot = side; sfx('clank', 0.5);
 }
@@ -678,18 +732,19 @@ function supBolt(slot, part, ammo) {
   const me = G.me; me.sup = me.sup || {}; if (slot !== 'la' && slot !== 'ra') return;
   const old = me.sup[slot] && isSup(me[slot]) ? me.sup[slot] : null;
   if (!isSup(part)) { delete me.sup[slot]; return; }
-  const P = PARTS.arm[part]; me.sup[slot] = { ammo: ammo > 0 ? Math.min(ammo, P.ammo) : P.ammo, max: P.ammo, prev: old ? old.prev : me[slot], prevHp: old ? old.prevHp : Math.max(0, me.hp[slot] || 0), chg: 0 };
+  const P = PARTS.arm[part]; me.sup[slot] = { ammo: ammo > 0 ? Math.min(ammo, P.ammo) : P.ammo, max: P.ammo, prev: old ? old.prev : me[slot], prevHp: old ? old.prevHp : Math.max(0, me.hp[slot] || 0), prevUp: old ? old.prevUp : (me.up || {})[slot], chg: 0 };
+  if (me.up) delete me.up[slot]; // the part underneath keeps its upgrades for when the shots run out
 }
 function supOnline(slot, part) {
   const P = PARTS.arm[part], S = supOf(slot); sfx('supon'); supFlash(P.col, 0.32); FX.shake = Math.max(FX.shake, 0.35);
-  banner('SUPER WEAPON ONLINE', `${P.name} on your ${slot === 'la' ? 'left' : 'right'} arm · ${S ? S.ammo : P.ammo} shots`, 2.2);
+  banner(P.fld ? 'SPECIAL WEAPON ONLINE' : 'SUPER WEAPON ONLINE', `${P.name} on your ${slot === 'la' ? 'left' : 'right'} arm · ${S ? S.ammo : P.ammo} shots`, 2.2);
 }
 // out of shots (or shot off): the super weapon falls away and the arm goes back to the part it replaced
 function supEject(side, lost) {
   const me = G.me, S = me && me.sup && me.sup[side]; if (!S || !isSup(me[side])) return;
   const id = me[side], P = PARTS.arm[id], a = G.fpArms[side];
   if (a && a.children.length && !lost) { const p = new THREE.Vector3(); a.getWorldPosition(p); const c = bake(weaponModel(id, 0x3e4146)); c.scale.setScalar(0.7); c.rotation.y = me.yaw; const sx = side === 'la' ? -1 : 1; debris(p.x, p.y, p.z, 0, 1, Math.cos(me.yaw) * sx * 5 + me.vx, 6, -Math.sin(me.yaw) * sx * 5 + me.vz, c); sparks(p.x, p.y, p.z, 24, 8, [1, 0.8, 0.3]); smoke(p.x, p.y, p.z, 5, 1, 0.25, 1.4); }
-  me[side] = S.prev || null; delete me.sup[side]; me.max = maxHp(me);
+  me[side] = S.prev || null; delete me.sup[side]; if (S.prevUp && !lost) (me.up = me.up || {})[side] = S.prevUp; me.max = maxHp(me);
   me.hp[side] = me[side] && !lost ? clamp(S.prevHp, me.max[side] * 0.35, me.max[side]) : 0;
   buildFpArms(); sendInfo(); sfx('supoff');
   if (!lost) banner(P.name.toUpperCase() + ' SPENT', me[side] ? 'Back to your ' + partName(side, me[side]) : 'That arm is empty: bolt on a part', 1.6);
@@ -697,7 +752,7 @@ function supEject(side, lost) {
 // going down for good (Waves) or scrapped (Versus): the super weapons come off and the host drops them with the shots left
 function supLoss() {
   const me = G.me, out = []; let n = 0; if (!me || !me.sup) return undefined;
-  for (const s of ['la', 'ra']) { const S = supOf(s); if (!S) continue; n++; if (S.ammo > 0) out.push([me[s], S.ammo]); me[s] = S.prev || null; delete me.sup[s]; me.max = maxHp(me); me.hp[s] = me[s] ? Math.min(Math.max(S.prevHp, 0), me.max[s]) : 0; }
+  for (const s of ['la', 'ra']) { const S = supOf(s); if (!S) continue; n++; if (S.ammo > 0) out.push([me[s], S.ammo]); me[s] = S.prev || null; delete me.sup[s]; if (S.prevUp) (me.up = me.up || {})[s] = S.prevUp; me.max = maxHp(me); me.hp[s] = me[s] ? Math.min(Math.max(S.prevHp, 0), me.max[s]) : 0; }
   if (n) { buildFpArms(); sendInfo(); }
   return out.length ? out : undefined;
 }
@@ -714,8 +769,25 @@ function fireSup(side, P, id) {
   if (P.kind === 'beam') {
     S.chg = G.t; sfx('supchg', 0.9); toHost({ t: 'snd', n: 'supchg', x: +me.x.toFixed(1), z: +me.z.toFixed(1) });
     setTimeout(() => { S.chg = 0; if (G.me !== me || me.down || me[side] !== id || !(me.hp[side] > 0) || me.sup[side] !== S) return; supBeam(side, P); supSpent(side, S); }, P.charge * 1000);
-  } else if (P.kind === 'lob') { supLob(side, P); supSpent(side, S); }
+  } else if (P.kind === 'lob' || P.kind === 'shock') { supLob(side, P); supSpent(side, S); }
   else if (P.kind === 'fist') { supFist(side, P); supSpent(side, S); }
+  else if (P.kind === 'gauss') { const mz = muzzle(side), a = G.fpArms[side]; flash(mz.x, mz.y, mz.z, 3.5, 0.08, P.col); sfx('scatter', 1); sfx('rail', 0.5); FX.shake = Math.max(FX.shake, 0.3); if (a) a.userData.kick = 1.4; G.me.vx += Math.sin(G.me.yaw) * 4; G.me.vz += Math.cos(G.me.yaw) * 4; fireHits(P, id, mz, R.cam.position.clone()); supSpent(side, S); }
+  else if (P.kind === 'harpoon') { supHarpoon(side, P); supSpent(side, S); }
+}
+// Harpoon Gun: a spear on a cable. An enemy is hit hard and reeled in (the Juggernaut is too heavy: you are reeled to it), a car or barrel is yanked over, a wall pulls you across
+function supHarpoon(side, P) {
+  const me = G.me, mz = muzzle(side), o = R.cam.position.clone(), d = camFwd(new THREE.Vector3()); RAY.set(o, d); RAY.far = P.range;
+  const r = RAY.intersectObjects(aimTargets(), true)[0], arm = G.fpArms[side]; if (arm) arm.userData.kick = 1.4; sfx('throw', 1); sfx('clank', 0.6); FX.shake = Math.max(FX.shake, 0.3); supFlash(P.col, 0.15);
+  const e = r ? r.point : o.clone().addScaledVector(d, P.range), a = [+mz.x.toFixed(1), +mz.y.toFixed(1), +mz.z.toFixed(1), +e.x.toFixed(1), +e.y.toFixed(1), +e.z.toFixed(1), P.col, 0.09];
+  tracer(a[0], a[1], a[2], a[3], a[4], a[5], P.col, 0.09, 0.5); tracer(a[0], a[1], a[2], a[3], a[4], a[5], 0xffffff, 0.03, 0.4); toHost({ t: 'tr', a }); if (!r) return;
+  sparks(e.x, e.y, e.z, 14, 8, [0.5, 0.8, 1]); flash(e.x, e.y, e.z, 3, 0.15, P.col);
+  const hi = hitInfo(r.object), E = typeof hi.e === 'number' ? G.ev.get(hi.e) : null, Q = hi.p !== undefined && typeof hi.p === 'number' ? G.pv.get(hi.p) : null;
+  const zip = () => { const dx = e.x - me.x, dy = e.y - me.y, dz = e.z - me.z, L = Math.hypot(dx, dy, dz) || 1, sp = Math.min(40, 14 + L * 0.7); me.vx = dx / L * sp; me.vz = dz / L * sp; me.vy = Math.max(7, dy / L * sp + 6); me.ground = false; me.zipT = 0.6; };
+  if (E) { const dx = me.x - E.x, dz = me.z - E.z, L = Math.hypot(dx, dz) || 1, f = E.s > 2 ? 0 : Math.min(P.pull, Math.max(0, L - 5) * 3.2); toHost({ t: 'hit', w: P.name, h: [[E.id, hi.zone || 'core', P.dmg]], kbs: f ? [[E.id, +(dx / L * f).toFixed(1), +(dz / L * f).toFixed(1)]] : [] }); hitMark(hi.zone === 'vent'); sfx('hit', 0.7); if (!f) zip(); return; }
+  if (typeof hi.e === 'string') { toHost({ t: 'hit', w: P.name, h: [[hi.e, hi.zone || 'core', P.dmg]] }); hitMark(false); return; }
+  if (Q && !Q.held && Q.type !== 'pillar' && PROPS[Q.type].grab) { const dx = me.x - Q.x, dz = me.z - Q.z, L = Math.hypot(dx, dz) || 1, f = Math.min(34, L * 1.3) * PROPS[Q.type].mass; toHost({ t: 'kick', id: Q.id, vx: dx / L * f, vy: 7, vz: dz / L * f }); toHost({ t: 'hit', w: P.name, h: [['p' + Q.id, 'prop', 12]] }); return; }
+  if (Q) toHost({ t: 'hit', w: P.name, h: [['p' + Q.id, 'prop', P.dmg]] });
+  zip();
 }
 // Juggernaut Cannon: one beam through every enemy, pilot (in versus) and prop in line until a wall stops it, and each is hurled back
 function supBeam(side, P) {
@@ -754,7 +826,7 @@ function supLob(side, P) {
   RAY.set(o, d); RAY.far = P.range; const r = RAY.intersectObjects(aimTargets(), true)[0];
   let tp; if (r) tp = r.point.clone(); else { const hl = Math.hypot(d.x, d.z) || 1, rg = P.range * (d.y > 0 ? Math.max(0.35, 1 - d.y) : 1); tp = new THREE.Vector3(o.x + d.x / hl * rg, 0, o.z + d.z / hl * rg); tp.y = groundAt(tp.x, tp.z, 60); }
   const dx = tp.x - mz.x, dy = tp.y - mz.y, dz = tp.z - mz.z, T = clamp(0.75 + Math.hypot(dx, dz) / 75, 0.8, 2.6), g = P.grav;
-  toHost({ t: 'mortar', x: +mz.x.toFixed(2), y: +mz.y.toFixed(2), z: +mz.z.toFixed(2), vx: +(dx / T).toFixed(2), vy: +((dy + 0.5 * g * T * T) / T).toFixed(2), vz: +(dz / T).toFixed(2) });
+  toHost({ t: P.kind === 'shock' ? 'shock' : 'mortar', x: +mz.x.toFixed(2), y: +mz.y.toFixed(2), z: +mz.z.toFixed(2), vx: +(dx / T).toFixed(2), vy: +((dy + 0.5 * g * T * T) / T).toFixed(2), vz: +(dz / T).toFixed(2) });
   flash(mz.x, mz.y, mz.z, 5, 0.18, P.col); smoke(mz.x, mz.y, mz.z, 8, 2, 0.35, 1.6); sfx('mortar', 1); FX.shake = Math.max(FX.shake, 0.45); supFlash(P.col, 0.2);
   const arm = G.fpArms[side]; if (arm) arm.userData.kick = 1.5;
   // a ring on the ground where it will land
@@ -770,6 +842,16 @@ function supFist(side, P) {
   const m0 = muzzle(side); for (let i = 0; i < 10; i++) emit(0, m0.x, m0.y, m0.z, -fx * rnd(6, 12) + rnd(-2, 2), rnd(-1, 2), -fz * rnd(6, 12) + rnd(-2, 2), 0.8, 0.5, 1, rnd(0.2, 0.4), 0);
   setTimeout(() => { if (G.me !== me || me.down) return; meleeHit(P.dmg, P.reach, P.name, P.kb, 1); const x = me.x + fx * 4, z = me.z + fz * 4; dust(x, z, 18, 3); flash(x, me.y + 2, z, 6, 0.25, P.col); sparks(x, me.y + 2.5, z, 24, 12, [0.8, 0.5, 1]); FX.shake = Math.max(FX.shake, 0.9); }, 170);
 }
+// field weapons: dark bodies with a band and a muzzle in their own color (the boss supers wear hazard stripes)
+function fieldModel(id, P, dk) {
+  const g = new THREE.Group(), gl = glow(P.col), hv = mat(0x2c3034, { metalness: 0.75, roughness: 0.35 });
+  g.add(box(0.95, 0.9, 1.7, hv, 0, 0, 0.1)); g.add(box(1.0, 0.2, 1.2, gl, 0, 0.5, 0.2));
+  if (id === 'gauss') { for (const sx of [-1, 1]) { g.add(box(0.16, 0.5, 2.6, dk, sx * 0.3, 0.05, -1.6)); g.add(box(0.06, 0.3, 2.4, gl, sx * 0.2, 0.05, -1.6)); } for (let i = 0; i < 3; i++) g.add(box(0.8, 0.7, 0.12, dk, 0, 0.05, -0.9 - i * 0.7)); g.userData.mz = -3; }
+  else if (id === 'harpoon') { const b = cyl(0.17, 0.17, 2.6, dk, 8); b.rotation.x = Math.PI / 2; b.position.set(0, 0.05, -1.6); g.add(b); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.8, 4), gl); sp.rotation.x = -Math.PI / 2; sp.position.set(0, 0.05, -3.2); g.add(sp); const rl = cyl(0.38, 0.38, 0.5, dk, 12); rl.rotation.z = Math.PI / 2; rl.position.set(0, -0.45, 0.4); g.add(rl); g.add(box(0.1, 0.1, 0.5, gl, 0, -0.45, 0.4)); g.userData.mz = -3.4; }
+  else { const t = cyl(0.42, 0.42, 1.5, dk, 12); t.rotation.x = Math.PI / 2; t.position.set(0, 0.1, -1.3); g.add(t); for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.06, 6, 16), gl); c.position.set(0, 0.1, -0.8 - i * 0.45); g.add(c); } const dr = cyl(0.4, 0.4, 0.8, hv, 8); dr.rotation.z = Math.PI / 2; dr.position.set(0, -0.45, 0.3); g.add(dr); g.userData.mz = -2.2; }
+  const h = halo(P.col, 1.6, 0.55); h.position.set(0, 0.1, g.userData.mz + 0.1); h.raycast = () => { }; g.add(h);
+  return g;
+}
 // what other pilots hear and see of a super weapon
 function supSnd(m) {
   if (m.n === 'supchg') { sfxAt('supchg', m.x, m.z, 0.9); const v = G.rv.get(m.from); if (v) flash(v.x, v.y + 4, v.z, 3, 0.45, PARTS.arm.jcannon.col); }
@@ -777,6 +859,7 @@ function supSnd(m) {
 }
 function supDropMsg(m) {
   const P = PARTS.arm[m.part]; if (!P) return;
+  if (P.fld) { banner('SPECIAL WEAPON DROPPED', `${P.name} ${m.where} · ${P.ammo} shots. Only found in the field`, 2.4); sfx('wave', 0.6); sfxAt('supon', m.x, m.z, 1); return; }
   banner('SUPER WEAPON DROPPED', `${P.name} ${m.where}. Follow the ${G.vs ? 'purple' : 'red'} beam · ${P.ammo} shots`, 2.8); sfx('wave', 0.9); sfxAt('supon', m.x, m.z, 1.2);
 }
 // another pilot's super weapon came off: it tumbles from their mech
@@ -796,6 +879,7 @@ function supUpdate(dt) {
     if (U.ch) { U.ch.visible = ch > 0; U.ch.scale.setScalar(0.5 + ch * 3.5); if (ch > 0) { a.position.x += rnd(-1, 1) * 0.02 * ch; a.position.y += rnd(-1, 1) * 0.02 * ch; } }
   }
   for (const K of G.kv.values()) if (isSup(K.part) && K.m.userData.beam) { const u = K.m.userData; u.beam.material.opacity = 0.16 + 0.08 * Math.sin(G.t * 4 + K.id); u.ring.scale.setScalar(1 + 0.12 * Math.sin(G.t * 5)); if (Math.random() < 0.3) { const c = new THREE.Color(PARTS.arm[K.part].col); emit(0, K.x + rnd(-1.2, 1.2), 0.5, K.z + rnd(-1.2, 1.2), 0, rnd(2, 5), 0, c.r, c.g, c.b, rnd(0.6, 1.2), -1); } }
+  for (const E of G.ev.values()) if (E.stunT > G.t && Math.random() < 0.35) sparks(E.x + rnd(-1, 1) * E.s, E.y + rnd(1.5, 4) * E.s, E.z + rnd(-1, 1) * E.s, 2, 4, [0.65, 0.95, 1]);
   if (G.supMk) for (let i = G.supMk.length - 1; i >= 0; i--) { const k = G.supMk[i]; k.t -= dt; k.m.material = glow((G.t * 8 | 0) % 2 ? 0xffffff : 0xffd21a); if (k.t <= 0) { R.scene.remove(k.m); G.supMk.splice(i, 1); } }
 }
 // the HUD readout for a super weapon: name, shots left and a pip per shot, red when it is nearly spent
