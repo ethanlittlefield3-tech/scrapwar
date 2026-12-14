@@ -81,10 +81,38 @@ function weaponModel(id, paint) {
     const pl = new THREE.Group(); pl.position.set(0, 0.1, -0.7); g.add(pl); g.userData.plate = pl;
     pl.add(box(1.9, 2.6, 0.16, pt, 0, 0, 0)); pl.add(box(2.0, 0.14, 0.24, dk, 0, 1.25, 0)); pl.add(box(2.0, 0.14, 0.24, dk, 0, -1.25, 0));
     pl.add(box(1.1, 0.28, 0.06, glow(P.col), 0, 0.55, -0.1)); for (const x of [-0.7, 0.7]) pl.add(box(0.12, 2.2, 0.08, mat(0x1a1a1a), x, -0.1, -0.1));
-  } else {
+  } else if (P.sup) return superModel(id, P, dk);
+  else {
     g.add(box(1.1, 1.0, 1.4, pt, 0, 0, -0.2));
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const t = cyl(0.14, 0.14, 0.1, glow(P.col), 8); t.rotation.x = Math.PI / 2; t.position.set(-0.32 + i * 0.32, -0.2 + j * 0.4, -0.92); g.add(t); }
   }
+  return g;
+}
+
+// super weapons: oversized, black and yellow hazard bands, glowing in their own color. They keep their colors whoever bolts them on
+function hazBands(g, w, h, z0, n, len) { const yl = mat(0xffc21a, { metalness: 0.3, roughness: 0.6 }), bk = mat(0x141414, { roughness: 0.7 }); for (let i = 0; i < n; i++) g.add(box(w, h, len / n, i % 2 ? bk : yl, 0, 0, z0 - (i + 0.5) * len / n)); }
+function superModel(id, P, dk) {
+  const g = new THREE.Group(), gl = glow(P.col), hv = mat(0x24262a, { metalness: 0.75, roughness: 0.35 });
+  if (id === 'jcannon') {
+    g.add(box(1.15, 1.15, 2.0, hv, 0, 0, 0.1)); hazBands(g, 1.2, 0.5, 0.9, 6, 1.8); g.add(box(1.25, 0.35, 0.5, gl, 0, 0.5, 0.75));
+    const b = cyl(0.34, 0.42, 3.4, dk, 12); b.rotation.x = Math.PI / 2; b.position.set(0, 0.05, -2.4); g.add(b);
+    for (let i = 0; i < 3; i++) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.08, 6, 16), gl); c.position.set(0, 0.05, -1.4 - i * 0.8); g.add(c); }
+    const mz = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.12, 6, 16), gl); mz.position.set(0, 0.05, -4.1); g.add(mz); g.add(box(0.36, 0.36, 0.1, glow(0xffffff), 0, 0.05, -4.05));
+    for (const sx of [-1, 1]) g.add(box(0.14, 0.14, 2.6, gl, sx * 0.48, -0.42, -1.7));
+  } else if (id === 'mortar') {
+    g.add(box(1.4, 1.0, 1.7, hv, 0, -0.1, 0)); hazBands(g, 1.45, 0.3, 0.85, 5, 1.7);
+    const t = cyl(0.5, 0.55, 2.5, dk, 12); t.rotation.x = Math.PI / 2 - 0.45; t.position.set(0, 0.55, -1.05); g.add(t);
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.11, 6, 16), gl); r.rotation.x = -0.45; r.position.set(0, 1.05, -2.15); g.add(r);
+    const dr = cyl(0.42, 0.42, 0.9, hv, 12); dr.rotation.z = Math.PI / 2; dr.position.set(0, -0.35, 0.55); g.add(dr);
+    for (let i = 0; i < 4; i++) { const sh = cyl(0.12, 0.12, 0.5, gl, 6); sh.rotation.x = Math.PI / 2; sh.position.set(-0.45 + i * 0.3, 0.55, 0.85); g.add(sh); }
+  } else {
+    g.add(box(1.05, 1.05, 1.9, hv, 0, 0, 0.1)); hazBands(g, 1.1, 0.35, 1.0, 6, 1.9);
+    for (const sx of [-1, 1]) { const n = cyl(0.2, 0.28, 0.5, dk, 8); n.rotation.x = Math.PI / 2; n.position.set(sx * 0.32, -0.15, 1.2); g.add(n); g.add(box(0.22, 0.22, 0.06, gl, sx * 0.32, -0.15, 1.46)); }
+    g.add(box(1.7, 1.45, 1.3, dk, 0, 0, -1.55)); g.add(box(1.76, 0.2, 1.36, mat(0xffc21a), 0, 0.5, -1.55));
+    for (let i = 0; i < 4; i++) g.add(box(0.34, 0.36, 0.34, hv, -0.6 + i * 0.4, 0.28, -2.3)); g.add(box(1.6, 0.12, 0.1, gl, 0, -0.05, -2.24));
+  }
+  const h = halo(P.col, 2.2, 0.6); h.position.set(0, 0.1, id === 'jcannon' ? -4.2 : id === 'mortar' ? -2.2 : -2.4); h.raycast = () => { }; g.add(h);
+  g.userData.mz = id === 'jcannon' ? -4.3 : id === 'mortar' ? -2.4 : -2.5;
   return g;
 }
 
@@ -190,8 +218,8 @@ function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.
 // first-person arm on the camera rig
 function fpArm(id, side, paint) {
   const g = new THREE.Group(); if (!id) return g;
-  const w = weaponModel(id, 0x3e4146); g.add(w); w.add(box(0.12, 0.72, 0.5, mat(paint), side === 'la' ? 0.36 : -0.36, 0, 0.2)); g.userData.plate = w.userData.plate;
-  g.scale.setScalar(0.8); g.position.set(side === 'la' ? -1.5 : 1.5, -1.3, -3.3); g.rotation.set(0.1, side === 'la' ? -0.1 : 0.1, 0);
+  const w = weaponModel(id, 0x3e4146), sup = PARTS.arm[id] && PARTS.arm[id].sup; g.add(w); w.add(box(0.12, 0.72, 0.5, mat(paint), side === 'la' ? 0.36 : -0.36, 0, 0.2)); g.userData.plate = w.userData.plate; g.userData.mz = w.userData.mz;
+  g.scale.setScalar(sup ? 0.68 : 0.8); g.position.set(side === 'la' ? (sup ? -1.75 : -1.5) : (sup ? 1.75 : 1.5), sup ? -1.45 : -1.3, -3.3); g.rotation.set(0.1, side === 'la' ? -0.1 : 0.1, 0);
   const pl = w.userData.plate, keep = pl ? new Set([pl]) : null; bake(w, keep); if (pl) bake(pl);
   g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.renderOrder = 2; } });
   return g;
@@ -201,13 +229,16 @@ function fpArm(id, side, paint) {
 function pickupModel(slot, part) {
   const g = new THREE.Group(), kind = SLOTKIND[slot] || slot, inner = new THREE.Group(); g.add(inner);
   let m;
-  if (kind === 'arm') { m = bake(weaponModel(part, 0x8a8f96)); m.scale.setScalar(0.8); }
+  const S = kind === 'arm' && isSup(part) ? PARTS.arm[part] : null, bc = S ? S.col : 0xffc21a;
+  if (kind === 'arm') { m = bake(weaponModel(part, 0x8a8f96)); m.scale.setScalar(S ? 0.75 : 0.8); }
   else if (kind === 'legs') { const T = buildMech({ legs: part, core: 'reactor', color: 0x8a8f96 }); m = T.legG; m.scale.setScalar(0.5); m.position.y = -0.6; }
   else { const T = buildMech({ legs: 'strider', core: part, color: 0x8a8f96 }); m = T.core; m.position.y = 0; m.scale.setScalar(0.55); }
   inner.add(m); inner.position.y = 1.4;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 14, 10, 1, true), new THREE.MeshBasicMaterial({ color: lin(0xffc21a), transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  beam.position.y = 7; g.add(beam);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 6, 24), glow(0xffc21a)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
+  // a super weapon's beacon reaches the sky like an airdrop's, in its own color
+  const bh = S ? 120 : 14, beam = new THREE.Mesh(new THREE.CylinderGeometry(S ? 0.7 : 0.28, S ? 1.1 : 0.5, bh, 10, 1, true), new THREE.MeshBasicMaterial({ color: lin(bc), transparent: true, opacity: S ? 0.2 : 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  beam.position.y = bh / 2; g.add(beam);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(S ? 1.8 : 1.2, S ? 0.12 : 0.07, 6, 24), glow(bc)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
+  if (S) { const h = halo(S.col, 5, 0.7); h.position.y = 1.4; g.add(h); g.userData.beam = beam; g.userData.ring = ring; }
   g.userData.inner = inner;
   return g;
 }

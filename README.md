@@ -39,6 +39,18 @@ New parts: the **Flamer** (a short cone that hits everything in front), the **Ar
 
 Each leg type handles differently: treads build speed slowly and coast, sprinters start and stop on a dime, hover skids drift. Settings has mouse speed, invert mouse Y and field of view.
 
+## Super weapons
+
+Bosses drop unique arm weapons you cannot pick in the garage. They run on their own shots instead of heat, and when the last shot is gone the weapon falls off and the arm goes back to the part it replaced. A super weapon pickup glows in its own color under a beam you can see across the map, shows on the radar, and lies there for two and a half minutes.
+
+| Super weapon | Dropped by | Shots | What it does |
+| --- | --- | --- | --- |
+| Juggernaut Cannon | The Juggernaut (first, third, fifth...) | 10 | Half-second charge, then a 210-damage beam that goes through every enemy and prop in line until a wall stops it, and knocks them back |
+| Siege Mortar | The Juggernaut (second, fourth...) | 12 | Lobs a shell onto whatever the crosshair is on (a ring marks the spot): 170 damage and a 12 m blast |
+| Titan Fist | A dethroned Titan (Versus Titan) | 8 | Rocket punch: lunges about 9 m and smashes everything in a wide arc for 240, sending them flying |
+
+The Titan cannot use super weapons. A pilot who is scrapped in Versus, or scrapped for good in Waves, drops the super weapon they carried with the shots it had left.
+
 ## The yard
 
 One big map: the gritty junkyard in the west and middle, and a clean district of light panels and teal strips through three gates in the east wall, with a plaza and two towers. Stacks of blocks there come down when you break the bottom ones or throw a car into them.
@@ -59,7 +71,8 @@ One big map: the gritty junkyard in the west and middle, and a clean district of
 | Shift | Leg boost: sprint (Strider), dash and ram (Sprinter), stomp (Tread Walker), jump jets (Hopper), boost (Hover Skids) |
 | E | Pick up a car, van, barrel, crate or wreck. You hold it in front of you as a shield |
 | Click or E | Throw what you hold. Right-click drops it |
-| Hold E | Bolt on a glowing part (it also fully repairs that limb), reboot a downed crewmate, or open an airdrop |
+| Hold E | Bolt on a glowing part, reboot a downed crewmate, or open an airdrop. The prompt names the part, the arm or slot it goes on, what it replaces, what it does and which stats go up or down; the new part comes fully repaired |
+| G | While bolting on an arm part: put it on the other arm |
 | Q | Overdrive when the meter is full: no heat, faster fire, half damage taken |
 | R | Emergency heat vent |
 | H / Tab | Horn / crew status |

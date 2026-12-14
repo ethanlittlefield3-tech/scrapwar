@@ -109,6 +109,25 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
 @keyframes fd{0%,85%{opacity:1}100%{opacity:0}}
 #prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:#000b;border:1px solid var(--hz);color:var(--ink);padding:6px 12px;border-radius:6px;font-size:15px;white-space:nowrap}
 #prompt kbd{font:inherit;color:var(--hz);font-weight:700}
+#prompt small{font-size:13px;color:#cfe}
+#prompt .sub{display:block;font-size:13px;line-height:1.45;color:#cfe}
+#prompt .sub i{font-style:normal;margin-right:8px}
+#prompt .up{color:var(--ok)}
+#prompt .dn{color:#ff6b5f}
+#prompt .tg{color:var(--hz);font-weight:700;letter-spacing:.06em}
+@media (max-width:720px){#prompt{white-space:normal;width:92vw;text-align:center}}
+#prompt.sup{border-color:var(--sc,#ff4a1a);box-shadow:0 0 18px var(--sc,#ff4a1a)}
+#supfx{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 62%,var(--sc,#ff4a1a) 0,#0000 62%)}
+#ammo{position:absolute;left:0;right:0;bottom:calc(clamp(118px,20vh,170px) + 8px);display:flex;justify-content:center;gap:min(26vw,240px);pointer-events:none}
+.am{background:#000b;border:1px solid var(--sc,#ff4a1a);border-radius:6px;padding:4px 10px;font-size:12px;color:#fff;text-align:center;min-width:150px;box-shadow:0 0 12px #0008}
+.am.off{visibility:hidden}
+.am b{display:block;font-family:"Russo One";font-size:13px;letter-spacing:.04em;color:var(--sc,#ff4a1a)}
+.am u{text-decoration:none;font-size:15px;font-weight:700}
+.am .pp{display:flex;gap:3px;justify-content:center;margin-top:3px}
+.am .pp i{width:8px;height:10px;border-radius:2px;background:var(--sc,#ff4a1a);box-shadow:0 0 6px var(--sc,#ff4a1a)}
+.am .pp i.e{background:#333;box-shadow:none}
+.am.low{border-color:var(--red)}
+.am.low u{color:var(--red);animation:flk .4s steps(2) infinite}
 #prog{height:5px;background:#333;margin-top:5px;border-radius:3px;overflow:hidden}
 #prog i{display:block;height:100%;width:0;background:var(--hz)}
 #banner{position:absolute;left:0;right:0;top:26%;text-align:center;font-family:"Russo One";font-size:clamp(28px,5vw,56px);color:var(--hz);text-shadow:0 4px 0 #5a2208,0 0 30px #000;opacity:0;transition:opacity .4s}
@@ -226,6 +245,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   <div id="steam"></div>
   <div id="vign"></div>
   <div id="od"></div>
+  <div id="supfx"></div>
   <svg id="frame" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true">
     <path d="M0 0H1000V36L900 30L640 14H360L100 30L0 36Z" fill="#14161a"/>
     <path d="M0 0L120 0L36 600H0Z" fill="#191b1f"/><path d="M1000 0L880 0L964 600H1000Z" fill="#191b1f"/>
@@ -237,6 +257,7 @@ input[type=text]:focus,button:focus-visible{outline:3px solid var(--cy);outline-
   <div id="top"><div class="w" id="wv">WAVE 1</div><div class="s" id="ws"></div></div>
   <div id="feed"></div>
   <div id="help"><kbd>Mouse</kbd> aim · <kbd>L/R click</kbd> fire arms · <kbd>WASD</kbd> move<br><kbd>E</kbd> grab/throw/bolt-on · <kbd>Shift</kbd> boost · <kbd>Q</kbd> overdrive<br><kbd>V</kbd> bash · <kbd>F</kbd> fullscreen · <kbd>R</kbd> vent · <kbd>Space</kbd> jump · <kbd>H</kbd> horn · <kbd>Tab</kbd> crew</div>
+  <div id="ammo"><div class="am off" id="amL"></div><div class="am off" id="amR"></div></div>
   <div id="prompt" class="hide"><span id="ptx"></span><div id="prog"><i id="pbar"></i></div></div>
   <div id="banner"></div>
   <div id="dash">
