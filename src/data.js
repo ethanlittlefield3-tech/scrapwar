@@ -85,11 +85,13 @@ const EREST = { autocannon: 0.55, scatter: 1.9, rockets: 2.8, rail: 4.2 };
 const WAVE = { cnt0: 4, cntW: 1.2, cntP: 0.5, hpW: 0.06, hpP: 0.12, bossP: 1.1, dmg0: 0.65, dmgW: 0.05, cap0: 4, capP: 2, capLate: 2 };
 
 const PROPS = {
-  car: { hp: 130, r: 2.0, mass: 2, grab: true, boom: 7, bdmg: 55, h: 1.5 },
-  van: { hp: 170, r: 2.4, mass: 2.6, grab: true, boom: 7.5, bdmg: 60, h: 2.2 },
-  barrel: { hp: 22, r: 0.8, mass: 0.6, grab: true, boom: 6.5, bdmg: 75, h: 1.3 },
+  car: { hp: 130, r: 2.0, mass: 2, grab: true, boom: 7, bdmg: 55, h: 1.5, burn: 1, fire: 3 },
+  van: { hp: 170, r: 2.4, mass: 2.6, grab: true, boom: 7.5, bdmg: 60, h: 2.2, burn: 1, fire: 3.5 },
+  barrel: { hp: 22, r: 0.8, mass: 0.6, grab: true, boom: 6.5, bdmg: 75, h: 1.3, fire: 3.5 },
   crate: { hp: 45, r: 1.1, mass: 0.9, grab: true, boom: 0, h: 1.6 },
-  wreck: { hp: 70, r: 1.8, mass: 2.2, grab: true, boom: 5, bdmg: 35, h: 1.8 },
+  wreck: { hp: 70, r: 1.8, mass: 2.2, grab: true, boom: 5, bdmg: 35, h: 1.8, burn: 1, fire: 2.5 },
+  // gas tank: shot hard it vents and rockets off, then blows up big and leaves a wide fire
+  tank: { hp: 50, r: 0.9, mass: 1.2, grab: true, boom: 9, bdmg: 85, h: 2.3, fire: 5, vent: 1 },
   pillar: { hp: 220, r: 1.5, mass: 9, grab: false, boom: 0, h: 9 },
   block: { hp: 110, r: 1.4, mass: 3, grab: false, boom: 0, h: 2.8 },
   drop: { hp: 260, r: 1.6, mass: 6, grab: false, boom: 0, h: 2.2 },

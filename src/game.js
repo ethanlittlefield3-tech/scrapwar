@@ -301,6 +301,7 @@ function findInteract() {
   for (const K of G.kv.values()) { const d = Math.hypot(K.x - me.x, K.z - me.z); if (d < bd) { bd = d; best = { kind: 'scav', id: K.id, slot: K.slot, part: K.part, ammo: K.ammo, no: isSup(K.part) && G.titanMode && G.titan === NET.myId ? 'The Titan cannot use super weapons' : '' }; } }
   if (best) return best;
   if (me.held) return { kind: 'throw' };
+  const cn = consoleNear(me); if (cn) return cn;
   const reach = 3.2 * PARTS.core[me.core].grab; bd = 99;
   for (const P of G.pv.values()) {
     if (P.held || !PROPS[P.type].grab) continue;
@@ -320,7 +321,7 @@ function updateInteract(dt) {
     else {
       h.t += dt; $('pbar').style.width = Math.min(100, h.t / h.need * 100) + '%';
       if (h.kind === 'scav') { FX.shake = Math.max(FX.shake, 0.12); if ((h.c = (h.c || 0) - dt) <= 0) { h.c = 0.28; sfx('clank', 0.7); const m = muzzle('la'); sparks(m.x, m.y - 0.5, m.z, 6, 5); } }
-      if (h.t >= h.need) { if (h.kind === 'scav') toHost({ t: 'scav', id: h.id, slot: h.slot }); else if (h.kind === 'open') toHost({ t: 'open', id: h.id }); else toHost({ t: 'rev', id: h.id }); G.hold = null; }
+      if (h.t >= h.need) { if (h.kind === 'scav') toHost({ t: 'scav', id: h.id, slot: h.slot }); else if (h.kind === 'open') toHost({ t: 'open', id: h.id }); else if (h.kind === 'hz') consoleUse(h); else toHost({ t: 'rev', id: h.id }); G.hold = null; }
     }
   }
   if (!it) { if (!G.locked && !PAD.act) { pr.classList.remove('hide'); const t = 'Click the screen to aim with the mouse'; if ($('ptx')._h !== t) { $('ptx').innerHTML = t; $('ptx')._h = t; } $('prog').style.display = 'none'; } else pr.classList.add('hide'); return; }
@@ -330,6 +331,7 @@ function updateInteract(dt) {
   if (it.kind === 'scav') txt = scavText(it).replace(/<kbd>E<\/kbd>/g, keyGlyph('use')).replace(/<kbd>G<\/kbd>/g, keyGlyph('swap'));
   if (it.kind === 'scav' && isSup(it.part)) pr.style.setProperty('--sc', supCss(it.part));
   if (it.kind === 'open') txt = `Hold ${keyGlyph('use')} to crack open the airdrop <small>(rare parts and a repair kit)</small>`;
+  if (it.kind === 'hz') txt = consoleText(it);
   if (it.kind === 'throw') txt = `${keyGlyph('click')} or ${keyGlyph('use')} to throw · ${keyGlyph('drop')} to drop`;
   if (it.kind === 'grab') txt = `${keyGlyph('use')} to pick up the ${it.type} as a shield`;
   if ($('ptx')._h !== txt) { $('ptx').innerHTML = txt; $('ptx')._h = txt; }
@@ -341,6 +343,7 @@ function interactPress() {
   if (it.kind === 'rev') G.hold = { kind: 'rev', id: it.id, t: 0, need: 2.4 * fast };
   else if (it.kind === 'scav' && !it.no) G.hold = { kind: 'scav', id: it.id, slot: it.slot2, t: 0, need: 1.8 * fast };
   else if (it.kind === 'open') G.hold = { kind: 'open', id: it.id, t: 0, need: 1.6 };
+  else if (it.kind === 'hz') { if (it.ready) G.hold = { kind: 'hz', id: it.id, t: 0, need: 0.7 }; }
   else if (it.kind === 'throw') throwHeld();
   else if (it.kind === 'grab') { me.held = it.id; toHost({ t: 'grab', id: it.id }); sfx('grab'); FX.shake = 0.3; }
 }

@@ -58,6 +58,10 @@ One big map: the gritty junkyard in the west and middle, and a clean district of
 - **Compactor** (west): red beacons and an alarm, then the press slams. Anything under it is crushed. Lure enemies in.
 - **Magnet crane** (west): picks up cars and wrecks and drops them on enemies (or on rival pilots in Versus). Shoot the magnet to drop its load early. It drags nearby mechs toward it when it comes down.
 - **Molten pit** (south): burns anything standing in it and melts anything thrown in. Knock enemies into it.
+- **Hazard consoles**: a striped console stands by each hazard, its screen lit in the hazard's color. Hold E at it to set the hazard off now: **SLAM** brings the press down in a second and a half, **DROP** sends the crane at full speed to where you aim (onto the enemy or rival nearest that spot) and slams its load down, grabbing the nearest metal first if it holds nothing, and **ERUPT** sprays slag over the rim for a few seconds, burning everything within about 5 m of the pit and leaving fire on both sides. The kill is yours. The bar on the screen fills as it recharges (SLAM 40 s, DROP 30 s, ERUPT 45 s), and the lamp blinks when it is ready. Works in Versus too.
+- **Fuel depots**: red gas tanks packed with barrels around the yard. Shoot a tank and it vents and rockets away from you, then blows up big wherever it hits. Barrels, tanks and wrecks leave a fire puddle when they blow. The fire burns legs, and cooks off any barrel or tank in it, so one shot can set off a whole depot.
+- **Burning wrecks**: a car, van or wreck that has taken a beating catches fire. It burns for about 3 seconds and then explodes, so throw it while it burns.
+- **Jump pads**: four teal rings with arrows. Two by the central deck throw you up onto it, two throw you onto the container tops in the middle of the yard.
 - **Airdrops**: every 2 or 3 waves mid-fight, and every 3 minutes in Versus, a crate falls under a beam of light. Hold E by it, or break it, for 2 or 3 rare parts and a repair kit for everyone nearby (only the opener in Versus).
 
 ## Controls
@@ -106,7 +110,7 @@ In menus the d-pad or left stick moves the highlight, A picks, B goes back (out 
 - Shoot arms off enemies to disarm them. A mech with no arms charges at you and blows itself up.
 - Lancers paint you with a red laser before they fire. Get behind something, or hold up a car.
 - Bruisers and the Juggernaut walk to a nearby car, carry it in front of them as a shield while they close in, then throw it.
-- Enemies route through the district gates, climb the deck by its ramps, and keep out of the molten pit and the compactor on their own: knock or throw them in.
+- Enemies route through the district gates, climb the deck by its ramps, and keep out of the molten pit and the compactor on their own: knock or throw them in, or stand by the rim and work the console as they close in. They walk straight through fire.
 - Enemies only shoot what they can see. Breaking line of sight stops the fire, and a Lancer's charged shot hits whatever you ducked behind.
 - Overheating locks your weapons and fogs the glass. Watch the heat bar.
 
