@@ -70,7 +70,7 @@ function padPause(on) {
 }
 const TRIG_ON = 0.35, TRIG_OFF = 0.25;
 function padGame(gp, b, dn, dt) {
-  const me = G.me; if (!me) return;
+  const me = G.me; if (!me) return kingPad(gp, b, dn, dt); // no mech: the King's pad (king.js)
   // left stick: walk. A gentle 1.2 curve keeps a light push at a walk and full tilt at the legs' top speed
   const [lx, ly] = stick(gp.axes[0] || 0, gp.axes[1] || 0, 0.15, 1.2); G.padF = -ly; G.padS = lx;
   // right stick: aim. Square curve, no smoothing; past 92% for a moment it speeds up so a full turn stays quick

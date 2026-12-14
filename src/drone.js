@@ -16,12 +16,12 @@ const rdLive = d => d && d.hp > 0;
 function rdHostStep(dt) {
   if (G.vs || H.over) return; const D = rdMap(); H.rdT = (H.rdT || 0) + dt;
   // a new drone: scrapped for good, in a crew of two or more, with someone still standing. It launches a few seconds later above the wreck
-  if (H.pl.size > 1 && [...H.pl.values()].some(q => !q.down)) for (const p of H.pl.values()) if (p.down === 2 && !D.has(p.id)) D.set(p.id, { id: p.id, x: p.x, y: p.y + 5, z: p.z, yaw: p.yaw || 0, pitch: 0, hp: 0, rb: RD.SPAWN, beam: 0, on: 0, chg: 1, idle: 9, empty: false, fixT: 0, revId: 0, rev: 0, mkT: 0 });
+  if (H.pl.size > 1 && [...H.pl.values()].some(q => !q.down)) for (const p of H.pl.values()) if (p.down === 2 && !p.king && !D.has(p.id)) D.set(p.id, { id: p.id, x: p.x, y: p.y + 5, z: p.z, yaw: p.yaw || 0, pitch: 0, hp: 0, rb: RD.SPAWN, beam: 0, on: 0, chg: 1, idle: 9, empty: false, fixT: 0, revId: 0, rev: 0, mkT: 0 });
   for (const d of [...D.values()]) {
     const p = H.pl.get(d.id); if (!p || p.down !== 2) { D.delete(d.id); continue; }
     if (!rdLive(d)) { d.rb -= dt; d.on = 0; if (d.rb <= 0) rdLaunch(d, p); continue; }
     let T = d.beam ? H.pl.get(d.beam) : null;
-    if (T && (T.down === 2 || T.id === d.id || Math.hypot(T.x - d.x, T.y + 2.5 - d.y, T.z - d.z) > RD.RANGE + 2)) T = null;
+    if (T && (T.down === 2 || T.king || hackIs(T.id) || T.id === d.id || Math.hypot(T.x - d.x, T.y + 2.5 - d.y, T.z - d.z) > RD.RANGE + 2)) T = null;
     if (T && !d.empty) {
       if (d.on !== T.id) { d.fixT = 0; } d.on = T.id; d.idle = 0; d.chg -= dt * RD.DRAIN; if (d.chg <= 0) { d.chg = 0; d.empty = true; }
       if (T.down === 1) { if (d.revId !== T.id) { d.revId = T.id; d.rev = 0; } d.rev += dt; if (d.rev >= RD.REV) { d.rev = 0; d.revId = 0; hostMsg(d.id, { t: 'rev', id: T.id }); stat(d.id).drev = (stat(d.id).drev || 0) + 1; } }
@@ -60,7 +60,7 @@ function rdProj(J) {
 function rdDmg(E, dmg, by) { return E.rdMk > (H.rdT || 0) && H.pl.has(by) ? dmg * RD.MARKK : dmg; }
 // from a drone's client: where it is and what its beam is on ('ds'), or a mark ('dmk'). Checked like everything a peer sends
 function rdMsg(from, m) {
-  const d = H.dr && H.dr.get(from), p = H.pl.get(from); if (!rdLive(d) || !p || p.down !== 2 || G.vs) return;
+  const d = H.dr && H.dr.get(from), p = H.pl.get(from); if (!rdLive(d) || !p || p.down !== 2 || p.king || G.vs) return;
   if (m.t === 'ds') {
     const s = m.s; if (!Array.isArray(s) || s.length < 5 || !s.slice(0, 5).every(Number.isFinite)) return;
     let x = clamp(s[0], -ARENA + 1, ARENA - 1), y = clamp(s[1], 0.3, RD.CEIL), z = clamp(s[2], -ARENA + 1, ARENA - 1); const dd = Math.hypot(x - d.x, y - d.y, z - d.z);

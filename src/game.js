@@ -387,7 +387,7 @@ function vent() { const me = G.me; if (me.ventT > G.t || me.heat < 5) return; me
 function onClient(m) {
   const me = G.me;
   switch (m.t) {
-    case 'lobby': G.roster = m.players; G.lobbyTms = m.tms; G.lobbyMode = m.mode; G.lobbyOpts = m.opts; G.lobbyCd = m.cd | 0; renderLobby(); break;
+    case 'lobby': G.roster = m.players; G.lobbyTms = m.tms; G.lobbyKg = m.kg; G.lobbyMode = m.mode; G.lobbyOpts = m.opts; G.lobbyCd = m.cd | 0; renderLobby(); break;
     case 'chat': case 'mk': commsMsg(m); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
@@ -421,6 +421,7 @@ function onClient(m) {
     case 'tolobby': if (!NET.host) backToLobby(); break;
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': vsScore(m); break;
+    case 'kgfx': case 'kgno': kingMsg(m); break; // Junk King (king.js)
     case 'kd': case 'sd': case 'zone': vsMsg(m); break; // the scrapped-by card, sudden death, the core moving (versus.js)
     case 'dfx': case 'dmk': rdClient(m); break; // a repair beam on you, a drone's mark (drone.js)
     case 'dfs': case 'dfn': case 'dff': dftClient(m); break; // the salvage draft (draft.js)
@@ -534,6 +535,7 @@ function applySnap(m) {
   if (!NET.host) vsZoneSnap(m.vz);
   rdApply(m); // the repair drones (drone.js)
   hackApplySnap(m);
+  if (G.kingMode) kingSnapIn(m.kg); // the King's budget and cooldowns (king.js)
   if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; G.wev = m.w[4] || null; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }
