@@ -1,6 +1,6 @@
 # SCRAPWAR
 
-A first-person co-op mech shooter for up to six friends. You pilot a junkyard mech from its cockpit, hold out against endless, ever harder waves of enemy mechs and bosses, rip parts off the wrecks to bolt onto your own machine, and pick up cars to hide behind or hurl.
+A first-person co-op mech shooter for up to six friends. You pilot a junkyard mech from its cockpit, hold out against endless, ever harder waves of enemy mechs and bosses, rip upgrades and rare weapons off the wrecks to bolt onto your own machine, and pick up cars to hide behind or hurl.
 
 **Play:** https://ethanlittlefield3-tech.github.io/scrapwar/
 
@@ -24,8 +24,8 @@ The host's browser runs the match, so pick the person with the best connection. 
   - **The enemies**: Scrappers rush in and blow up when their arms are gone, Gunners strafe and fire, Bruisers carry cars as shields and hurl them, Lancers paint you with a red laser before their rail shot. From wave 4 **Drone swarms** of 3 to 6 small flyers orbit you, zap, and dive in to peck after a beep and a flashing eye: splash, scatter and flame shred them. From wave 6 **Mortar Walkers** hang back and lob shells from the tube on their back: a red circle on the ground shows where each lands, about two seconds ahead, so keep moving.
   - **Elites** show up from wave 6, more every wave, each with a glowing ring at its feet, a halo and a name tag in its color, and a sound as it drops in. **Armored** (steel blue): plates take 55% off every hit except on the bare, framed vent. **Berserker** (red): faster, spiked, rears back and roars, then lunges and knocks you back. **Shielded** (blue): a frontal energy shield soaks everything from the front until it breaks (it comes back at half after 9 s), so flank it or break it; flamers, arcs and hammers are blocked from the front too. **Volatile** (amber): blows up a beat after it dies, with a blinking ring around the blast, and takes its friends with it. **Repairer** (green): a cross on its back and a green circle around it; it mends every enemy inside, and hurt enemies fall back to it. Past wave 16 an elite can carry two.
   - **Late waves get meaner, not just longer**: the count grows slower after wave 9 while enemy damage keeps climbing, and from wave 5 a growing share of enemies swing wide and come at the crew from the sides, single out a pilot who is hurt or cut off from the crew, close in on a pilot low on armor, and fire a little faster and straighter (all capped by wave 16).
-  - **Wave events**, announced with a banner: **Blackout** (the lamps die and the sky goes black: watch for visors), **Scrap Rain** (parts fall near the crew all wave, and kills drop more), **Elite Pack** (fewer enemies, every one elite), **Drone Swarm** (three extra swarms), and on every tenth wave a Juggernaut variant: the **Warlord** (with a shielded escort) or **Twin Juggernauts**.
-- **Versus Scrapyard**: the host switches the mode in the lobby. Free-for-all, a 20-minute match (or 10 or 30, the host's pick), most scraps wins (ties are a draw), and every kill drops one of the victim's parts.
+  - **Wave events**, announced with a banner: **Blackout** (the lamps die and the sky goes black: watch for visors), **Scrap Rain** (scrap falls near the crew all wave, and kills drop more), **Elite Pack** (fewer enemies, every one elite), **Drone Swarm** (three extra swarms), and on every tenth wave a Juggernaut variant: the **Warlord** (with a shielded escort) or **Twin Juggernauts**.
+- **Versus Scrapyard**: the host switches the mode in the lobby. Free-for-all, a 20-minute match (or 10 or 30, the host's pick), most scraps wins (ties are a draw), and every kill drops an upgrade kit for the victim's best part (plus any special or super weapon they carried, with the shots left).
 - **Versus Titan**: one pilot is a giant Titan with five times the armor. Scrap the Titan for 3 points and you become it.
 
 ## Learning to play
@@ -59,6 +59,34 @@ New parts: the **Flamer** (a short cone that hits everything in front), the **Ar
 
 Each leg type handles differently: treads build speed slowly and coast, sprinters start and stop on a dime, hover skids drift. Settings has mouse speed, invert mouse Y and field of view.
 
+## Scavenging: upgrades, mods and field weapons
+
+The garage already lets you pick any part, so the scrap in the yard gives you what the garage can't: upgrades to the parts you carry, rare elite parts and limited-shot special weapons. Hold E on a glowing drop to take it; the prompt says exactly what you get, which part it goes on (G picks the other arm) and which stats move, or why it can't go on.
+
+| Drop | Looks like | What it does |
+| --- | --- | --- |
+| **Mk kit** | A crate with cyan chevrons | Raises one part a Mk: Mk II, then Mk III (the cap). Per Mk: arms +15% damage, 5% faster fire, 12% less heat, +12% armor; legs +5% speed and jump, +15% armor; core +15% armor, +10% heat sink, +12% cooling. It goes on the arm with the lower Mk unless you press G |
+| **Mod kit** | A canister with green rings | One effect on one part, 2 mods per part at most. Weapon mods: Extra Pellets (Scatter, +3 pellets), Twin-Feed (Autocannon, 35% faster), Splash+ (Rockets, +50% blast, +10% dmg), Charge Capacitor (Rail, +35% dmg, pierces 5 deep), Fork Coil (Arc, jumps to 2 more), Napalm Mix (Flamer), Heavy Head (Hammer), Fast Reel (Grapple), Brace Struts (Shield, blocks 92%). Any heating weapon: Coolant (-35% heat). Any part: Reinforced Plating (+25% armor). Legs: Servo Boost. Core: Overdrive Cell (Overdrive charges 50% faster), Heat Sink |
+| **Salvage** | A crate with a green cross | Patches every limb 30% |
+| **Elite part** | A part under a tall beam in its Mk color | A whole part that comes Mk II with a mod built in. Elites drop them 4 times in 10, the Juggernaut and every airdrop drop one |
+| **Special weapon** | A weapon under a beacon in its own color | A limited-shot arm weapon found only in the field (below) |
+
+Plain part swaps are rare now: a drop is a whole stock part only 1 time in 7 for a shot-off arm and 1 in 10 for a kill. The mod kits that drop are ones someone in the crew can use (a Scatter drops Extra Pellets when somebody has a Scatter). Between waves the scrap near the crew is Mk kits, mod kits and salvage.
+
+Upgrades stay with you between waves. They go when that limb is shot off, when you bolt a different part into that slot, or when your mech goes down (Versus: when you are scrapped). A Mk kit or mod also fully repairs the part it goes on. Your cockpit arm shows a glowing band per Mk (cyan Mk II, orange Mk III) and a green stud per mod; other pilots see the same bands on your shoulders, hips and chest, and your Mk on your name tag. The HUD shows the weapon as "Autocannon Mk III ●●" and the legs and core the same way in the limb readout.
+
+Your client applies its own upgrades and tells the host, which checks them: an unknown tier counts as stock, mods have to fit the part and there are at most 2, and a kit that doesn't fit the part you carry stays on the ground. Rockets fly with the host's checked copy of your upgrades.
+
+### Special weapons (field only)
+
+They work like the super weapons below: their own shots instead of heat, an ammo readout, and when the last shot is gone the weapon falls off and the arm goes back to the part it replaced, upgrades and all. They come from airdrops (one in every crate), now and then from an elite (12%) or a big enemy (3%), rarely from anything else, at most two lying around and two from kills a wave.
+
+| Special weapon | Shots | What it does |
+| --- | --- | --- |
+| Gauss Shotgun | 10 | 8 magnetic slugs × 18 damage that punch through one mech and shove what they hit |
+| Harpoon Gun | 8 | Spears a target for 70 and reels it in: enemies are pulled toward you, cars and barrels yanked over; the Juggernaut is too heavy, so you are reeled to it, and a wall pulls you across |
+| Shock Launcher | 6 | Lobs a grenade onto the crosshair: a 9 m blast that stops every enemy in it dead for 2.5 s (the Juggernaut for half that) and fizzles a charging rail shot |
+
 ## Super weapons
 
 Bosses drop unique arm weapons you cannot pick in the garage. They run on their own shots instead of heat, and when the last shot is gone the weapon falls off and the arm goes back to the part it replaced. A super weapon pickup glows in its own color under a beam you can see across the map, shows on the radar, and lies there for two and a half minutes.
@@ -86,7 +114,7 @@ One big map: the gritty junkyard in the west and middle, and a clean district of
 - **North gate**: the north gate in the district wall has a striped door and a console on each side. Hold E at either to slide it shut (enemies then go round by the middle and south gates) or open again. The lamp on the gate is green when it is open.
 - **Wall marks**: shots leave bullet holes on walls and blasts scorch them. The marks go with the piece they are on.
 - **Jump pads**: four teal rings with arrows. Two by the central deck throw you up onto it, two throw you onto the container tops in the middle of the yard.
-- **Airdrops**: every 2 or 3 waves mid-fight, and every 3 minutes in Versus, a crate falls under a beam of light. Hold E by it, or break it, for 2 or 3 rare parts and a repair kit for everyone nearby (only the opener in Versus).
+- **Airdrops**: every 2 or 3 waves mid-fight, and every 3 minutes in Versus, a crate falls under a beam of light. Hold E by it, or break it, for a special weapon, an elite part, sometimes a Mk kit, and a repair kit for everyone nearby (only the opener in Versus).
 
 Each match picks its weather from the match seed, so everyone in the room sees the same sky: **dusk** (the usual look), **night** (moonlit, the lamps and every glow matter), **dust storm** (thick fog and wind, grit streaking across the glass; enemy visors and vents still show through it) or **overcast morning**. Add `?tod=dusk`, `night`, `storm` or `morning` to the host's address to choose one.
 
@@ -101,8 +129,8 @@ Each match picks its weather from the match seed, so everyone in the room sees t
 | Shift | Leg boost: sprint (Strider), dash and ram (Sprinter), stomp (Tread Walker), jump jets (Hopper), boost (Hover Skids) |
 | E | Pick up a car, van, barrel, crate or wreck. You hold it in front of you as a shield |
 | Click or E | Throw what you hold. Right-click drops it |
-| Hold E | Bolt on a glowing part, reboot a downed crewmate, or open an airdrop. The prompt names the part, the arm or slot it goes on, what it replaces, what it does and which stats go up or down; the new part comes fully repaired |
-| G | While bolting on an arm part: put it on the other arm |
+| Hold E | Bolt on a glowing part or kit, reboot a downed crewmate, or open an airdrop. The prompt names what it is, the arm or slot it goes on, what you get (Mk II: +15% dmg...; a mod's effect; a weapon's shots) and which stats go up or down, or why it can't go on; the part comes fully repaired |
+| G | While bolting on an arm part or kit: put it on the other arm |
 | Q | Overdrive when the meter is full: no heat, faster fire, half damage taken |
 | R | Emergency heat vent |
 | H / Tab | Horn / crew status |
@@ -136,6 +164,7 @@ In menus the d-pad or left stick moves the highlight, A picks, B goes back (out 
 ## Tips
 
 - Shoot the glowing orange chest vent for triple damage.
+- Mk kits are worth more on the arm you fire most. Keep that limb out of fire: shot off, it loses its upgrades.
 - Shoot arms off enemies to disarm them. A mech with no arms charges at you and blows itself up.
 - Lancers paint you with a red laser before they fire. Get behind something, or hold up a car.
 - Bruisers and the Juggernaut walk to a nearby car, carry it in front of them as a shield while they close in, then throw it.

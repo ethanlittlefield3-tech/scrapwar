@@ -132,7 +132,7 @@ function weaponModel(id, paint) {
     const pl = new THREE.Group(); pl.position.set(0, 0.1, -0.7); g.add(pl); g.userData.plate = pl;
     pl.add(box(1.9, 2.6, 0.16, pt, 0, 0, 0)); pl.add(box(2.0, 0.14, 0.24, dk, 0, 1.25, 0)); pl.add(box(2.0, 0.14, 0.24, dk, 0, -1.25, 0));
     pl.add(box(1.1, 0.28, 0.06, glow(P.col), 0, 0.55, -0.1)); for (const x of [-0.7, 0.7]) pl.add(box(0.12, 2.2, 0.08, mat(0x1a1a1a), x, -0.1, -0.1));
-  } else if (P.sup) return superModel(id, P, dk);
+  } else if (P.sup) return P.fld ? fieldModel(id, P, dk) : superModel(id, P, dk);
   else {
     g.add(box(1.1, 1.0, 1.4, pt, 0, 0, -0.2));
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const t = cyl(0.14, 0.14, 0.1, glow(P.col), 8); t.rotation.x = Math.PI / 2; t.position.set(-0.32 + i * 0.32, -0.2 + j * 0.4, -0.92); g.add(t); }
@@ -539,20 +539,29 @@ function fpArm(id, side, paint) {
   return g;
 }
 
-// pickup model: part floating with a light beam
-function pickupModel(slot, part) {
-  const g = new THREE.Group(), kind = SLOTKIND[slot] || slot, inner = new THREE.Group(); g.add(inner);
+// pickup model: part floating with a light beam. ex (field drops): kit 'mk' a crate with a chevron per Mk in the tier color, 'mod' a green canister, 'fix' salvage with a green cross;
+// mk on a whole part: an elite part, its ring and beam in the tier color. Field weapons get a shorter beacon than the boss supers
+function pickupModel(slot, part, ex) {
+  const g = new THREE.Group(), kind = SLOTKIND[slot] || slot, inner = new THREE.Group(); g.add(inner); ex = ex || {};
   let m;
-  const S = kind === 'arm' && isSup(part) ? PARTS.arm[part] : null, bc = S ? S.col : 0xffc21a;
-  if (kind === 'arm') { m = bake(weaponModel(part, 0x8a8f96)); m.scale.setScalar(S ? 0.75 : 0.8); }
+  const S = kind === 'arm' && isSup(part) ? PARTS.arm[part] : null, F = S && S.fld, bc = S ? S.col : ex.kit === 'mk' ? TIERS[1].col : ex.kit ? MODCOL : ex.mk ? TIERS[clamp(ex.mk, 1, MAXTIER)].col : 0xffc21a;
+  if (ex.kit) {
+    m = new THREE.Group(); const dk = mat(0x2a2c30, { metalness: 0.7, roughness: 0.4 });
+    if (ex.kit === 'mod') { const c = cyl(0.45, 0.45, 1.1, mat(0x8a8f96, { metalness: 0.6, roughness: 0.4 }), 10); m.add(c); for (const y of [-0.3, 0.3]) { const r = cyl(0.5, 0.5, 0.1, glow(MODCOL), 10); r.position.y = y; m.add(r); } m.add(box(0.3, 0.2, 0.3, dk, 0, 0.62, 0)); }
+    else { m.add(box(1.2, 0.8, 0.9, mat(ex.kit === 'fix' ? 0x6a5a40 : 0x3e4146, { metalness: 0.5, roughness: 0.6 }), 0, 0, 0)); m.add(box(1.26, 0.12, 0.96, dk, 0, 0.25, 0));
+      if (ex.kit === 'fix') { m.add(box(0.6, 0.16, 0.05, glow(MODCOL), 0, 0, -0.47)); m.add(box(0.16, 0.6, 0.05, glow(MODCOL), 0, 0, -0.47)); }
+      else for (const z of [-0.47, 0.47]) for (const sx of [-1, 1]) { const c = box(0.42, 0.1, 0.05, glow(bc), sx * 0.15, 0.02, z); c.rotation.z = sx * 0.6; m.add(c); } }
+    m = bake(m); m.scale.setScalar(0.9);
+  }
+  else if (kind === 'arm') { m = bake(weaponModel(part, 0x8a8f96)); m.scale.setScalar(S ? 0.75 : 0.8); }
   else if (kind === 'legs') { const T = buildMech({ legs: part, core: 'reactor', color: 0x8a8f96 }); m = T.legG; m.scale.setScalar(0.5); m.position.y = -0.6; }
   else { const T = buildMech({ legs: 'strider', core: part, color: 0x8a8f96 }); m = T.core; m.position.y = 0; m.scale.setScalar(0.55); }
   inner.add(m); inner.position.y = 1.4;
-  // a super weapon's beacon reaches the sky like an airdrop's, in its own color
-  const bh = S ? 120 : 14, beam = new THREE.Mesh(new THREE.CylinderGeometry(S ? 0.7 : 0.28, S ? 1.1 : 0.5, bh, 10, 1, true), new THREE.MeshBasicMaterial({ color: lin(bc), transparent: true, opacity: S ? 0.2 : 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  // a super weapon's beacon reaches the sky like an airdrop's, in its own color (a field weapon's and an elite part's reach higher than scrap, not as high)
+  const big = S || ex.mk, bh = S && !F ? 120 : big ? 40 : 14, beam = new THREE.Mesh(new THREE.CylinderGeometry(big ? 0.7 : 0.28, big ? 1.1 : 0.5, bh, 10, 1, true), new THREE.MeshBasicMaterial({ color: lin(bc), transparent: true, opacity: S ? 0.2 : ex.mk ? 0.12 : 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   beam.position.y = bh / 2; g.add(beam);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(S ? 1.8 : 1.2, S ? 0.12 : 0.07, 6, 24), glow(bc)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
-  if (S) { const h = halo(S.col, 5, 0.7); h.position.y = 1.4; g.add(h); g.userData.beam = beam; g.userData.ring = ring; }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(big ? 1.8 : 1.2, big ? 0.12 : 0.07, 6, 24), glow(bc)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.1; g.add(ring);
+  if (S) { const h = halo(S.col, F ? 3.5 : 5, 0.7); h.position.y = 1.4; g.add(h); g.userData.beam = beam; g.userData.ring = ring; }
   g.userData.inner = inner;
   return g;
 }
