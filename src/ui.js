@@ -32,8 +32,8 @@ function hudUpdate(dt) {
   const pc = k => me.max[k] ? Math.max(0, Math.round(me.hp[k] / me.max[k] * 100)) + '%' : '--';
   const lt = `<span>CORE ${pc('core')} · ${esc(PARTS.core[me.core].name)}</span><span>L ARM ${me.hp.la > 0 ? pc('la') : 'LOST'}</span><span>R ARM ${me.hp.ra > 0 ? pc('ra') : 'LOST'}</span><span>LEGS ${me.hp.legs > 0 ? pc('legs') : 'CRIPPLED'} · ${esc(PARTS.legs[me.legs].name)}</span>`;
   if ($('ltxt')._h !== lt) { $('ltxt').innerHTML = lt; $('ltxt')._h = lt; }
-  $('wL').textContent = me.hp.la > 0 && me.la ? 'L-click · ' + PARTS.arm[me.la].name : 'Left arm LOST';
-  $('wR').textContent = me.hp.ra > 0 && me.ra ? PARTS.arm[me.ra].name + ' · R-click' : 'Right arm LOST';
+  $('wL').textContent = me.hp.la > 0 && me.la ? (PAD.act ? 'LT · ' : 'L-click · ') + PARTS.arm[me.la].name : 'Left arm LOST';
+  $('wR').textContent = me.hp.ra > 0 && me.ra ? PARTS.arm[me.ra].name + (PAD.act ? ' · RT' : ' · R-click') : 'Right arm LOST';
   const hp = clamp(me.heat / C.heatCap, 0, 1); $('heat').firstChild.style.width = hp * 100 + '%'; $('htx').textContent = me.lock > 0 ? 'LOCKED' : me.od > 0 ? 'OVERDRIVE' : Math.round(hp * 100) + '%';
   $('ult').firstChild.style.width = me.ult + '%'; $('utx').textContent = me.ult >= 100 ? 'READY' : Math.floor(me.ult) + '%';
   $('led1').className = 'led' + (f < 0.3 || me.hp.la <= 0 || me.hp.ra <= 0 ? ' on' : '');
@@ -346,6 +346,7 @@ function toggleFull() {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  padPoll(dt);
   if (G.mode === 'game' && G.t > 3) autoQuality(dt);
   MUS.on = G.mode === 'game'; musicTick(); if (AU.master) AU.master.gain.value = 0.55 * (CFG.vol ?? 1);
   if (G.mode === 'game' || G.mode === 'over') {

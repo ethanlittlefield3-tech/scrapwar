@@ -18,7 +18,7 @@ function fcExit() {
 function freeCam(dt) {
   const K = G.keys, sp = K.KeyQ ? 46 : 16;
   FC.yaw += ((K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0)) * 2.3 * dt; FC.pitch = clamp(FC.pitch + ((K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0)) * 1.6 * dt, -1.45, 1.45);
-  const f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0), u = (K.Space ? 1 : 0) - (K.ShiftLeft || K.ShiftRight ? 1 : 0);
+  const f = clamp((K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + (G.padF || 0), -1, 1), s = clamp((K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + (G.padS || 0), -1, 1), u = (K.Space ? 1 : 0) - (K.ShiftLeft || K.ShiftRight ? 1 : 0);
   const sy = Math.sin(FC.yaw), cy = Math.cos(FC.yaw), cp = Math.cos(FC.pitch), spt = Math.sin(FC.pitch);
   const tx = (-sy * cp * f + cy * s) * sp, ty = (spt * f + u) * sp, tz = (-cy * cp * f - sy * s) * sp, k = Math.min(1, dt * 7);
   FC.vx += (tx - FC.vx) * k; FC.vy += (ty - FC.vy) * k; FC.vz += (tz - FC.vz) * k;
@@ -29,9 +29,9 @@ function freeCam(dt) {
 }
 // one line under the SCRAPPED banner; the red overlay steps aside while flying
 function fcHint() {
-  const ok = fcAllowed(), t = !ok ? '' : FC.on ? (G.vs ? 'C: back to your mech' : 'C or click: follow a pilot') + ' · WASD fly · Space / Shift up, down · hold Q: fast' : G.vs ? 'C: free camera' : 'C: free camera · Click: next pilot';
+  const ok = fcAllowed(), k = keyGlyph, p = PAD.act, t = !ok ? '' : FC.on ? (G.vs ? `${k('cam')} back to your mech` : `${k('cam')} or ${k('next')} follow a pilot`) + (p ? ` · ${k('move')} ${k('aim')} fly · ${k('jump')} / ${k('boost')} up, down · hold ${k('od')} fast` : ' · <kbd>WASD</kbd> fly · <kbd>Space</kbd> / <kbd>Shift</kbd> up, down · hold <kbd>Q</kbd> fast') : G.vs ? `${k('cam')} free camera` : `${k('cam')} free camera · ${k('next')} next pilot`;
   if (t === FC.hint) return; FC.hint = t;
-  const h = $('fchint'); if (h) { h.textContent = t; h.classList.toggle('hide', !t); }
+  const h = $('fchint'); if (h) { h.innerHTML = t; h.classList.toggle('hide', !t); }
   $('downed').classList.toggle('fc', FC.on && ok); $('glass').style.visibility = FC.on && ok ? 'hidden' : ''; // no cockpit glass outside the cockpit
 }
 // waves, scrapped: watch a crewmate or fly. true when the camera is handled
