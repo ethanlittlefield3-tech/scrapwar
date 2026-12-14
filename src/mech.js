@@ -233,6 +233,86 @@ function trinketModel(i, paint, trim) {
   g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } });
   return g;
 }
+// ---------- enemy looks: the stock mechs, the drone, the mortar walker's tube, and the elite dress ----------
+function enemyModel(type, sc, el) {
+  const D = ENEMIES[type] || ENEMIES.gunner; let M;
+  if (D.fly) M = droneModel(D, sc);
+  else { M = buildMech({ la: D.la, ra: D.ra, legs: D.legs, core: D.core, color: D.col, scale: sc, enemy: true }); if (D.mortar) mortarTube(M, D); }
+  if (el & 31) eliteDress(M, el);
+  return M;
+}
+// a drone: a boxy body on four rotors, one glowing eye in front and the vent at the back. It all counts as core
+function droneModel(D, s) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const pt = mat(D.col, { metalness: 0.5, roughness: 0.55 }), dk = mat(0x24262a, { metalness: 0.6, roughness: 0.5 }), bl = mat(0x111111, { roughness: 0.6 }), eye = enemyCol();
+  const C = new THREE.Group(); C.position.y = 2; body.add(C);
+  C.add(box(1.6, 0.6, 1.8, pt, 0, 0, 0)); C.add(box(1.1, 0.35, 1.3, dk, 0, 0.45, 0.1)); C.add(box(0.3, 0.3, 0.9, dk, 0, -0.42, -0.55)); C.add(box(0.5, 0.12, 1.4, mat(0x8a2a1a), 0, 0.12, 0));
+  const rot = [];
+  for (const [x, z] of [[-1.35, -1.15], [1.35, -1.15], [-1.35, 1.15], [1.35, 1.15]]) {
+    const a = box(Math.hypot(x, z) * 0.75, 0.14, 0.2, dk, x * 0.5, 0.1, z * 0.5); a.rotation.y = -Math.atan2(z, x); C.add(a);
+    const h = cyl(0.7, 0.7, 0.14, dk, 14); h.position.set(x, 0.2, z); C.add(h);
+    const r = new THREE.Group(); r.position.set(x, 0.32, z); r.add(box(1.3, 0.04, 0.16, bl)); r.add(box(0.16, 0.04, 1.3, bl)); C.add(r); rot.push(r);
+  }
+  const ey = box(0.9, 0.18, 0.08, glow(eye), 0, 0.05, -0.93); ey.userData.solo = true; C.add(ey);
+  const gh = halo(eye, 1.8, 0.5); gh.position.set(0, 0.05, -1.1); gh.raycast = () => { }; C.add(gh);
+  C.add(box(0.5, 0.06, 0.5, glow(0xff3a1a), 0, -0.33, 0.2));
+  tagMesh(C, 'core');
+  const vent = box(0.6, 0.28, 0.1, glow(0xff7a1a), 0, 0, 0.93); vent.userData.zone = 'vent'; vent.userData.solo = true; C.add(vent);
+  root.scale.setScalar(s); root.traverse(m => { if (m.isMesh) m.castShadow = bigCaster(m, s); });
+  bake(C, new Set(rot));
+  return { root, body, core: C, cfg: { legs: 'hover', enemy: true, scale: s }, legs: [], arms: {}, phase: 0, hipY: 1, scale: s, vent, eye: ey, rot, drone: true };
+}
+// the mortar walker's tube on its back: it rears up to fire
+function mortarTube(M, D) {
+  const C = M.core, pt = mat(D.col, { metalness: 0.45, roughness: 0.55 }), dk = mat(0x24262a, { metalness: 0.6, roughness: 0.5 });
+  const b = box(1.5, 0.5, 1.3, dk, 0, 1.3, 0.55); C.add(b); tagMesh(b, 'core');
+  const T = new THREE.Group(); T.position.set(0, 1.5, 0.7); T.rotation.x = 0.55; C.add(T); M.tube = T;
+  const t = cyl(0.42, 0.52, 2.5, pt, 12); t.position.y = 1.15; T.add(t);
+  for (const y of [0.45, 1.6]) { const r = cyl(0.56, 0.56, 0.18, dk, 12); r.position.y = y; T.add(r); }
+  const mz = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 6, 16), glow(0xff6a1a)); mz.rotation.x = Math.PI / 2; mz.position.y = 2.4; T.add(mz);
+  tagMesh(T, 'core'); T.traverse(m => { if (m.isMesh) m.castShadow = bigCaster(m, M.scale); }); bake(T);
+}
+// what marks an elite: a ring of its color at the feet, a soft halo of it over the head, and its own gear (plates, spikes, a shield, fuel cans, a repair cross).
+// More than one modifier: a ring for each
+function eliteDress(M, el) {
+  const X = elNames(el), s = M.scale, root = M.root, C = M.core, dk = mat(0x1e2024, { metalness: 0.6, roughness: 0.5 }), g = new THREE.Group(); C.add(g);
+  M.el = { rings: [], col: X[0].col };
+  X.forEach((A, i) => { const r = new THREE.Mesh(new THREE.TorusGeometry(2.1 + i * 0.45, 0.1, 6, 40), glow(A.col)); r.rotation.x = Math.PI / 2; r.position.y = 0.3 + i * 0.25; r.raycast = () => { }; root.add(r); M.el.rings.push(r); });
+  const hl = halo(X[0].col, 3.4, 0.45); hl.position.set(0, 1.9, -0.2); hl.raycast = () => { }; C.add(hl); M.el.halo = hl;
+  g.add(box(1.3, 0.12, 0.12, glow(X[0].col), 0, 1.12, -1.0)); // a brow light in its color, under the antenna
+  if (el & ELITES.armored.bit) {
+    const pl = mat(0x7d8b9c, { metalness: 0.85, roughness: 0.35 }), c = ELITES.armored.col;
+    for (const sx of [-1, 1]) { g.add(box(0.6, 1.15, 0.16, pl, sx * 0.82, 0.4, -1.12)); g.add(box(0.2, 1.7, 2.1, pl, sx * 1.32, 0.3, 0)); }
+    g.add(box(2.4, 0.22, 1.9, pl, 0, 1.3, 0));
+    // the vent stays bare, framed in the elite's color: shoot there
+    g.add(box(0.95, 0.06, 0.06, glow(c), 0, 0.12, -1.1)); g.add(box(0.95, 0.06, 0.06, glow(c), 0, -0.32, -1.1)); g.add(box(0.06, 0.5, 0.06, glow(c), -0.46, -0.1, -1.1)); g.add(box(0.06, 0.5, 0.06, glow(c), 0.46, -0.1, -1.1));
+    for (const side of ['la', 'ra']) { const A = M.arms[side]; if (!A) continue; const sp = new THREE.Group(); sp.add(box(1.15, 0.22, 1.35, pl, 0, 1.08, 0)); tagMesh(sp, side); A.add(sp); bake(sp); }
+  }
+  if (el & ELITES.berserk.bit) {
+    const c = ELITES.berserk.col;
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { const sp = box(0.16, 0.85, 0.16, dk, sx * (0.6 + k * 0.25), 1.35, 0.3 + k * 0.3); sp.rotation.z = sx * -0.5; sp.rotation.x = 0.4; g.add(sp); const tp = box(0.17, 0.2, 0.17, glow(c), sx * (0.78 + k * 0.25), 1.72, 0.45 + k * 0.3); g.add(tp); }
+    g.add(box(1.1, 0.09, 0.06, glow(c), 0, 0.45, -1.07));
+  }
+  if (el & ELITES.shield.bit) {
+    const c = ELITES.shield.col, sm = new THREE.MeshBasicMaterial({ color: lin(c), transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 4.6, 18, 1, true, Math.PI - 1.05, 2.1), sm); sh.position.y = 2.7; sh.userData.zone = 'shield'; sh.castShadow = false; root.add(sh);
+    for (const y of [0.4, 5.0]) { const e = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.06, 4, 20, 2.1), glow(c)); e.rotation.set(-Math.PI / 2, 0, Math.PI / 2 - 1.05); e.position.y = y; e.raycast = () => { }; sh.add(e); e.position.y = y - 2.7; }
+    M.el.shield = sh; M.el.shR = sh.raycast; g.add(box(0.6, 0.35, 0.25, glow(c), 0, 1.0, -0.95));
+  }
+  if (el & ELITES.volatile.bit) {
+    const c = ELITES.volatile.col;
+    for (const sx of [-0.55, 0.55]) { const k = cyl(0.32, 0.32, 1.2, mat(0x8a5a10, { metalness: 0.5, roughness: 0.5 }), 10); k.position.set(sx, 1.1, 1.2); g.add(k); g.add(box(0.7, 0.14, 0.7, glow(c), sx, 1.25, 1.2)); g.add(box(0.7, 0.14, 0.7, glow(c), sx, 0.85, 1.2)); }
+    const vh = halo(c, 2.4, 0.6); vh.position.set(0, 1.1, 1.3); vh.raycast = () => { }; C.add(vh); M.el.vh = vh;
+  }
+  if (el & ELITES.repair.bit) {
+    const c = ELITES.repair.col, A = ELITES.repair;
+    g.add(box(0.14, 1.0, 0.14, dk, 0, 1.7, 0.4)); g.add(box(0.9, 0.28, 0.12, glow(c), 0, 2.35, 0.4)); g.add(box(0.28, 0.9, 0.12, glow(c), 0, 2.35, 0.4));
+    const am = new THREE.MeshBasicMaterial({ color: lin(c), transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const au = new THREE.Mesh(new THREE.RingGeometry((A.aura - 0.35) / s, A.aura / s, 56), am); au.rotation.x = -Math.PI / 2; au.position.y = 0.12 / s; au.raycast = () => { }; au.castShadow = false; root.add(au); M.el.aura = au;
+  }
+  tagMesh(g, 'core'); g.traverse(m => { if (m.isMesh) m.castShadow = bigCaster(m, s); }); bake(g);
+  return M;
+}
 function enemyCol() { return ENEMYCOLS[(typeof CFG !== 'undefined' && CFG.ecol | 0) || 0] || ENEMYCOLS[0]; }
 // legs shot off: they tumble away as wreckage and the body drops onto its stumps
 function dropLegsM(M) {

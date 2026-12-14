@@ -77,11 +77,14 @@ function tagsUpdate() {
 const EBARS = [];
 function enemyBars() {
   const v3 = new THREE.Vector3(), w = innerWidth, h = innerHeight, me = G.me; let n = 0;
-  const list = [...G.ev.values()].filter(E => E.hpf < 0.999 && E.type !== 'boss').map(E => [E, Math.hypot(E.x - me.x, E.z - me.z)]).filter(a => a[1] < 70).sort((a, b) => a[1] - b[1]).slice(0, 8);
+  // elites always show their bar, with their name tag in their color (a boss elite only its tag)
+  const list = [...G.ev.values()].filter(E => (E.hpf < 0.999 || E.el & 31) && (E.type !== 'boss' || E.el & 31)).map(E => [E, Math.hypot(E.x - me.x, E.z - me.z)]).filter(a => a[1] < 70).sort((a, b) => a[1] - b[1]).slice(0, 8);
   for (const [E, d] of list) {
     v3.set(E.x, E.y + 5.6 * E.s, E.z).project(R.cam); if (v3.z > 1 || Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1) continue;
-    let b = EBARS[n]; if (!b) { b = document.createElement('div'); b.className = 'eb'; b.innerHTML = '<i></i>'; $('tags').appendChild(b); EBARS[n] = b; }
-    b.style.display = ''; b.style.left = ((v3.x + 1) / 2 * w) + 'px'; b.style.top = ((1 - v3.y) / 2 * h) + 'px'; b.style.width = Math.max(24, 70 - d) + 'px'; b.firstChild.style.width = E.hpf * 100 + '%'; n++;
+    let b = EBARS[n]; if (!b) { b = document.createElement('div'); b.className = 'eb'; b.innerHTML = '<i></i><b style="position:absolute;left:50%;bottom:7px;transform:translateX(-50%);font-size:11px;font-weight:700;letter-spacing:.06em;white-space:nowrap;text-shadow:0 1px 3px #000"></b>'; $('tags').appendChild(b); EBARS[n] = b; }
+    const X = E.el & 31 ? elNames(E.el) : null, tg = X ? X.map(A => A.name).join(' ').toUpperCase() + ' ' + (ENEMIES[E.type] || {}).name.toUpperCase() : '';
+    if (b._t !== tg) { b._t = tg; b.lastChild.textContent = tg; b.lastChild.style.color = X ? '#' + X[0].col.toString(16).padStart(6, '0') : ''; }
+    b.style.display = ''; b.style.left = ((v3.x + 1) / 2 * w) + 'px'; b.style.top = ((1 - v3.y) / 2 * h) + 'px'; b.style.width = Math.max(24, 70 - d) + 'px'; b.firstChild.style.width = (E.type === 'boss' ? 0 : E.hpf * 100) + '%'; b.style.background = E.type === 'boss' ? 'transparent' : ''; b.style.borderColor = E.type === 'boss' ? 'transparent' : ''; n++;
   }
   for (let i = n; i < EBARS.length; i++) EBARS[i].style.display = 'none';
 }

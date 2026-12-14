@@ -307,8 +307,8 @@ function ckUpdate(dt) {
 // visual projectile meshes (both host and clients draw these)
 const PROJ_G = new THREE.SphereGeometry(1, 8, 6);
 function projMesh(kind) {
-  const col = { autocannon: 0xff5a3a, scatter: 0xff7a3a, rockets: 0xff9a3a, rail: 0xff2a6a, prock: 0xffd04a, pmortar: 0xffd21a }[kind] || 0xff5a3a;
-  const m = new THREE.Mesh(PROJ_G, glow(col)); const s = kind === 'pmortar' ? 0.6 : kind === 'rockets' || kind === 'prock' ? 0.35 : kind === 'rail' ? 0.3 : 0.22;
+  const col = { autocannon: 0xff5a3a, scatter: 0xff7a3a, rockets: 0xff9a3a, rail: 0xff2a6a, prock: 0xffd04a, pmortar: 0xffd21a, emortar: 0xff5a1a }[kind] || 0xff5a3a;
+  const m = new THREE.Mesh(PROJ_G, glow(col)); const s = kind === 'pmortar' || kind === 'emortar' ? 0.6 : kind === 'rockets' || kind === 'prock' ? 0.35 : kind === 'rail' ? 0.3 : 0.22;
   m.scale.set(s, s, kind === 'rail' ? 4 : kind === 'autocannon' ? 2.5 : 1.6);
   const h = halo(col, 1, 0.9); h.scale.set(1.4 / s, 1.4 / s, 1); m.add(h); return m;
 }
