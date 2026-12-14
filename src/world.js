@@ -385,5 +385,7 @@ function worldRadar(x, me, sc, W) {
   const R2 = W / 2 - 5, at = (wx, wz, pin) => { let dx = (wx - me.x) * sc, dz = (wz - me.z) * sc; const d = Math.hypot(dx, dz); if (d > R2) { if (!pin) return null; dx *= R2 / d; dz *= R2 / d; } return [dx, dz]; };
   const p = at(HZ.pit.x, HZ.pit.z); if (p) { x.fillStyle = 'rgba(255,110,30,.55)'; x.fillRect(p[0] - HZ.pit.w * sc / 2, p[1] - HZ.pit.d * sc / 2, HZ.pit.w * sc, HZ.pit.d * sc); }
   const t = HZ.ct % COMP_CYCLE, c = at(HZ.comp.x, HZ.comp.z); if (c) { x.strokeStyle = t >= COMP_WARN && t < COMP_DOWN && (G.t * 4 | 0) % 2 ? '#ff3a1a' : 'rgba(255,194,26,.6)'; x.lineWidth = 2; const s = HZ.comp.w * sc; x.strokeRect(c[0] - s / 2, c[1] - s / 2, s, s); }
+  // super weapons on the ground: a pulsing ring in their color, pinned to the edge when far
+  for (const K of G.kv.values()) if (isSup(K.part)) { const q = at(K.x, K.z, 1); x.strokeStyle = supCss(K.part); x.lineWidth = 2.5; x.beginPath(); x.arc(q[0], q[1], 4 + Math.sin(G.t * 6) * 1.5, 0, 7); x.stroke(); }
   for (const D of G.pv.values()) if (D.type === 'drop') { const q = at(D.x, D.z, 1); x.fillStyle = '#5ff3e6'; x.save(); x.translate(q[0], q[1]); x.rotate(Math.PI / 4); const s = 4 + Math.sin(G.t * 6) * 1.2; x.fillRect(-s, -s, s * 2, s * 2); x.restore(); }
 }

@@ -61,6 +61,12 @@ function sfx(name, v = 1) {
     case 'jet': nz(t, 0.25, 'bandpass', 500, 0.7, 0.35 * v, 0.04); break;
     case 'charge': tone(t, 1, 'sine', 300, 1600, 0.06 * v, 0.1); break;
     case 'wave': tone(t, 0.25, 'square', 330, 330, 0.12 * v); tone(t + 0.25, 0.45, 'square', 494, 494, 0.12 * v); break;
+    case 'supchg': tone(t, 0.45, 'sawtooth', 120, 1400, 0.12 * v, 0.05); tone(t, 0.45, 'sine', 240, 2800, 0.08 * v, 0.05); nz(t, 0.45, 'bandpass', 1800, 3, 0.15 * v, 0.2); break;
+    case 'jcan': nz(t, 1.0, 'lowpass', 700, 0.7, 1.1 * v, 0.005); tone(t, 0.8, 'sawtooth', 900, 60, 0.3 * v); tone(t, 0.9, 'sine', 70, 28, 0.9 * v); nz(t, 0.4, 'highpass', 3500, 1, 0.45 * v); break;
+    case 'mortar': tone(t, 0.35, 'sine', 110, 40, 0.9 * v); nz(t, 0.5, 'lowpass', 450, 0.8, 0.9 * v, 0.005); tone(t + 0.1, 0.9, 'sine', 1400, 500, 0.04 * v, 0.1); break;
+    case 'fist': nz(t, 0.35, 'bandpass', 600, 0.6, 0.8 * v, 0.03); tone(t, 0.3, 'sawtooth', 200, 700, 0.12 * v); tone(t + 0.17, 0.4, 'sine', 80, 30, 0.9 * v); nz(t + 0.17, 0.4, 'lowpass', 800, 0.8, 0.9 * v); break;
+    case 'supon': tone(t, 0.18, 'square', 300, 300, 0.1 * v); tone(t + 0.15, 0.18, 'square', 450, 450, 0.1 * v); tone(t + 0.3, 0.5, 'sawtooth', 600, 1200, 0.12 * v); break;
+    case 'supoff': tone(t, 0.5, 'sawtooth', 500, 60, 0.15 * v); nz(t, 0.4, 'bandpass', 1200, 1.5, 0.5 * v); for (let i = 0; i < 3; i++) tone(t + 0.15 + i * 0.12, 0.08, 'square', 500 + rnd(500), 250, 0.06 * v); break;
     case 'pickup': tone(t, 0.1, 'square', 600, 900, 0.1 * v); tone(t + 0.1, 0.15, 'square', 900, 1300, 0.1 * v); break;
   }
 }

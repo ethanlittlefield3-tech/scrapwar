@@ -26,6 +26,30 @@ const PARTS = {
     patch: { name: 'Patch Core', armor: 115, heatCap: 95, cool: 33, ult: 1, grab: 1, regen: 5, desc: 'Slowly repairs every limb out of fire' },
   },
 };
+// super weapons: unique arm parts that only bosses drop (the Juggernaut in Waves, the dethroned Titan in Versus Titan). They run on their own ammo, not heat,
+// and when the ammo runs out they fall off and the arm goes back to the part they replaced. They are not enumerable, so the garage, the airdrops,
+// the random scrap and the enemies never see them, but PARTS.arm[id] still finds them everywhere a part is looked up
+const SUPERS = {
+  jcannon: { name: 'Juggernaut Cannon', kind: 'beam', sup: 1, ammo: 10, dmg: 210, rate: 1.5, charge: 0.45, heat: 0, range: 300, kb: 34, armor: 230, col: 0xff4a1a, desc: 'Charge-up beam that pierces everything in line and hurls it back', fx: 'charged beam, 210 dmg, pierces all, huge knockback' },
+  mortar: { name: 'Siege Mortar', kind: 'lob', sup: 1, ammo: 12, dmg: 170, splash: 12, rate: 1.15, heat: 0, range: 150, grav: 34, armor: 210, col: 0xffd21a, desc: 'Lobs huge shells onto the crosshair. Wide blast', fx: 'lobs shells on the crosshair, 170 dmg, 12 m blast' },
+  fist: { name: 'Titan Fist', kind: 'fist', sup: 1, ammo: 8, dmg: 240, reach: 9, lunge: 30, kb: 46, rate: 1.2, heat: 0, armor: 260, col: 0xb05cff, desc: 'Rocket punch: lunges in and smashes everything in a wide arc', fx: 'rocket punch, 240 dmg, lunges 9 m, sends them flying' },
+};
+for (const k in SUPERS) Object.defineProperty(PARTS.arm, k, { value: SUPERS[k], enumerable: false });
+const isSup = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(SUPERS, id);
+// the one-line effect a pickup prompt shows for a part
+function partFx(kind, id) {
+  const P = PARTS[kind] && PARTS[kind][id]; if (!P) return '';
+  if (P.fx) return P.fx;
+  if (kind === 'arm') return P.kind === 'shield' ? `blocks ${Math.round(P.block * 100)}% from the front` : P.kind === 'melee' ? `melee, ${P.dmg} dmg` : P.kind === 'hook' ? `grapple, zips and yanks, ${P.range} m` : P.kind === 'flame' ? `fire cone, ${P.range} m` : P.kind === 'proj' ? `rockets, ${P.dmg} dmg splash` : (P.pellets ? `${P.pellets} pellets × ${P.dmg} dmg` : `${P.dmg} dmg`) + (P.pierce ? ', pierces' : '') + (P.chain ? `, chains to ${P.chain} more` : '') + `, ${P.range} m`;
+  return P.desc;
+}
+// what a pickup changes against the part it replaces: [label, difference, higher is better] for each stat that moves
+function partDiff(kind, id, cur) {
+  const a = (k, i) => kind === 'arm' ? armStat(i) : PARTS[k][i] || {}, A = a(kind, id), B = cur ? a(kind, cur) : {}, out = [];
+  const rows = kind === 'arm' ? [['dps', 'dps', 1], ['range', 'm range', 1], ['hps', 'heat/s', 0], ['armor', 'armor', 1]] : kind === 'legs' ? [['speed', 'speed', 1], ['jump', 'jump', 1], ['armor', 'armor', 1]] : [['armor', 'armor', 1], ['heatCap', 'heat sink', 1], ['cool', 'cooling', 1]];
+  for (const [k, lbl, good] of rows) { const d = (A[k] || 0) - (B[k] || 0); if (Math.abs(d) >= 0.5) out.push([lbl, Math.round(d), good ? d > 0 : d < 0]); }
+  return out;
+}
 const SLOTS = [['la', 'arm', 'Left arm'], ['ra', 'arm', 'Right arm'], ['legs', 'legs', 'Legs'], ['core', 'core', 'Core']];
 const SLOTKIND = { la: 'arm', ra: 'arm', legs: 'legs', core: 'core' };
 const PAINTS = [0xffc21a, 0x2f8cff, 0xe8452c, 0x35c96b, 0xb05cff, 0xf2f2f2];
@@ -75,7 +99,7 @@ const WAVES = 10;
 const VS_TIME = 20 * 60, TITAN_S = 2.2;
 const MODES = { coop: ['Waves', 'Waves: hold out together against endless, harder waves. A Juggernaut every 5th. One reboot each.'], vs: ['Versus Scrapyard', 'Versus: free-for-all for 20 minutes. Most scraps wins, and kills drop the victim\'s parts.'], titan: ['Versus Titan', 'Titan: one pilot is a giant mech against everyone for 20 minutes. Scrap the Titan (3 points) to become it.'] };
 const PUBLIC_URL = 'https://ethanlittlefield3-tech.github.io/scrapwar/';
-const TIPS = ['Shoot the glowing chest vent for triple damage', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not'];
+const TIPS = ['Shoot the glowing chest vent for triple damage', 'Scrap the Juggernaut for a super weapon with limited shots', 'G picks which arm a part bolts onto', 'Press E by a car to lift it as a shield, then click to throw it', 'Shot-off arms drop as parts. Hold E on a glowing part to bolt it on', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not'];
 const ARENA = 104; // half size: junkyard in the west and middle, the clean district east of x = 56
 
 // ---------- utils ----------
@@ -94,7 +118,7 @@ function partName(slot, id) { const k = SLOTKIND[slot] || slot; return PARTS[k] 
 function armStat(id) {
   const P = PARTS.arm[id]; if (!P) return { dps: 0, range: 0, hps: 0, armor: 0 };
   const dps = P.kind === 'shield' ? 0 : P.dmg * (P.pellets || 1) / P.rate * (P.chain ? 1.3 : 1);
-  const range = P.kind === 'melee' ? P.reach : P.kind === 'proj' ? 120 : P.range || 0;
+  const range = P.kind === 'melee' || P.kind === 'fist' ? P.reach : P.kind === 'proj' ? 120 : P.range || 0;
   return { dps, range, hps: P.heat / P.rate, armor: P.armor };
 }
 function loadoutStat(c) {

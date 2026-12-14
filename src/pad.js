@@ -6,7 +6,7 @@
 const PAD = { act: false, idx: -1, id: '', prev: [], ax: [0, 0, 0, 0], held: {}, foc: null, focSel: '', navDir: '', navT: 0, accT: 0, kick: { la: 0, ra: 0 }, swing: { la: 0, ra: 0 }, shk: 0, hurt: 0, step: 0, rumUntil: 0, rumS: 0, trig: { l: false, r: false }, latch: false, paused: false, toastT: 0 };
 const PB = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 // each action's key on the keyboard and its button on the pad; keyGlyph(action) gives the one for the device in use, as HTML
-const GLYPH = { use: ['E', 'X'], od: ['Q', 'Y'], vent: ['R', 'LB'], boost: ['Shift', 'RB'], jump: ['Space', 'A'], bash: ['V', 'B'], horn: ['H', 'R3'], crew: ['Tab', 'View'], fire1: ['L-click', 'LT'], fire2: ['R-click', 'RT'], click: ['Click', 'LT'], drop: ['Right-click', 'RT'], cam: ['C', '▲'], next: ['Click', 'RT'], pause: ['Esc', 'Menu'], move: ['WASD', 'LS'], aim: ['Mouse', 'RS'], back: ['Esc', 'B'] };
+const GLYPH = { use: ['E', 'X'], od: ['Q', 'Y'], vent: ['R', 'LB'], boost: ['Shift', 'RB'], jump: ['Space', 'A'], bash: ['V', 'B'], horn: ['H', 'R3'], crew: ['Tab', 'View'], fire1: ['L-click', 'LT'], fire2: ['R-click', 'RT'], click: ['Click', 'LT'], drop: ['Right-click', 'RT'], cam: ['C', '▲'], next: ['Click', 'RT'], pause: ['Esc', 'Menu'], move: ['WASD', 'LS'], aim: ['Mouse', 'RS'], back: ['Esc', 'B'], swap: ['G', '◀'] };
 function padGlyph(b) { const c = { A: 'ga', B: 'gb', X: 'gx', Y: 'gy' }[b] || (/^[LR][TB]$/.test(b) ? 'gt' : 'gs'); return `<kbd class="gp ${c}">${b}</kbd>`; }
 function keyGlyph(action) { const g = GLYPH[action]; if (!g) return `<kbd>${esc(String(action))}</kbd>`; return PAD.act ? padGlyph(g[1]) : `<kbd>${g[0]}</kbd>`; }
 CFG.psens = CFG.psens ?? 1; CFG.rumble = CFG.rumble ?? 1;
@@ -88,7 +88,7 @@ function padGame(gp, b, dn, dt) {
   if (me.dead && !G.vs) { if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
   else { if (tl !== PAD.trig.l) G.mouse.l = tl; if (tr !== PAD.trig.r) G.mouse.r = tr; }
   PAD.trig.l = tl; PAD.trig.r = tr;
-  padKey('Space', b(PB.A)); padKey('KeyV', b(PB.B)); padKey('KeyE', b(PB.X)); padKey('KeyQ', b(PB.Y)); padKey('KeyR', b(PB.LB)); padKey('KeyH', b(PB.R3)); padKey('Tab', b(PB.VIEW));
+  padKey('Space', b(PB.A)); padKey('KeyV', b(PB.B)); padKey('KeyE', b(PB.X)); padKey('KeyQ', b(PB.Y)); padKey('KeyR', b(PB.LB)); padKey('KeyH', b(PB.R3)); padKey('Tab', b(PB.VIEW)); padKey('KeyG', b(PB.LEFT));
   // boost: hold RB, or click L3 to sprint until the stick comes back to the middle
   if (dn(PB.L3)) PAD.latch = !PAD.latch; if (PAD.latch && Math.hypot(lx, ly) < 0.25) PAD.latch = false;
   padKey('ShiftLeft', b(PB.RB) || PAD.latch);
