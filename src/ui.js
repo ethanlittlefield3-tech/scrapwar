@@ -422,6 +422,7 @@ function startMatch(m, already) {
   seedCracks(); R.fit(); warmShaders(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
   if (TUT.want && !NET.online && !G.vs) tutStart(TUT.want === 'train'); TUT.want = '';
+  if (MAPS.length > 1 && !TUT.on) setTimeout(() => { if (G.mode === 'game') banner(MAP.name.toUpperCase(), MAP.blurb ? 'Map: ' + MAP.blurb : '', 1.3); }, 350); // name the map first, then the mode
   setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner(...vsIntro(), 3); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function warmShaders() {

@@ -139,7 +139,7 @@ Object.assign(MAPS[0], {
   landmarks: [['by the compactor', -88, -24], ['under the magnet crane', -62, -20], ['by the molten pit', 18, -88], ['on the plaza', 80, 0], ['at the north tower', 84, -66], ['at the south tower', 84, 70], ['on the deck', 0, 0]],
   // the district wall: the gates (the north one only while open) and every breach
   div: { axis: 'x', at: DISTRICT_X + 1, hw: 1, def: 0, ways() { const w = []; if (!HZ.gate || HZ.gate.open) w.push(-56); w.push(0, 56); for (const o of WK.segs) if (o.k === 'wall' && o.st >= 3) w.push(o.z); return w; } },
-  drops: [[[-60, 62], [-34, -62], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]], [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [74, -46]]],
+  drops: [[[-60, 62], [-35, -64], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]], [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [72, -45]]],
   loot: [-20, 20, -10, 30], rain: 40,
   props: {
     // stacked blocks in the clean district: a wall facing the middle gate, two pylons, climbable steps by each tower. Break a low one and the rest come down

@@ -1715,7 +1715,7 @@ let ARENA = 104; // half size of the map in play (mapSet in world.js sets it fro
 // maps: each one lists its versus spawn points (vsp) and open-ground points for versus objectives (zones). MAP is the one in play
 const MAPS = [{
   id: 'yard', name: 'The Scrapyard',
-  vsp: [[-60, 64], [30, -50], [80, -36], [20, 64], [-90, 6], [80, 40], [-30, -60], [66, 86]],
+  vsp: [[-61, 62], [30, -50], [80, -36], [20, 64], [-90, 6], [80, 40], [-29, -56], [66, 86]],
   zones: [[-52, -4], [-36, 56], [22, -44], [8, 60], [0, 22], [80, 44]],
 }];
 let MAP = MAPS[0];
@@ -2143,7 +2143,7 @@ Object.assign(MAPS[0], {
   landmarks: [['by the compactor', -88, -24], ['under the magnet crane', -62, -20], ['by the molten pit', 18, -88], ['on the plaza', 80, 0], ['at the north tower', 84, -66], ['at the south tower', 84, 70], ['on the deck', 0, 0]],
   // the district wall: the gates (the north one only while open) and every breach
   div: { axis: 'x', at: DISTRICT_X + 1, hw: 1, def: 0, ways() { const w = []; if (!HZ.gate || HZ.gate.open) w.push(-56); w.push(0, 56); for (const o of WK.segs) if (o.k === 'wall' && o.st >= 3) w.push(o.z); return w; } },
-  drops: [[[-60, 62], [-34, -62], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]], [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [74, -46]]],
+  drops: [[[-60, 62], [-35, -64], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]], [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [72, -45]]],
   loot: [-20, 20, -10, 30], rain: 40,
   props: {
     // stacked blocks in the clean district: a wall facing the middle gate, two pylons, climbable steps by each tower. Break a low one and the rest come down
@@ -7355,6 +7355,7 @@ function startMatch(m, already) {
   seedCracks(); R.fit(); warmShaders(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
   if (TUT.want && !NET.online && !G.vs) tutStart(TUT.want === 'train'); TUT.want = '';
+  if (MAPS.length > 1 && !TUT.on) setTimeout(() => { if (G.mode === 'game') banner(MAP.name.toUpperCase(), MAP.blurb ? 'Map: ' + MAP.blurb : '', 1.3); }, 350); // name the map first, then the mode
   setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner(...vsIntro(), 3); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function warmShaders() {
