@@ -298,8 +298,10 @@ const TOD = {
 const TODS = ['dusk', 'dusk', 'night', 'storm', 'morning'];
 function todPick(seed) { const q = (typeof QS !== 'undefined' && QS.get('tod')) || CFG.tod; if (TOD[q]) return q; return TODS[((seed >>> 0) % 9973) % TODS.length]; }
 function skyTex(stops) { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256); for (const [o, col] of stops) g.addColorStop(o, col); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
+// a map may change a weather for itself (MAP.tod: its own sky, fog and light)
+function todOf(tod) { const o = MAP.tod && MAP.tod[tod]; return o ? Object.assign({}, TOD[tod], o) : TOD[tod]; }
 function fxSky(tod, r) {
-  const T = TOD[tod], S = R.scene; FX.tod = tod; FX.sys[1].lk = T.lk; const a = r() * 6.28; FX.wind = [Math.cos(a) * T.wind, Math.sin(a) * T.wind];
+  const T = todOf(tod), S = R.scene; FX.tod = tod; FX.sys[1].lk = T.lk; const a = r() * 6.28; FX.wind = [Math.cos(a) * T.wind, Math.sin(a) * T.wind];
   if (T.sky) { if (S.background && S.background.isTexture) S.background.dispose(); S.background = skyTex(T.sky); if (S.fog) { S.fog.color.setHex(T.fog[0]); S.fog.near = T.fog[1]; S.fog.far = T.fog[2]; } }
   S.traverse(o => { if (!T.sky) return; if (o.isHemisphereLight) { o.color.setHex(T.hemi[0]); o.groundColor.setHex(T.hemi[1]); o.intensity = T.hemi[2]; } else if (o.isDirectionalLight) { const k = o === R.sun ? T.sun : T.rim; o.color.setHex(k[0]); o.intensity = k[1]; } });
   // in the dust storm far glows skip the fog, so enemy visors and vents still read through it
@@ -316,15 +318,14 @@ function shaftMesh(list, op) {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { op: { value: op } }, vertexShader: SHAFT_VS, fragmentShader: SHAFT_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.frustumCulled = false; return m;
 }
 function fxWorld(m) {
-  const tod = m.tod && TOD[m.tod] ? m.tod : todPick(m.seed | 0), T = TOD[tod], r = mulberry((m.seed | 0) ^ 0x5f3a1); fxSky(tod, r); const S = R.scene;
-  // lamps: find them by place (post halo at y 10, its light, its floor pool), brighter at night, one with a failing ballast
-  FX.lamps = []; const L = {}; S.traverse(o => { const p = o.position, k = Math.round(p.x) + ',' + Math.round(p.z); if (Math.abs(Math.abs(p.x) - 36) > 0.01 || Math.abs(Math.abs(p.z) - 36) > 0.01) return; const e = L[k] || (L[k] = { x: p.x, z: p.z }); if (o.isSprite && p.y === 10) e.h = o; else if (o.isPointLight) e.l = o; else if (o.isMesh && o.geometry && o.geometry.type === 'CircleGeometry') e.p = o; });
-  const lamps = Object.values(L).filter(e => e.h), bad = lamps[r() * lamps.length | 0];
+  const tod = m.tod && TOD[m.tod] ? m.tod : todPick(m.seed | 0), T = todOf(tod), r = mulberry((m.seed | 0) ^ 0x5f3a1); fxSky(tod, r); const S = R.scene;
+  // lamps (the map's builder lists them in LAMPS: the post's halo, its light, its floor pool): brighter at night, one with a failing ballast
+  FX.lamps = []; const lamps = LAMPS.map(e => Object.assign({}, e)), bad = lamps[r() * lamps.length | 0];
   for (const e of lamps) { e.h.scale.setScalar(7 * (T.lamp > 1 ? 1.3 : 1)); if (e.l) { e.l.intensity = e.li = 1.1 * T.lamp; e.l.distance = 30 * (T.lamp > 1 ? 1.25 : 1); } if (e.p) { e.p.material.opacity = e.po = Math.min(0.6, 0.35 * T.lamp); } }
   if (bad) { bad.h.material = bad.h.material.clone(); bad.ho = bad.h.material.opacity; bad.t = 2; bad.off = 0; FX.lamps.push(bad); }
   // light shafts
-  const list = []; for (const e of lamps) list.push([new THREE.CylinderGeometry(0.35, 5.2, 9.6, 14, 1, true), FXM.makeTranslation(e.x, 4.8, e.z).clone(), [2.6, 1.85, 1.1], 0]);
-  if (typeof HZ !== 'undefined' && HZ.pit) { const P = HZ.pit; list.push([new THREE.CylinderGeometry(1.2, 1, 13, 18, 1, true), new THREE.Matrix4().compose(FXV.set(P.x, 6.5, P.z), FXQT.identity(), FXS.set(P.w * 0.48, 1, P.d * 0.5)), [1.2, 0.48, 0.14], 1]); }
+  const list = []; for (const e of lamps) list.push([new THREE.CylinderGeometry(0.35, 5.2, 9.6, 14, 1, true), FXM.makeTranslation(e.x, 4.8, e.z).clone(), e.tint || [2.6, 1.85, 1.1], 0]);
+  if (typeof HZ !== 'undefined' && HZ.pit && HZ.pit.look !== 'blast') for (const [px, pz, pw, pd] of HZ.pit.rs) list.push([new THREE.CylinderGeometry(1.2, 1, 13, 18, 1, true), new THREE.Matrix4().compose(FXV.set(px, 6.5, pz), FXQT.identity(), FXS.set(pw * 0.48, 1, pd * 0.5)), [1.2, 0.48, 0.14], 1]); // (a thruster's strip has no column of hot air over it until it fires)
   if (list.length) { FX.shaft = shaftMesh(list, 0.3 * T.shaft); S.add(FX.shaft); }
   // drifting motes (dust, pollen-bright specks, storm grit) in a box that follows the camera
   const n = Math.round(FXQ[QCUR].amb * (tod === 'storm' ? 1.7 : 1)), mg = new THREE.BufferGeometry(), mp = new Float32Array(n * 3), mc = new Float32Array(n * 3), ph = new Float32Array(n);
@@ -349,7 +350,7 @@ function fxAmb(dt) {
   // plumes
   for (const pl of FX.plumes) { pl.a += dt; if (pl.a > 0.4) { pl.a = 0; const c = FX.amb.plume, v = rnd(0.85, 1.15); emit(3, pl.x + rnd(-3, 3), rnd(0, 6), pl.z + rnd(-3, 3), rnd(-0.6, 0.6), rnd(2.2, 3.2), rnd(-0.6, 0.6), c[0] * v, c[1] * v, c[2] * v, rnd(12, 16), 0, 0.3, 1.35); } }
   // embers lift off the molten pit and ride the wind
-  if (typeof HZ !== 'undefined' && HZ.pit) { const P = HZ.pit; FX.ember += dt * 6; while (FX.ember > 1) { FX.ember--; emit(0, P.x + rnd(-P.w / 2, P.w / 2), 0.6, P.z + rnd(-P.d / 2, P.d / 2), wx * 0.3 + rnd(-0.4, 0.4), rnd(1.5, 3.2), wz * 0.3 + rnd(-0.4, 0.4), 1, rnd(0.35, 0.55), 0.08, rnd(2.5, 4.5), -0.25); } }
+  if (typeof HZ !== 'undefined' && HZ.pit) { const bl = HZ.pit.look === 'blast'; FX.ember += dt * 6 * Math.min(3, HZ.pit.rs.length); while (FX.ember > 1) { FX.ember--; const [px, pz, pw, pd] = pitRect(); emit(0, px + rnd(-pw / 2, pw / 2), 0.6, pz + rnd(-pd / 2, pd / 2), wx * 0.3 + rnd(-0.4, 0.4), rnd(1.5, 3.2), wz * 0.3 + rnd(-0.4, 0.4), bl ? 0.5 : 1, bl ? rnd(0.75, 0.9) : rnd(0.35, 0.55), bl ? 1 : 0.08, rnd(2.5, 4.5), -0.25); } }
   // the crane's trolley grinds out sparks now and then
   FX.craneT -= dt; if (FX.craneT <= 0 && typeof HZ !== 'undefined' && HZ.V && HZ.V.trolley) { FX.craneT = rnd(2.5, 6); HZ.V.trolley.getWorldPosition(FXV); if (FXV.distanceTo(cp) < 130) for (let i = 0; i < 14; i++) emit(0, FXV.x + rnd(-0.8, 0.8), FXV.y - 0.4, FXV.z + rnd(-0.8, 0.8), rnd(-3, 3), rnd(-1, 2), rnd(-3, 3), 1, rnd(0.6, 0.85), 0.35, rnd(0.6, 1.3), 22); }
   // a failing lamp: steady, then a burst of flicker with a spit of sparks

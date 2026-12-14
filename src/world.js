@@ -96,36 +96,103 @@ function lavaTexture() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return t;
 }
 
-// the map: junkyard in the west and middle (the old yard sits around 0,0), a clean district east of the wall at x = 56
+// the yard: junkyard in the west and middle (the old yard sits around 0,0), a clean district east of the wall at x = 56
 const DISTRICT_X = 56;
+// the three hazards of the map in play (mapSet moves them to where MAP.hz puts them): the press, the magnet crane and the pit (one or more burning rectangles, rs)
 const HZ = { ct: 0, comp: { x: -88, z: -24, w: 12, py: 15.5, col: null }, crane: { x: -62, z: -20, ang: 0, r: 16, hy: 16, mag: 0, ta: 0, tr: 16, thy: 16, reach: [8, 29] }, pit: { x: 18, z: -88, w: 22, d: 12 }, V: null, alarmT: 0, msgT: 0 };
 const COMP_CYCLE = 26, COMP_WARN = 16, COMP_SLAM = 19.5, COMP_DOWN = 19.85, COMP_RISE = 21.5, COMP_TOP = 15.5;
 function compactorY(ct) { const t = ct % COMP_CYCLE; if (t < COMP_SLAM) return COMP_TOP; if (t < COMP_DOWN) { const f = (t - COMP_SLAM) / (COMP_DOWN - COMP_SLAM); return COMP_TOP * (1 - f * f); } if (t < COMP_RISE) return 0; return COMP_TOP * Math.min(1, (t - COMP_RISE) / (COMP_CYCLE - COMP_RISE)); }
 function inRect(x, z, cx, cz, w, d, pad = 0) { return Math.abs(x - cx) < w / 2 + pad && Math.abs(z - cz) < d / 2 + pad; }
 function inCompactor(x, z, pad = 0) { const c = HZ.comp; return inRect(x, z, c.x, c.z, c.w, c.w, pad); }
-function inPit(x, z, pad = 0) { const p = HZ.pit; return inRect(x, z, p.x, p.z, p.w, p.d, pad); }
+function inPit(x, z, pad = 0) { const rs = HZ.pit.rs; if (!rs) { const p = HZ.pit; return inRect(x, z, p.x, p.z, p.w, p.d, pad); } for (const q of rs) if (inRect(x, z, q[0], q[1], q[2], q[3], pad)) return true; return false; }
+// one of the pit's rectangles, picked by area: [x, z, w, d]
+function pitRect() { const rs = HZ.pit.rs; if (!rs || rs.length < 2) return rs ? rs[0] : [HZ.pit.x, HZ.pit.z, HZ.pit.w, HZ.pit.d]; let a = 0; for (const q of rs) a += q[2] * q[3]; let t = Math.random() * a; for (const q of rs) { t -= q[2] * q[3]; if (t <= 0) return q; } return rs[0]; }
 function hazardZone(x, z, pad = 0) { return inCompactor(x, z, pad + 1) || inPit(x, z, pad + 1); }
 // hazard consoles: hold the use key at one to set its hazard off now (the compactor slams, the crane drops its load where you aim, the pit erupts), then it recharges
-const CONSOLES = [{ k: 'comp', x: -78, z: -34, cd: 0, max: 40, word: 'SLAM', name: 'compactor', col: 0xff4a1a }, { k: 'crane', x: -47, z: -31, cd: 0, max: 30, word: 'DROP', name: 'magnet crane', col: 0x6ff6ff }, { k: 'pit', x: 36, z: -79, cd: 0, max: 45, word: 'ERUPT', name: 'molten pit', col: 0xffa020 },
-  // the north gate's two consoles, one each side of the wall: they slide the gate shut or open
-  { k: 'gate', x: 49.5, z: -45, cd: 0, max: 3, word: 'GATE', name: 'north gate', col: 0xffb020 }, { k: 'gate', x: 64.5, z: -44, cd: 0, max: 3, word: 'GATE', name: 'north gate', col: 0xffb020 }];
+// a console may carry its own words: ban [title, line] for the banner, tip for the prompt, busy while its hazard runs, did for the feed, face [x, z] to look at
+const CONSOLES = [];
 const ERUPT_T = 4.5;
 function consoleBusy(c) { if (c.k === 'comp') return HZ.ct % COMP_CYCLE >= COMP_WARN; if (c.k === 'pit') return (HZ.erupt || 0) > 0; return false; }
 function consoleNear(me) { for (let i = 0; i < CONSOLES.length; i++) { const c = CONSOLES[i]; if (Math.hypot(c.x - me.x, c.z - me.z) < 5 && me.y < 3) return { kind: 'hz', id: i, ready: c.cd <= 0 && !consoleBusy(c) }; } return null; }
-function consoleText(it) { const c = CONSOLES[it.id]; if (c.k === 'gate') return c.cd > 0 ? 'The north gate is moving' : `Hold ${keyGlyph('use')} to ${HZ.gate && HZ.gate.open ? 'CLOSE' : 'OPEN'} the north gate <small>(${HZ.gate && HZ.gate.open ? 'shut, enemies go round by the other gates' : 'lets the crew and the enemy through'})</small>`; if (c.cd > 0) return `${c.word} console recharging <small>(${Math.ceil(c.cd)}s)</small>`; if (consoleBusy(c)) return c.k === 'comp' ? 'The compactor is already coming down' : 'The pit is already erupting'; return `Hold ${keyGlyph('use')} to ${c.word} the ${c.name} <small>(${c.k === 'crane' ? 'drops its load where you aim' : c.k === 'pit' ? 'burns everything near the rim' : 'crushes everything inside'})</small>`; }
+function consoleText(it) { const c = CONSOLES[it.id]; if (!c) return ''; if (c.k === 'gate') return c.cd > 0 ? 'The north gate is moving' : `Hold ${keyGlyph('use')} to ${HZ.gate && HZ.gate.open ? 'CLOSE' : 'OPEN'} the north gate <small>(${HZ.gate && HZ.gate.open ? 'shut, enemies go round by the other gates' : 'lets the crew and the enemy through'})</small>`; if (c.cd > 0) return `${c.word} console recharging <small>(${Math.ceil(c.cd)}s)</small>`; if (consoleBusy(c)) return c.busy || (c.k === 'comp' ? 'The compactor is already coming down' : 'The pit is already erupting'); return `Hold ${keyGlyph('use')} to ${c.word} the ${c.name} <small>(${c.tip || (c.k === 'crane' ? 'drops its load where you aim' : c.k === 'pit' ? 'burns everything near the rim' : 'crushes everything inside')})</small>`; }
 // tell the host which console, and for the crane, the spot on the ground the camera looks at
 function consoleUse(it) { const v = new THREE.Vector3(); R.cam.getWorldDirection(v); const o = R.cam.position; let ax = null, az = null; if (v.y < -0.02) { const t = Math.min(140, -o.y / v.y); ax = o.x + v.x * t; az = o.z + v.z * t; } else { ax = o.x + v.x * 60; az = o.z + v.z * 60; } toHost({ t: 'hzuse', k: it.id, ax: +ax.toFixed(1), az: +az.toFixed(1) }); }
 // jump pads: step on one and it throws the mech along its arrow ([x, z, vx, vy, vz]): two onto the central deck, two onto container tops
-const JPADS = [[0, -15, 0, 23, 10.5], [0, 15, 0, 23, -10.5], [-24, -14.5, 0, 22, -6.5], [24, 14.5, 0, 22, 6.5]];
+const JPADS = [];
+// decks the enemy climbs by their ramps ({ x0, x1, z0, z1, y, ramps: [{ tx, tz, ux, uz, len, h }] }: the top of each ramp and the way down it), and lamp posts for fx.js ({ x, z, h, l, p }): each map's builder fills them
+const DECKS = [], LAMPS = [];
+const LANDMARKS = [];
+
+// ---------- maps: everything that depends on the map comes from its MAPS entry (data.js starts the table with the yard, maps.js adds the others) ----------
+// size: half the arena. spawn: the middle of the crew's front row. hz: where the press, the crane and the pit stand. consoles, pads, landmarks: as CONSOLES, JPADS and LANDMARKS.
+// div: the line the enemy AI has to cross by a gate or a bridge ({ axis, at, hw, def, ways(), tall: only for enemies taller than this }), or none. drops: fallback enemy drop points, [this side, the far side].
+// loot [x0, x1, z0, z1] and rain (half size): where wave-clear scrap and cars come down. props: what hostSpawnProps lays out. where(x, z): a name for a spot with no landmark near.
+// build: the name of its builder. look: colors for the hazards. gate: it has the north gate. rad: outlines for the radar. tod: per-weather changes to TOD (fx.js)
+Object.assign(MAPS[0], {
+  size: 104, spawn: [0, 22], build: 'buildYard', gate: 1,
+  hz: { comp: { x: -88, z: -24 }, crane: { x: -62, z: -20 }, pit: { x: 18, z: -88, w: 22, d: 12, rim: 1 } },
+  consoles: [{ k: 'comp', x: -78, z: -34, max: 40, word: 'SLAM', name: 'compactor', col: 0xff4a1a }, { k: 'crane', x: -47, z: -31, max: 30, word: 'DROP', name: 'magnet crane', col: 0x6ff6ff }, { k: 'pit', x: 36, z: -79, max: 45, word: 'ERUPT', name: 'molten pit', col: 0xffa020 },
+    // the north gate's two consoles, one each side of the wall: they slide the gate shut or open
+    { k: 'gate', x: 49.5, z: -45, max: 3, word: 'GATE', name: 'north gate', col: 0xffb020 }, { k: 'gate', x: 64.5, z: -44, max: 3, word: 'GATE', name: 'north gate', col: 0xffb020 }],
+  // two onto the central deck, two onto container tops
+  pads: [[0, -15, 0, 23, 10.5], [0, 15, 0, 23, -10.5], [-24, -14.5, 0, 22, -6.5], [24, 14.5, 0, 22, 6.5]],
+  landmarks: [['by the compactor', -88, -24], ['under the magnet crane', -62, -20], ['by the molten pit', 18, -88], ['on the plaza', 80, 0], ['at the north tower', 84, -66], ['at the south tower', 84, 70], ['on the deck', 0, 0]],
+  // the district wall: the gates (the north one only while open) and every breach
+  div: { axis: 'x', at: DISTRICT_X + 1, hw: 1, def: 0, ways() { const w = []; if (!HZ.gate || HZ.gate.open) w.push(-56); w.push(0, 56); for (const o of WK.segs) if (o.k === 'wall' && o.st >= 3) w.push(o.z); return w; } },
+  drops: [[[-60, 62], [-34, -62], [30, -30], [-84, 4], [40, 72], [0, 82], [-20, -40]], [[96, -30], [96, 30], [70, -84], [70, 84], [100, 0], [74, -46]]],
+  loot: [-20, 20, -10, 30], rain: 40,
+  props: {
+    // stacked blocks in the clean district: a wall facing the middle gate, two pylons, climbable steps by each tower. Break a low one and the rest come down
+    blocks() { const b = []; for (let i = 0; i < 5; i++) for (let l = 0; l < 3; l++) b.push([68, -5.6 + i * 2.8, l]); for (const s of [-1, 1]) for (let l = 0; l < 4; l++) b.push([92, s * 16, l]); for (const s of [-1, 1]) for (let c = 0; c < 3; c++) for (let l = 0; l < 3 - c; l++) b.push([72, s * (70 - c * 2.8), l]); return b; },
+    near: { crane: [['car', 3, 10, 26], ['wreck', 2, 10, 26], ['barrel', 2, 10, 26]], pit: [['car', 2, 12, 22], ['barrel', 2, 10, 20]], comp: [['car', 1, 12, 20]] },
+    pillars: [[-14, -14], [14, -14], [-14, 14], [14, 14], [-40, 0], [40, 0], [0, -48], [0, 50], [-30, -46], [30, 46]],
+    scatter: [['car', 9], ['van', 5], ['barrel', 10], ['crate', 12], ['car', 3, 80, 0, 16, 40]],
+    // a parking row of cars right in front of the crew
+    park: [[-9, 8, 'car'], [0, 8, 'van'], [9, 8, 'car']],
+    depots: [[-30, -6], [22, -46], [-62, 40], [40, 30], [-84, -50], [96, -24], [100, 78]], tanks: 3,
+  },
+  where(x, z) {
+    const ns = z < -35 ? 'north' : z > 35 ? 'south' : '', ew = x > DISTRICT_X ? '' : x < -35 ? 'west' : x > 25 ? 'east' : '';
+    if (x > DISTRICT_X) return 'in the ' + (ns ? ns + ' ' : '') + 'district';
+    return ns || ew ? `in the ${ns}${ns && ew ? '-' : ''}${ew} yard` : 'in the middle of the yard';
+  },
+});
+// put a map in play: its size, its hazards, its consoles, pads and landmarks. An id nobody knows is the yard
+function mapSet(id) {
+  MAP = MAPS.find(m => m.id === id) || MAPS[0]; ARENA = MAP.size; const h = MAP.hz, p = h.pit;
+  Object.assign(HZ.comp, { x: h.comp.x, z: h.comp.z, name: h.comp.name || 'Compactor' });
+  Object.assign(HZ.crane, { x: h.crane.x, z: h.crane.z, reach: h.crane.reach || [8, 29] });
+  Object.assign(HZ.pit, { x: p.x, z: p.z, w: p.w, d: p.d, rs: p.rs || [[p.x, p.z, p.w, p.d]], name: p.name || 'Molten Pit', look: p.look || 'lava' });
+  CONSOLES.length = 0; for (const c of MAP.consoles) CONSOLES.push(Object.assign({}, c, { cd: 0 }));
+  JPADS.length = 0; JPADS.push(...MAP.pads); LANDMARKS.length = 0; LANDMARKS.push(...MAP.landmarks);
+  return MAP;
+}
+function mapId(id) { return MAPS.some(m => m.id === id) ? id : MAPS[0].id; }
+// which side of the map's dividing line a spot is on (true everywhere on a map with none)
+function mapSide(x, z) { const D = MAP.div; return !D || (D.axis === 'x' ? x : z) < D.at; }
+// where wave-clear scrap comes down: in the map's loot box, clear of the hazards
+function lootSpot() { const L = MAP.loot; let x = 0, z = 0; for (let i = 0; i < 12; i++) { x = rnd(L[0], L[1]); z = rnd(L[2], L[3]); if (!hazardZone(x, z, 2)) break; } return [x, z]; }
 
 // free the GPU memory of the last match's scene. Cached materials (MAT) stay, so their shaders don't recompile
 function disposeScene(S) {
   if (!S) return; if (S.background && S.background.isTexture) S.background.dispose(); if (S.environment) S.environment.dispose(); const keep = new Set([...Object.values(MAT), ...(typeof HALO !== 'undefined' ? Object.values(HALO) : [])]);
   S.traverse(o => { if (o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } if (o.geometry) o.geometry.dispose(); const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); if (!keep.has(m)) m.dispose(); } });
 }
-function buildArena(seed) {
-  disposeScene(R.scene);
-  const S = new THREE.Scene(); R.scene = S; COL.length = 0; RAMPS.length = 0; STATIC_MESHES.length = 0; SBATCH.length = 0; wkReset();
+// build the arena of a match: map is a MAPS id (none, or one nobody knows: the yard)
+function buildArena(seed, map) {
+  mapSet(map); disposeScene(R.scene);
+  const S = new THREE.Scene(); R.scene = S; COL.length = 0; RAMPS.length = 0; DECKS.length = 0; LAMPS.length = 0; STATIC_MESHES.length = 0; SBATCH.length = 0; wkReset(); HZ.V = {};
+  const r = mulberry(seed);
+  ({ buildYard, buildFoundry, buildDrydock })[MAP.build](S, r);
+  buildHazards(S);
+  wkBuild(S);
+  if (MAP.seal) sealWalls();
+  flushStatic();
+  // first person rig (arms attach to the camera)
+  S.add(R.cam);
+  return r;
+}
+function buildYard(S, r) {
   S.background = skyTexture();
   S.fog = new THREE.Fog(0x8a4630, 50, 250);
   // warm low sun for the key, a dusky violet sky fill so shade reads cool, warm bounce off the dirt
@@ -137,7 +204,6 @@ function buildArena(seed) {
   // ground
   const gnd = new THREE.Mesh(new THREE.PlaneGeometry(440, 440), new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: 0.95, metalness: 0.05 }));
   gnd.material.map.repeat.set(18, 18); gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; S.add(gnd); STATIC_MESHES.push(gnd);
-  const r = mulberry(seed);
   // distant skyline: junk heaps to the west, clean towers to the east
   const far = mat(0x2a1a14, { roughness: 1 }), farT = mat(0x1c1a22, { roughness: 0.8, metalness: 0.2 });
   for (let i = 0; i < 64; i++) {
@@ -168,9 +234,10 @@ function buildArena(seed) {
   for (const sx of [-1, 1]) {
     const len = 14, x0 = sx * 13, x1 = sx * (13 + len);
     const rp = new THREE.Mesh(new THREE.BoxGeometry(len + 0.6, 0.6, 7), steel);
-    rp.position.set((x0 + x1) / 2, 2.6, 0); rp.rotation.z = sx * Math.atan2(5.5, len); rp.castShadow = rp.receiveShadow = true; sadd(rp, 1);
+    rp.position.set((x0 + x1) / 2, 2.6, 0); rp.rotation.z = -sx * Math.atan2(5.5, len); rp.castShadow = rp.receiveShadow = true; sadd(rp, 1);
     RAMPS.push({ x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: -3.5, z1: 3.5, hx: sx, len, h: 5.5, xs: x0 });
   }
+  DECKS.push({ x0: -13.5, x1: 13.5, z0: -6.5, z1: 6.5, y: 5.5, ramps: [-1, 1].map(sx => ({ tx: sx * 13, tz: 0, ux: sx, uz: 0, len: 14, h: 5.5 })) });
   // crane wreck
   const crane = mat(0xc98a1a, { metalness: 0.5 });
   const cx = -38, cz = 34;
@@ -195,7 +262,7 @@ function buildArena(seed) {
     const o = wkTop('lamp', x, z, 0);
     const l = new THREE.PointLight(0xffb060, 1.1, 30, 2); l.position.set(x, 9.5, z); l.userData.qhi = 1; l.visible = QCUR === 'high'; S.add(l);
     const pool = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: lin(0x6a4020), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.06, z); pool.userData.qlo = 1; pool.visible = QCUR !== 'high'; S.add(pool);
-    const h = halo(0xffc070, 7, 0.5); h.position.set(x, 10, z); S.add(h); o.fx.push(l, pool, h);
+    const h = halo(0xffc070, 7, 0.5); h.position.set(x, 10, z); S.add(h); o.fx.push(l, pool, h); LAMPS.push({ x, z, h, l, p: pool });
   }
   // fences and sheet-metal walls across the yard: cover that a few shots, a thrown car or a dash tears open
   for (const x of [-9, -3, 3, 9]) wkSeg('fence', x, 46, 6, 0);
@@ -204,12 +271,6 @@ function buildArena(seed) {
   for (const x of [-37, -31, -25, -19]) wkSeg('sheet', x, -60, 6, 0);
   for (const x of [-63, -57, -51]) wkSeg('sheet', x, 66, 6, 0);
   buildDistrict(S, r);
-  buildHazards(S);
-  wkBuild(S);
-  flushStatic();
-  // first person rig (arms attach to the camera)
-  S.add(R.cam);
-  return r;
 }
 
 // the clean district: light panels, teal strips, a plaza and two towers
@@ -269,9 +330,9 @@ function buildDistrict(S, r) {
 
 // hazards: the crushing compactor, the magnet crane and the molten pit
 function buildHazards(S) {
-  const V = HZ.V || (HZ.V = {}), C = HZ.comp, K = HZ.crane, P = HZ.pit;
+  const V = HZ.V || (HZ.V = {}), C = HZ.comp, K = HZ.crane, P = HZ.pit, LK = MAP.look || {};
   HZ.ct = 0; HZ.alarmT = 0; HZ.msgT = 0; Object.assign(K, { ang: -0.6, r: 16, hy: 16, mag: 0, ta: -0.6, tr: 16, thy: 16, st: 'idle', timer: 6, carry: 0, tgt: 0, dtE: 0, dt: [K.x, K.z] }); C.py = COMP_TOP;
-  const steel = mat(0x4a4744, { metalness: 0.7, roughness: 0.45 }), dark = mat(0x23201e), yel = mat(0xffc21a, { metalness: 0.4, roughness: 0.5 }), stripeM = new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.7, metalness: 0.3 });
+  const steel = mat(LK.steel || 0x4a4744, { metalness: 0.7, roughness: 0.45 }), dark = mat(LK.dark || 0x23201e), yel = mat(LK.frame || 0xffc21a, { metalness: 0.4, roughness: 0.5 }), stripeM = new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.7, metalness: 0.3 });
   // compactor: four posts, a housing up top and a press plate that slams every 26 seconds
   const hw = C.w / 2;
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(C.w + 2, C.w + 2), stripeM); pad.material.map.repeat.set(4, 4); pad.rotation.x = -Math.PI / 2; pad.position.set(C.x, 0.03, C.z); pad.receiveShadow = true; sadd(pad);
@@ -288,7 +349,7 @@ function buildHazards(S) {
   sadd(box(2.6, 26, 2.6, yel, K.x, 13, K.z), 1); addCol(K.x, K.z, 2.6, 2.6, 0, 26); for (let y = 3; y < 26; y += 3) sadd(box(2.8, 0.25, 2.8, dark, K.x, y, K.z));
   sadd(box(5, 1.2, 5, dark, K.x, 0.6, K.z), 1); addCol(K.x, K.z, 5, 5, 0, 1.2);
   const jib = new THREE.Group(); jib.position.set(K.x, 26, K.z); S.add(jib); V.jib = jib;
-  jib.add(box(3.4, 3, 3.4, mat(0xd99a1a, { metalness: 0.4 }), 0, 1.5, 0)); jib.add(box(32, 1.2, 1.4, yel, 15, 3.4, 0)); jib.add(box(9, 1.2, 1.4, yel, -5.5, 3.4, 0)); jib.add(box(3, 2.6, 2.4, mat(0x444444, { roughness: 0.9 }), -9, 2, 0));
+  jib.add(box(3.4, 3, 3.4, mat(LK.cab || 0xd99a1a, { metalness: 0.4 }), 0, 1.5, 0)); jib.add(box(32, 1.2, 1.4, yel, 15, 3.4, 0)); jib.add(box(9, 1.2, 1.4, yel, -5.5, 3.4, 0)); jib.add(box(3, 2.6, 2.4, mat(0x444444, { roughness: 0.9 }), -9, 2, 0));
   const glass = box(0.1, 1.2, 2.4, mat(0x1a2a33, { metalness: 0.9, roughness: 0.1 }), 1.75, 1.9, 0); jib.add(glass);
   const trolley = box(2, 0.8, 2, dark, 16, 2.4, 0); jib.add(trolley); V.trolley = trolley;
   const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 5), dark); S.add(cable); V.cable = cable;
@@ -296,15 +357,20 @@ function buildHazards(S) {
   mag.add(box(1, 0.7, 1, mat(0xc0281a), 0, 0.75, 0)); const mh = halo(0x6ff6ff, 6, 0.6); mh.raycast = () => { }; mh.position.y = -0.6; mh.visible = false; mag.add(mh);
   mag.userData.pid = 'crane'; S.add(mag); STATIC_MESHES.push(mag); V.mag = mag; V.mring = mring; V.mhalo = mh;
   // molten pit: a low broken rim, glowing slag that eats anything that stands or lands in it
-  const lt = lavaTexture(); lt.repeat.set(P.w / 10, P.d / 10);
-  const lava = new THREE.Mesh(new THREE.PlaneGeometry(P.w, P.d), new THREE.MeshBasicMaterial({ map: lt, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); lava.rotation.x = -Math.PI / 2; lava.position.set(P.x, 0.04, P.z); S.add(lava); V.lava = lava;
-  const crust = new THREE.Mesh(new THREE.PlaneGeometry(P.w + 3, P.d + 3), new THREE.MeshStandardMaterial({ color: lin(0x1c1410), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); crust.rotation.x = -Math.PI / 2; crust.position.set(P.x, 0.02, P.z); crust.receiveShadow = true; S.add(crust);
-  const rimM = mat(0x3a3430, { roughness: 0.9 });
-  for (const [x0, x1, z0, z1] of [[-P.w / 2 - 1.5, -3, -P.d / 2 - 1.5, -P.d / 2], [3, P.w / 2 + 1.5, -P.d / 2 - 1.5, -P.d / 2], [-P.w / 2 - 1.5, -2, P.d / 2, P.d / 2 + 1.5], [4, P.w / 2 + 1.5, P.d / 2, P.d / 2 + 1.5], [-P.w / 2 - 1.5, -P.w / 2, -P.d / 2, -2], [P.w / 2, P.w / 2 + 1.5, 2, P.d / 2]]) {
-    const w = x1 - x0, d = z1 - z0, x = P.x + (x0 + x1) / 2, z = P.z + (z0 + z1) / 2; sadd(box(w, 0.7, d, rimM, x, 0.35, z), 1); addCol(x, z, w, d, 0, 0.7);
-  }
-  for (const [x, z] of [[-1, -1], [1, 1], [-1, 1]]) { const h = halo(0xff7a20, 16, 0.35); h.position.set(P.x + x * P.w / 4, 1.2, P.z + z * P.d / 5); S.add(h); }
-  V.pitLight = null; { const l = new THREE.PointLight(0xff6a20, 1.8, 34, 2); l.position.set(P.x, 3, P.z); l.userData.qhi = 1; l.visible = QCUR === 'high'; S.add(l); V.pitLight = l; }
+  // (on other maps the same hazard is a slag channel in several stretches, or a thruster's blast strip: one mesh for all its rectangles, the texture laid 10 m to a tile)
+  const lt = P.look === 'blast' ? blastTexture() : lavaTexture(), hot = P.look === 'blast' ? 0x7fd8ff : 0xff7a20;
+  const lg = mergeGeo(P.rs.map(([x, z, w, d]) => { const g = new THREE.PlaneGeometry(w, d), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 10, u.getY(i) * d / 10); const m = new THREE.Mesh(g); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.04, z); m.updateMatrix(); return m; }));
+  const lava = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ map: lt, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); S.add(lava); V.lava = lava;
+  if (MAP.hz.pit.rim) {
+    const crust = new THREE.Mesh(new THREE.PlaneGeometry(P.w + 3, P.d + 3), new THREE.MeshStandardMaterial({ color: lin(0x1c1410), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })); crust.rotation.x = -Math.PI / 2; crust.position.set(P.x, 0.02, P.z); crust.receiveShadow = true; S.add(crust);
+    const rimM = mat(0x3a3430, { roughness: 0.9 });
+    for (const [x0, x1, z0, z1] of [[-P.w / 2 - 1.5, -3, -P.d / 2 - 1.5, -P.d / 2], [3, P.w / 2 + 1.5, -P.d / 2 - 1.5, -P.d / 2], [-P.w / 2 - 1.5, -2, P.d / 2, P.d / 2 + 1.5], [4, P.w / 2 + 1.5, P.d / 2, P.d / 2 + 1.5], [-P.w / 2 - 1.5, -P.w / 2, -P.d / 2, -2], [P.w / 2, P.w / 2 + 1.5, 2, P.d / 2]]) {
+      const w = x1 - x0, d = z1 - z0, x = P.x + (x0 + x1) / 2, z = P.z + (z0 + z1) / 2; sadd(box(w, 0.7, d, rimM, x, 0.35, z), 1); addCol(x, z, w, d, 0, 0.7);
+    }
+    for (const [x, z] of [[-1, -1], [1, 1], [-1, 1]]) { const h = halo(hot, 16, 0.35); h.position.set(P.x + x * P.w / 4, 1.2, P.z + z * P.d / 5); S.add(h); }
+  } else for (const [x, z, w, d] of P.rs) for (let i = 0, n = Math.max(1, Math.round(Math.max(w, d) / 14)); i < n; i++) { const f = (i + 0.5) / n - 0.5, h = P.look === 'blast' ? halo(hot, 9, 0.16) : halo(hot, 15, 0.32); h.position.set(x + (w > d ? f * w : 0), 1.2, z + (w > d ? 0 : f * d)); S.add(h); }
+  // a light over the pit (only the two longest stretches of a channel get one)
+  V.pitLights = []; for (const [x, z] of MAP.hz.pit.lights || [[P.x, P.z]]) { const l = new THREE.PointLight(P.look === 'blast' ? 0x6ad0ff : 0xff6a20, 1.8, 34, 2); l.position.set(x, 3, z); l.userData.qhi = 1; l.visible = QCUR === 'high'; S.add(l); V.pitLights.push(l); } V.pitLight = V.pitLights[0] || null;
   HZ.erupt = 0; HZ.fires = []; buildConsoles(S, steel, dark, stripeM); buildPads(S);
 }
 // a console faces the player who stands at it, with its hazard behind: a striped pedestal, a slanted screen with a word and a charge bar, a lamp on a post
@@ -318,7 +384,7 @@ function consoleScreen(word, col) {
 function buildConsoles(S, steel, dark, stripeM) {
   const V = HZ.V; V.cons = [];
   for (const c of CONSOLES) {
-    c.cd = 0; const H = c.k === 'comp' ? HZ.comp : c.k === 'crane' ? HZ.crane : c.k === 'gate' ? { x: DISTRICT_X + 1, z: -56 } : HZ.pit;
+    c.cd = 0; const H = c.face ? { x: c.face[0], z: c.face[1] } : c.k === 'comp' ? HZ.comp : c.k === 'crane' ? HZ.crane : c.k === 'gate' ? { x: DISTRICT_X + 1, z: -56 } : HZ.pit;
     const g = new THREE.Group(); g.position.set(c.x, 0, c.z); g.rotation.y = Math.atan2(c.x - H.x, c.z - H.z); g.scale.setScalar(1.6);
     const st = [box(2.2, 1.3, 1.3, steel, 0, 0.65, -0.15), box(2.3, 0.3, 1.4, stripeM, 0, 0.15, -0.15), box(0.18, 3.4, 0.18, dark, 0.95, 1.7, -0.7)];
     const pan = new THREE.Group(); pan.position.set(0, 1.55, 0.1); pan.rotation.x = -0.6; g.add(pan);
@@ -347,7 +413,7 @@ function buildPads(S) {
 function groundAt(x, z, y, step = 1.0) {
   let h = 0;
   for (const c of COL) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && c.y1 <= y + step && c.y1 > h) h = c.y1;
-  for (const rp of RAMPS) if (x > rp.x0 && x < rp.x1 && z > rp.z0 && z < rp.z1) { const t = clamp(1 - Math.abs(x - rp.xs) / rp.len, 0, 1); const rh = t * rp.h; if (rh <= y + step + 0.6 && rh > h) h = rh; }
+  for (const rp of RAMPS) if (x > rp.x0 && x < rp.x1 && z > rp.z0 && z < rp.z1) { const t = clamp(1 - Math.abs(rp.zs === undefined ? x - rp.xs : z - rp.zs) / rp.len, 0, 1); const rh = t * rp.h; if (rh <= y + step + 0.6 && rh > h) h = rh; } // a ramp climbs along x to its top at xs, or along z to zs
   return h;
 }
 // push a circle at (x,z) radius rad with feet y and height ht out of static boxes. returns [x,z,hit]
@@ -368,12 +434,10 @@ function pushOut(x, z, rad, y, ht) {
 function pointSolid(x, y, z) { if (y < 0) return true; for (const c of COL) if (x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y > c.y0 && y < c.y1) return true; return Math.abs(x) > ARENA + 3 || Math.abs(z) > ARENA + 3; }
 
 // ---------- hazards and airdrops on every client (the host decides, everyone draws the same thing) ----------
-const LANDMARKS = [['by the compactor', -88, -24], ['under the magnet crane', -62, -20], ['by the molten pit', 18, -88], ['on the plaza', 80, 0], ['at the north tower', 84, -66], ['at the south tower', 84, 70], ['on the deck', 0, 0]];
+// a name for a spot: the nearest landmark of the map in play (a landmark may carry its own reach as a fourth number), or the part of the map it is in
 function whereName(x, z) {
-  let best = null, bd = 22; for (const [n, lx, lz] of LANDMARKS) { const d = Math.hypot(x - lx, z - lz); if (d < bd) { bd = d; best = n; } } if (best) return best;
-  const ns = z < -35 ? 'north' : z > 35 ? 'south' : '', ew = x > DISTRICT_X ? '' : x < -35 ? 'west' : x > 25 ? 'east' : '';
-  if (x > DISTRICT_X) return 'in the ' + (ns ? ns + ' ' : '') + 'district';
-  return ns || ew ? `in the ${ns}${ns && ew ? '-' : ''}${ew} yard` : 'in the middle of the yard';
+  let best = null, bd = 1; for (const [n, lx, lz, lr] of LANDMARKS) { const d = Math.hypot(x - lx, z - lz) / (lr || 22); if (d < bd) { bd = d; best = n; } } if (best) return best;
+  return MAP.where(x, z);
 }
 let BLOCK_MAT = null;
 function blockMat() {
@@ -409,7 +473,7 @@ function worldMsg(m) {
     case 'hz': if (!NET.host) { HZ.ct = m.a[0]; K.ta = m.a[1]; K.tr = m.a[2]; K.thy = m.a[3]; K.mag = m.a[4]; const N = CONSOLES.length; if (m.a.length >= 7 + N) { for (let i = 0; i < N; i++) CONSOLES[i].cd = m.a[5 + i]; HZ.erupt = m.a[5 + N]; if (HZ.gate) HZ.gate.open = m.a[6 + N]; } } break;
     case 'hzuse': { const c = CONSOLES[m.k]; if (!c) break; c.cd = c.max; if (c.k === 'pit') HZ.erupt = ERUPT_T;
       if (c.k === 'gate') { if (HZ.gate) HZ.gate.open = m.o ? 1 : 0; sfxAt('alarm', c.x, c.z, 1); sfxAt('vent', DISTRICT_X, -56, 1.2); if (m.by === NET.myId) banner(m.o ? 'GATE OPENING' : 'GATE CLOSING', m.o ? 'The north gate slides open' : 'Enemies will have to go round by the other gates', 1.6); break; } sparks(c.x, 2, c.z, 16, 5, [0.5, 1, 0.9]); sfxAt('supon', c.x, c.z, 1.2); if (c.k !== 'comp') sfxAt('alarm', c.x, c.z, 1.4);
-      if (m.by === NET.myId) banner(c.k === 'comp' ? 'COMPACTOR SLAM' : c.k === 'crane' ? 'CRANE DROP' : 'PIT ERUPTION', c.k === 'comp' ? 'The press comes down in a second' : c.k === 'crane' ? 'The magnet swings to where you aimed' : 'Slag sprays over the rim for a few seconds', 1.6); break; }
+      if (m.by === NET.myId) { if (c.ban) banner(c.ban[0], c.ban[1], 1.6); else banner(c.k === 'comp' ? 'COMPACTOR SLAM' : c.k === 'crane' ? 'CRANE DROP' : 'PIT ERUPTION', c.k === 'comp' ? 'The press comes down in a second' : c.k === 'crane' ? 'The magnet swings to where you aimed' : 'Slag sprays over the rim for a few seconds', 1.6); } break; }
     case 'hzno': banner('', m.k === 'crane' ? 'Nothing in reach for the magnet to lift' : 'Not ready yet', 1.2); break;
     case 'fire': addFire(m); break;
     case 'wk': case 'wkt': case 'wks': wkMsg(m); break;
@@ -441,15 +505,22 @@ function worldUpdate(dt) {
   if (K.mag && Math.random() < 0.5) emit(0, mx + rnd(-1.6, 1.6), K.hy - 0.5, mz + rnd(-1.6, 1.6), 0, rnd(-3, -1), 0, 0.4, 0.85, 1, 0.3, 0);
   if (me && !me.down && K.mag) { const dx = mx - me.x, dz = mz - me.z, d = Math.hypot(dx, dz); if (d < 9 && d > 0.6 && K.hy - me.y < 11) { const f = 45 * (1 - d / 9) * dt; me.vx += dx / d * f; me.vz += dz / d * f; if (Math.random() < 0.1) FX.shake = Math.max(FX.shake, 0.12); } }
   // molten pit: rolling slag, embers, sizzle on whatever stands in it
-  V.lava.material.map.offset.set((HZ.ct * 0.015) % 1, Math.sin(HZ.ct * 0.25) * 0.06);
-  if (Math.random() < 0.9) emit(0, P.x + rnd(-P.w / 2, P.w / 2), 0.2, P.z + rnd(-P.d / 2, P.d / 2), rnd(-0.6, 0.6), rnd(2, 5), rnd(-0.6, 0.6), 1, rnd(0.4, 0.6), 0.1, rnd(0.6, 1.4), -1);
-  if (V.pitLight) V.pitLight.intensity = 1.7 + Math.sin(HZ.ct * 3.1) * 0.25 + Math.sin(HZ.ct * 7.3) * 0.1;
-  for (const E of G.ev.values()) if (inPit(E.x, E.z) && E.y < 0.8 && Math.random() < 0.5) { sparks(E.x, 0.5, E.z, 3, 4, [1, 0.5, 0.1]); if (Math.random() < 0.2) smoke(E.x, 1, E.z, 1, 0.5, 0.2, 1.2); }
-  if (me && !me.down && inPit(me.x, me.z) && me.y < 0.8 && Math.random() < 0.5) { sparks(me.x, 0.4, me.z, 2, 4, [1, 0.5, 0.1]); FX.shake = Math.max(FX.shake, 0.1); }
+  // (a thruster's blast strip burns blue-white and its wash runs along the strip, away from the nozzle)
+  const bl = P.look === 'blast', pc = bl ? [0.45, 0.8, 1] : [1, 0.5, 0.1], pk = bl ? 1 : Math.min(3, P.rs.length), pg = () => bl ? rnd(0.7, 0.9) : rnd(0.4, 0.6);
+  if (bl) V.lava.material.map.offset.set((-HZ.ct * 0.6) % 1, 0); else V.lava.material.map.offset.set((HZ.ct * 0.015) % 1, Math.sin(HZ.ct * 0.25) * 0.06);
+  for (let i = 0; i < pk; i++) if (Math.random() < 0.9) { const [qx, qz, qw, qd] = pitRect(); if (bl) emit(0, qx + rnd(-qw / 2, qw / 2), 0.3, qz + rnd(-qd / 2, qd / 2) * 0.7, rnd(-9, -4), rnd(0.5, 2.5), rnd(-0.5, 0.5), 0.5, pg(), 1, rnd(0.3, 0.7), 0); else emit(0, qx + rnd(-qw / 2, qw / 2), 0.2, qz + rnd(-qd / 2, qd / 2), rnd(-0.6, 0.6), rnd(2, 5), rnd(-0.6, 0.6), 1, pg(), 0.1, rnd(0.6, 1.4), -1); }
+  for (const l of V.pitLights) l.intensity = 1.7 + Math.sin(HZ.ct * 3.1 + l.position.x) * 0.25 + Math.sin(HZ.ct * 7.3) * 0.1;
+  for (const E of G.ev.values()) if (inPit(E.x, E.z) && E.y < 0.8 && Math.random() < 0.5) { sparks(E.x, 0.5, E.z, 3, 4, pc); if (Math.random() < 0.2) smoke(E.x, 1, E.z, 1, 0.5, 0.2, 1.2); }
+  if (me && !me.down && inPit(me.x, me.z) && me.y < 0.8 && Math.random() < 0.5) { sparks(me.x, 0.4, me.z, 2, 4, pc); FX.shake = Math.max(FX.shake, 0.1); }
   // eruption: slag sprays high over the rim
   const er = HZ.erupt || 0; if (!NET.host && er > 0) HZ.erupt = Math.max(0, er - dt);
   V.lava.material.color.setScalar(er > 0 ? 1.6 + Math.sin(HZ.ct * 20) * 0.3 : 1);
-  if (er > 0) { for (let i = 0; i < 6; i++) emit(0, P.x + rnd(-P.w / 2, P.w / 2), 0.4, P.z + rnd(-P.d / 2, P.d / 2), rnd(-5, 5), rnd(8, 20), rnd(-5, 5), 1, rnd(0.35, 0.6), 0.05, rnd(0.8, 1.6), 22); if (Math.random() < 0.25) smoke(P.x + rnd(-8, 8), 2, P.z + rnd(-4, 4), 2, 2, 0.15, 2.5); if (V.pitLight) V.pitLight.intensity = 4 + Math.random() * 2; if (me) { const d = Math.hypot(me.x - P.x, me.z - P.z); if (d < 40) FX.shake = Math.max(FX.shake, 0.25 * (1 - d / 40)); } if (Math.random() < dt * 3) sfxAt('flamer', P.x, P.z, 2); }
+  if (er > 0) {
+    const near = me ? P.rs.reduce((a, q) => Math.min(a, Math.hypot(me.x - clamp(me.x, q[0] - q[2] / 2, q[0] + q[2] / 2), me.z - clamp(me.z, q[1] - q[3] / 2, q[1] + q[3] / 2))), 1e9) + Math.min(P.w, P.d) / 2 : 1e9, n = P.rs.length > 1 ? 14 : 6;
+    for (let i = 0; i < n; i++) { const [qx, qz, qw, qd] = pitRect(); if (bl) { emit(0, qx + rnd(-qw / 2, qw / 2), rnd(0.4, 3), qz + rnd(-qd / 2, qd / 2), rnd(-40, -18), rnd(-1, 5), rnd(-3, 3), 0.55, rnd(0.8, 1), 1, rnd(0.35, 0.8), 0); if (i < 3) emit(flameIdx(), qx + rnd(-qw / 2, qw / 2), rnd(0.5, 3.5), qz + rnd(-qd / 2, qd / 2) * 0.8, rnd(-30, -14), rnd(0, 3), rnd(-2, 2), 0.5, 0.8, 1, rnd(0.3, 0.6), 0); } else emit(0, qx + rnd(-qw / 2, qw / 2), 0.4, qz + rnd(-qd / 2, qd / 2), rnd(-5, 5), rnd(8, 20), rnd(-5, 5), 1, rnd(0.35, 0.6), 0.05, rnd(0.8, 1.6), 22); }
+    if (Math.random() < 0.25) { const [qx, qz, qw, qd] = pitRect(); smoke(qx + rnd(-qw / 2, qw / 2) * 0.7, 2, qz + rnd(-qd / 2, qd / 2) * 0.7, 2, 2, bl ? 0.5 : 0.15, 2.5); }
+    for (const l of V.pitLights) l.intensity = 4 + Math.random() * 2; if (me && near < 40) FX.shake = Math.max(FX.shake, 0.25 * (1 - near / 40)); if (Math.random() < dt * 3) { const [qx, qz] = pitRect(); sfxAt('flamer', qx, qz, 2); }
+  }
   // consoles: the screen glows and the bar fills as it recharges, the lamp blinks when ready
   if (!NET.host) for (const c of CONSOLES) if (c.cd > 0) c.cd = Math.max(0, c.cd - dt);
   for (let i = 0; i < CONSOLES.length; i++) {
@@ -467,7 +538,8 @@ function worldUpdate(dt) {
   // jump pads throw the pilot standing on them
   if (me && !me.down && me.ground && me.y < 0.7) for (const [x, z, vx, vy, vz] of JPADS) if (Math.hypot(me.x - x, me.z - z) < 2.2) { me.vx = vx + (x - me.x) * 0.85; me.vy = vy; me.vz = vz + (z - me.z) * 0.85; me.ground = false; me.y += 0.1; me.zipT = 1.6; FX.shake = Math.max(FX.shake, 0.35); sfx('jet', 1.2); sfx('supchg', 0.5); dust(x, z, 12, 2.5); toHost({ t: 'jpad' }); break; }
   // plaza halo ring
-  V.ring.rotation.y += dt * 0.7; V.ring.rotation.x = Math.PI / 2 + Math.sin(HZ.ct * 0.6) * 0.25;
+  if (V.ring) { V.ring.rotation.y += dt * 0.7; V.ring.rotation.x = Math.PI / 2 + Math.sin(HZ.ct * 0.6) * 0.25; }
+  if (V.tick) V.tick(dt);
   // airdrops: the beam reaches from the ground into the sky, the chute folds on landing
   for (const D of G.pv.values()) if (D.type === 'drop') {
     const u = D.m.userData, gy = groundAt(D.x, D.z, D.y + 0.5), air = D.y - gy > 0.5;
@@ -503,7 +575,11 @@ function inFire(x, z) { const F = HZ.fires; if (F) for (const f of F) if (Math.h
 // radar marks: airdrops (pinned to the edge when far), the compactor when it is about to slam, the pit
 function worldRadar(x, me, sc, W) {
   const R2 = W / 2 - 5, at = (wx, wz, pin) => { let dx = (wx - me.x) * sc, dz = (wz - me.z) * sc; const d = Math.hypot(dx, dz); if (d > R2) { if (!pin) return null; dx *= R2 / d; dz *= R2 / d; } return [dx, dz]; };
-  const p = at(HZ.pit.x, HZ.pit.z); if (p) { x.fillStyle = 'rgba(255,110,30,.55)'; x.fillRect(p[0] - HZ.pit.w * sc / 2, p[1] - HZ.pit.d * sc / 2, HZ.pit.w * sc, HZ.pit.d * sc); }
+  // the map's own outlines (a hull, bridges), clipped to the dial; then the pit, each of its rectangles
+  const clip = (cx, cz, w, d) => { const x0 = Math.max(-R2, (cx - w / 2 - me.x) * sc), x1 = Math.min(R2, (cx + w / 2 - me.x) * sc), z0 = Math.max(-R2, (cz - d / 2 - me.z) * sc), z1 = Math.min(R2, (cz + d / 2 - me.z) * sc); return x1 > x0 && z1 > z0 && Math.hypot(Math.max(x0, Math.min(0, x1)), Math.max(z0, Math.min(0, z1))) < R2 ? [x0, z0, x1 - x0, z1 - z0] : null; };
+  if (MAP.rad) for (const [cx, cz, w, d, col, fill] of MAP.rad) { const q = clip(cx, cz, w, d); if (!q) continue; if (fill) { x.fillStyle = col; x.fillRect(...q); } else { x.strokeStyle = col; x.lineWidth = 1.5; x.strokeRect(...q); } }
+  if (HZ.pit.rs.length > 1 || MAP.rad) { x.fillStyle = HZ.pit.look === 'blast' ? 'rgba(110,210,255,.5)' : 'rgba(255,110,30,.55)'; for (const [cx, cz, w, d] of HZ.pit.rs) { const q = clip(cx, cz, w, d); if (q) x.fillRect(...q); } }
+  else { const p = at(HZ.pit.x, HZ.pit.z); if (p) { x.fillStyle = 'rgba(255,110,30,.55)'; x.fillRect(p[0] - HZ.pit.w * sc / 2, p[1] - HZ.pit.d * sc / 2, HZ.pit.w * sc, HZ.pit.d * sc); } }
   const t = HZ.ct % COMP_CYCLE, c = at(HZ.comp.x, HZ.comp.z); if (c) { x.strokeStyle = t >= COMP_WARN && t < COMP_DOWN && (G.t * 4 | 0) % 2 ? '#ff3a1a' : 'rgba(255,194,26,.6)'; x.lineWidth = 2; const s = HZ.comp.w * sc; x.strokeRect(c[0] - s / 2, c[1] - s / 2, s, s); }
   // consoles that are ready: a small dot in the hazard's color; fire puddles: orange dots
   for (const c of CONSOLES) if (c.cd <= 0 && !consoleBusy(c)) { const q = at(c.x, c.z); if (q) { x.fillStyle = '#' + c.col.toString(16).padStart(6, '0'); x.beginPath(); x.arc(q[0], q[1], 2.5, 0, 7); x.fill(); } }
@@ -585,10 +661,12 @@ function wkBuild(S) {
   for (const o of WK.tops) for (const p of o.parts) if (p.c) WK.im[p.k].setColorAt(p.i, WKC.copy(lin(p.c)).multiplyScalar(p.k === 'post' ? 1.15 : 1));
   for (const o of WK.all) wkPose(o);
   // the north gate: a striped door that slides into the wall
+  if (MAP.gate) {
   const door = box(1.2, 4.4, 12, mat(0xffffff, { metalness: 0.5, roughness: 0.5, name: 'wkgate' }), DISTRICT_X + 1, 2.2, -68); if (!door.material.map) { door.material.map = stripeTexture(); door.material.map.repeat.set(6, 2); door.material.needsUpdate = true; }
   S.add(door); STATIC_MESHES.push(door);
   const lamps = [halo(0x50ff70, 3.2, 0.9), halo(0xff3a2a, 3.2, 0.9)]; for (const h of lamps) { h.position.set(DISTRICT_X - 0.7, 9.4, -49); h.raycast = () => { }; S.add(h); }
   HZ.gate = { open: 1, p: 1, door, lamps, col: addCol(DISTRICT_X + 1, -56, 1.2, 12, 99, 99.1) };
+  }
   // pooled marks: bullet holes and blast scorches on walls
   const pool = (k, n) => { const I = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), wkMat(k), n); I.frustumCulled = false; I.castShadow = false; I.receiveShadow = true; I.raycast = () => { }; for (let i = 0; i < n; i++) I.setMatrixAt(i, WK_HIDE); I.visible = false; S.add(I); return { I, n, own: new Int16Array(n).fill(-1), i: 0 }; };
   WK.marks = pool('hole', 120); WK.sc = pool('burn', 24);
@@ -670,8 +748,8 @@ function wkUpdate(dt) {
   }
   for (const o of WK.tops) if (o.st === 1) { o.t += dt; const f = Math.min(1, o.t / WK_FALL); o.ang = f * f * (Math.PI / 2 - WTOP[o.k].end); wkPose(o); if (f >= 1) wkLanded(o, true); }
 }
-// the ways through the district wall an enemy can take: the gates (the north one only while open) and every breach
-function wallWays() { const w = []; if (!HZ.gate || HZ.gate.open) w.push(-56); w.push(0, 56); for (const o of WK.segs) if (o.k === 'wall' && o.st >= 3) w.push(o.z); return w; }
+// the ways across the map's dividing line an enemy can take: in the yard the gates of the district wall and every breach, in the foundry the bridges
+function wallWays() { return MAP.div ? MAP.div.ways() : []; }
 // the collision boxes of a piece that is still up (a billboard's legs only: its board is out of reach)
 const WK_NONE = [];
 function wkBoxes(o) { return (o.kind === 'seg' ? o.st < 3 : !o.st) ? o.hb : WK_NONE; }

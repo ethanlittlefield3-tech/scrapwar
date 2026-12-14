@@ -384,10 +384,10 @@ function hostStart() {
   const seed = (Math.random() * 1e9) | 0;
   const roster = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookOf(p)));
   H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
-  buildArena(seed); hostSpawnProps(seed);
-  // the host's match options ride along: the weather (or the seed's pick), the difficulty as one number, the versus length and the Titan's armor
-  const o = myOpts(), D = DIFFS.find(d => d[0] === o.diff); for (const p of H.pl.values()) p.rdy = 0; LOB.end = LOB.cd = 0;
-  const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: TOD[o.wx] ? o.wx : todPick(seed), wx: o.wx, diff: D ? D[2] : 1, vt: o.vt, th: o.th };
+  // the host's match options ride along: the map (training is always in the yard), the weather (or the seed's pick), the difficulty as one number, the versus length and the Titan's armor
+  const o = myOpts(), D = DIFFS.find(d => d[0] === o.diff), map = mapPick(TUT.want && !NET.online ? MAPS[0].id : o.map, seed); for (const p of H.pl.values()) p.rdy = 0; LOB.end = LOB.cd = 0;
+  buildArena(seed, map); hostSpawnProps(seed);
+  const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: TOD[o.wx] ? o.wx : todPick(seed), wx: o.wx, map, diff: D ? D[2] : 1, vt: o.vt, th: o.th };
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
@@ -399,7 +399,7 @@ function cleanupMatch() {
 }
 function startMatch(m, already) {
   cleanupMatch();
-  if (!already) buildArena(m.seed);
+  if (!already) buildArena(m.seed, mapId(m.map));
   fxInit(m);
   G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {};
   DIFF = Number.isFinite(+m.diff) ? clamp(+m.diff, 0.5, 2) : 1; G.titanHp = Number.isFinite(+m.th) ? clamp(+m.th, 0.5, 3) : 1; G.vsMin = VTIMES.includes(+m.vt) ? +m.vt : VS_TIME / 60; if (G.vs) G.wtimer = G.vsMin * 60;
@@ -477,8 +477,21 @@ const VTIMES = [10, 20, 30], TITANHP = [[0.75, 'Light (x0.75)'], [1, 'Standard']
 const EMOTES = ['Ready!', 'Wait', 'GG', "Let's go"], QUICK = ['Need help!', 'On my way', 'Fall back', 'Nice one!'];
 const LOB = { end: 0, cd: 0, emo: {}, seen: null, shown: 0, sayT: [] };
 GLYPH.ping = ['Z', '▶'];
-function cleanOpts(o) { o = o && typeof o === 'object' ? o : {}; return { wx: WEATHERS.some(w => w[0] === o.wx) ? o.wx : 'random', diff: DIFFS.some(d => d[0] === o.diff) ? o.diff : 'normal', vt: VTIMES.includes(+o.vt) ? +o.vt : 20, th: TITANHP.some(t => t[0] === +o.th) ? +o.th : 1 }; }
+function cleanOpts(o) { o = o && typeof o === 'object' ? o : {}; return { wx: WEATHERS.some(w => w[0] === o.wx) ? o.wx : 'random', map: o.map === 'random' || MAPS.some(m => m.id === o.map) ? o.map : MAPS[0].id, diff: DIFFS.some(d => d[0] === o.diff) ? o.diff : 'normal', vt: VTIMES.includes(+o.vt) ? +o.vt : 20, th: TITANHP.some(t => t[0] === +o.th) ? +o.th : 1 }; }
 function myOpts() { return CFG.lopts = cleanOpts(CFG.lopts); }
+// the map option: the host picks in the lobby (everyone sees it), solo picks in the garage. 'random' is settled by the match seed when the match starts
+function mapPick(id, seed) { return id === 'random' ? MAPS[((seed >>> 0) % 7919) % MAPS.length].id : mapId(id); }
+function mapLabel(id) { const m = MAPS.find(m => m.id === id); return m ? m.name : 'Random'; }
+function syncMapOpt(o, mine) { const l = $('oMap'), s = $('sMap'); if (!l) return; l.value = o.map; l.disabled = !NET.host; s.value = mine.map; }
+function wireMapOpt() {
+  const opts = [...MAPS.map(m => [m.id, m.name + (m.blurb ? ' · ' + m.blurb : '')]), ['random', 'Random']].map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('');
+  $('lopts').insertAdjacentHTML('afterbegin', `<label id="lmap">Map<select id="oMap">${opts}</select></label>`); $('soloopts').insertAdjacentHTML('afterbegin', `<label>Map<select id="sMap">${opts}</select></label>`);
+  for (const id of ['oMap', 'sMap']) $(id).addEventListener('change', e => {
+    const lob = id === 'oMap'; if (lob && !NET.host) return syncOpts();
+    const o = myOpts(); o.map = e.target.value; CFG.lopts = cleanOpts(o); saveCfg(); syncOpts();
+    if (lob && G.mode === 'lobby') lobbyOptChanged('Map: ' + mapLabel(CFG.lopts.map));
+  });
+}
 // text a player typed: no control, zero-width or direction characters, one space between words, 80 characters at most. It is only ever shown escaped
 function chatClean(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80); }
 // the host adds these to every lobby message (lobbyBroadcast in host.js)
@@ -536,11 +549,12 @@ function optLabel(k, v) { return k === 'wx' ? 'Weather: ' + WEATHERS.find(w => w
 function syncOpts() {
   const mine = myOpts(), inLobby = G.mode === 'lobby', o = inLobby && !NET.host ? cleanOpts(G.lobbyOpts) : mine, mode = inLobby ? (G.lobbyMode || 'coop') : 'coop';
   for (const [id, k] of [['oWx', 'wx'], ['oDiff', 'diff'], ['oVt', 'vt'], ['oTh', 'th']]) { $(id).value = String(o[k]); $(id).disabled = !NET.host; }
-  $('sWx').value = mine.wx; $('sDiff').value = mine.diff;
+  $('sWx').value = mine.wx; $('sDiff').value = mine.diff; syncMapOpt(o, mine);
   $('ldiff').classList.toggle('hide', mode !== 'coop'); $('lvt').classList.toggle('hide', mode === 'coop'); $('lth').classList.toggle('hide', mode !== 'titan');
 }
 function wireLobby() {
   const fill = (id, list) => { $(id).innerHTML = list.map(([v, n, , d]) => `<option value="${v}">${n}${d ? ' · ' + d : ''}</option>`).join(''); };
+  wireMapOpt();
   fill('oWx', WEATHERS); fill('sWx', WEATHERS); fill('oDiff', DIFFS); fill('sDiff', DIFFS); fill('oVt', VTIMES.map(v => [v, v + ' minutes'])); fill('oTh', TITANHP);
   for (const [id, k] of [['oWx', 'wx'], ['oDiff', 'diff'], ['oVt', 'vt'], ['oTh', 'th'], ['sWx', 'wx'], ['sDiff', 'diff']]) $(id).addEventListener('change', e => {
     const lob = id[0] === 'o'; if (lob && !NET.host) return syncOpts();

@@ -28,7 +28,7 @@ function maxHp0(p) { const u = p.up || {}; return { la: p.la ? partStat('arm', p
 // a part's stats with this pilot's Mk tier and mods on it
 function myStat(slot) { const me = G.me; return partStat(SLOTKIND[slot], me[slot], me.up && me.up[slot]); }
 function makeMe(info, idx) {
-  const me = Object.assign({}, info, { x: -8 + (idx % 3) * 8, y: 0, z: 22 + Math.floor(idx / 3) * 7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.05, down: false, held: null, od: 0, heat: 0, ult: 0, cd: { la: 0, ra: 0 }, lock: 0, ground: true, stepD: 0, fuel: 100, boostCd: 0, dashT: 0, ventT: 0, bob: 0, alarmT: 0, rams: new Set(), up: {} });
+  const me = Object.assign({}, info, { x: MAP.spawn[0] - 8 + (idx % 3) * 8, y: 0, z: MAP.spawn[1] + Math.floor(idx / 3) * 7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.05, down: false, held: null, od: 0, heat: 0, ult: 0, cd: { la: 0, ra: 0 }, lock: 0, ground: true, stepD: 0, fuel: 100, boostCd: 0, dashT: 0, ventT: 0, bob: 0, alarmT: 0, rams: new Set(), up: {} });
   me.max = maxHp(me); me.hp = Object.assign({}, me.max); if (!CLASSES[me.cls]) me.cls = CFG.cls;
   return me;
 }

@@ -99,9 +99,19 @@ Bosses drop unique arm weapons you cannot pick in the garage. They run on their 
 
 The Titan cannot use super weapons. A pilot who is scrapped in Versus, or scrapped for good in Waves, drops the super weapon they carried with the shots it had left.
 
+## Maps
+
+Three maps. The host picks one in the lobby next to the weather (or **Random**), everyone sees the pick, and it holds for Waves and both Versus modes. A solo run uses the map set under **Solo match** in the garage. Training is always in the Scrapyard.
+
+- **The Scrapyard**: the original, described below. Big, a junkyard and a clean district.
+- **The Foundry**: small and close. A smelting hall at night, lit by its own fire, with a channel of molten slag across the middle and three bridges over it. Anything in the slag burns, and the **Flood** console makes it surge over the banks. On the north bank a **stamping press** (console: Slam) and a catwalk along the furnaces, on the south bank a **ladle crane** (console: Drop) and a casting gantry. Four jump pads: two throw you across the slag, two up onto the catwalk and the gantry. Slag heaps, ingot stacks, containers, sheet walls and fences for cover, and lamp and signal posts that topple.
+- **The Drydock**: big and open, white steel and cyan under work lights. A half-built ship's hull on stands fills the middle: fight round it, under it between the keel blocks, or on its deck, up two gangways or off five jump pads. Long sight lines down the aprons, container canyons in the west and north, two gantry cranes over the hull. In the north-east a **thruster test stand**: its scorched strip burns whoever stands in it, and the **Fire** console lights the engine and washes the whole strip. A **plate press** (Slam) and a **magnet crane** (Drop) stand on the south apron. Enemies walk under the hull, but a Juggernaut is too tall and goes round by the bow or the stern.
+
+Each map has its own start points for Versus, landmarks for callouts and pings, radar outline and enemy drop zones. A map is one entry in `MAPS` (`src/data.js` for the yard's, `src/maps.js` for the other two) and a function that builds it.
+
 ## The yard
 
-One big map: the gritty junkyard in the west and middle, and a clean district of light panels and teal strips through three gates in the east wall, with a plaza and two towers. Stacks of blocks there come down when you break the bottom ones or throw a car into them.
+The Scrapyard is one big map: the gritty junkyard in the west and middle, and a clean district of light panels and teal strips through three gates in the east wall, with a plaza and two towers. Stacks of blocks there come down when you break the bottom ones or throw a car into them.
 
 - **Compactor** (west): red beacons and an alarm, then the press slams. Anything under it is crushed. Lure enemies in.
 - **Magnet crane** (west): picks up cars and wrecks and drops them on enemies (or on rival pilots in Versus). Shoot the magnet to drop its load early. It drags nearby mechs toward it when it comes down.
