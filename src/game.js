@@ -480,10 +480,9 @@ function spectate(dt) {
   return true;
 }
 function specNext() { const alive = [...G.rv.values()].filter(v => !v.down); if (!alive.length) return; const i = alive.findIndex(v => v.id === G.spec); G.spec = alive[(i + 1) % alive.length].id; }
-const VSPAWN = [[-60, 64], [30, -50], [80, -36], [20, 64], [-90, 6], [80, 40], [-30, -60], [66, 86]];
 function respawnVs() {
   const me = G.me; if (!me || G.mode !== 'game') return;
-  let best = VSPAWN[0], bd = -1; for (const sp of VSPAWN) { let d = 1e9; for (const v of G.rv.values()) d = Math.min(d, Math.hypot(v.x - sp[0], v.z - sp[1])); d += rnd(10); if (d > bd) { bd = d; best = sp; } }
+  let best = MAP.vsp[0], bd = -1; for (const sp of MAP.vsp) { let d = 1e9; for (const v of G.rv.values()) d = Math.min(d, Math.hypot(v.x - sp[0], v.z - sp[1])); d += rnd(10); if (d > bd) { bd = d; best = sp; } }
   me.x = best[0]; me.z = best[1]; me.y = groundAt(me.x, me.z, 10); me.yaw = Math.atan2(me.x, me.z); me.down = false; me.up = {}; me.max = maxHp(me); me.hp = Object.assign({}, me.max); me.heat = 0; me.lock = 0;
   $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1);
 }

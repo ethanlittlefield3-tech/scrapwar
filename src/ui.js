@@ -407,7 +407,7 @@ function startMatch(m, already) {
   const idx = m.roster.findIndex(p => p.id === NET.myId);
   const mine = m.roster[idx] || myInfo();
   G.me = makeMe(Object.assign({}, mine, { id: NET.myId }), Math.max(0, idx));
-  if (G.vs) { const sp = VSPAWN[Math.max(0, idx) % 8]; G.me.x = sp[0]; G.me.z = sp[1]; G.me.yaw = Math.atan2(sp[0], sp[1]); }
+  if (G.vs) { const sp = MAP.vsp[Math.max(0, idx) % MAP.vsp.length]; G.me.x = sp[0]; G.me.z = sp[1]; G.me.yaw = Math.atan2(sp[0], sp[1]); }
   G.me.y = groundAt(G.me.x, G.me.z, 10);
   for (const p of m.roster) if (p.id !== NET.myId) updateRemoteInfo(p);
   buildFpArms();

@@ -222,6 +222,13 @@ const MODES = { coop: ['Waves', 'Waves: hold out together against endless, harde
 const PUBLIC_URL = 'https://ethanlittlefield3-tech.github.io/scrapwar/';
 const TIPS = ['Shoot the glowing chest vent for triple damage', 'Scrap the Juggernaut for a super weapon with limited shots', 'G picks which arm a part bolts onto', 'Press E by a car to lift it as a shield, then click to throw it', 'Wrecks drop Mk kits and mods for the parts you carry. Hold E on one to fit it', 'Elites and airdrops drop special weapons you cannot pick in the garage', 'Bolting on a part fully repairs that limb', 'Red laser on you? A Lancer is about to fire. Get behind something', 'Barrels and cars explode when destroyed', 'R vents heat in an emergency', 'Q fires Overdrive when the meter is full', 'A mech with no arms charges in and blows up', 'Concrete pillars break. Containers do not', 'A glowing ring marks an elite: blue shields block from the front, so flank them', 'Kill the green Repairer first: it mends everything near it', 'Amber Volatiles blow up a beat after they die. Back off', 'A red circle on the ground is a mortar shell on its way'];
 const ARENA = 104; // half size: junkyard in the west and middle, the clean district east of x = 56
+// maps: each one lists its versus spawn points (vsp) and open-ground points for versus objectives (zones). MAP is the one in play
+const MAPS = [{
+  id: 'yard', name: 'The Scrapyard',
+  vsp: [[-60, 64], [30, -50], [80, -36], [20, 64], [-90, 6], [80, 40], [-30, -60], [66, 86]],
+  zones: [],
+}];
+let MAP = MAPS[0];
 
 // ---------- utils ----------
 const $ = id => document.getElementById(id);
