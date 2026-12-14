@@ -6970,8 +6970,9 @@ function rdHostStep(dt) {
     if (T && !d.empty) {
       if (d.on !== T.id) { d.fixT = 0; } d.on = T.id; d.idle = 0; d.chg -= dt * RD.DRAIN; if (d.chg <= 0) { d.chg = 0; d.empty = true; }
       if (T.down === 1) { if (d.revId !== T.id) { d.revId = T.id; d.rev = 0; } d.rev += dt; if (d.rev >= RD.REV) { d.rev = 0; d.revId = 0; hostMsg(d.id, { t: 'rev', id: T.id }); stat(d.id).drev = (stat(d.id).drev || 0) + 1; } }
-      else { d.revId = 0; d.fixT += dt; while (d.fixT >= 0.25) { d.fixT -= 0.25; toOne(T.id, { t: 'dfx', to: T.id, f: RD.HEAL * 0.25, by: d.id }); if (!(T.hpf >= 0.995)) stat(d.id).dfix = (stat(d.id).dfix || 0) + RD.HEAL * 25; } }
-    } else { d.on = 0; d.revId = 0; d.idle += dt; if (d.idle > 0.8) d.chg = Math.min(1, d.chg + dt * RD.FILL); if (d.chg >= 0.3) d.empty = false; }
+      else { d.revId = 0; d.rev = 0; d.fixT += dt; while (d.fixT >= 0.25) { d.fixT -= 0.25; toOne(T.id, { t: 'dfx', to: T.id, f: RD.HEAL * 0.25, by: d.id }); if (!(T.hpf >= 0.995)) stat(d.id).dfix = (stat(d.id).dfix || 0) + RD.HEAL * 25; } }
+    } else { // reboot progress fades slowly, so a beam that runs dry can pick up where it left off
+      d.on = 0; d.rev = Math.max(0, d.rev - dt * 0.25); d.idle += dt; if (d.idle > 0.8) d.chg = Math.min(1, d.chg + dt * RD.FILL); if (d.chg >= 0.3) d.empty = false; }
   }
   // enemy flyers now and then take a shot at a drone near them; everything else leaves drones alone
   if (D.size) for (const E of H.en.values()) {
@@ -7019,7 +7020,7 @@ function rdMsg(from, m) {
     d.mkT = now + RD.MARKCD; E.rdMk = now + RD.MARK; emitAll({ t: 'dmk', e: E.id, by: from, d: RD.MARK });
   }
 }
-function rdSnap(m) { if (H.dr && H.dr.size) m.dr = [...H.dr.values()].map(d => [d.id, +d.x.toFixed(1), +d.y.toFixed(1), +d.z.toFixed(1), +d.yaw.toFixed(2), Math.ceil(Math.max(0, d.hp) / RD.HP * 100), d.on || 0, Math.round(d.chg * 100), rdLive(d) ? 0 : Math.ceil(d.rb)]); return m; }
+function rdSnap(m) { if (H.dr && H.dr.size) m.dr = [...H.dr.values()].map(d => [d.id, +d.x.toFixed(1), +d.y.toFixed(1), +d.z.toFixed(1), +d.yaw.toFixed(2), Math.ceil(Math.max(0, d.hp) / RD.HP * 100), d.on || 0, Math.round(d.chg * 100), rdLive(d) ? 0 : Math.ceil(d.rb), d.revId ? Math.floor(d.rev / RD.REV * 100) : 0]); return m; }
 // the end screen: the pilot who patched the most from a drone
 function rdAward(aw, ids, name) {
   let b = null, bv = 0; for (const id of ids) { const S = H.stats[id] || {}, v = (S.dfix || 0) + (S.drev || 0) * 40; if (v > bv) { bv = v; b = id; } }
@@ -7029,7 +7030,7 @@ function rdAward(aw, ids, name) {
 // ===== every client =====
 function rdApply(m) {
   const seen = new Set();
-  for (const e of m.dr || []) { if (!Array.isArray(e) || typeof e[0] !== 'string') continue; const [id, x, y, z, yaw, hp, on, chg, rb] = e; seen.add(id); const S = RDS.get(id) || {}; Object.assign(S, { x: +x || 0, y: +y || 0, z: +z || 0, yaw: +yaw || 0, hp: hp | 0, on: typeof on === 'string' ? on : 0, chg: chg | 0, rb: rb | 0 }); RDS.set(id, S); }
+  for (const e of m.dr || []) { if (!Array.isArray(e) || typeof e[0] !== 'string') continue; const [id, x, y, z, yaw, hp, on, chg, rb, rv] = e; seen.add(id); const S = RDS.get(id) || {}; Object.assign(S, { x: +x || 0, y: +y || 0, z: +z || 0, yaw: +yaw || 0, hp: hp | 0, on: typeof on === 'string' ? on : 0, chg: chg | 0, rb: rb | 0, rv: clamp(rv | 0, 0, 99) }); RDS.set(id, S); }
   for (const id of [...RDS.keys()]) if (!seen.has(id)) RDS.delete(id);
 }
 // flying your own drone (not the free camera, not waiting for a rebuild)
@@ -7132,7 +7133,7 @@ function rdEls() {
   const x = document.createElement('div'); x.id = 'rdheal'; x.className = 'hide'; $('hud').insertBefore(x, $('downed'));
 }
 const RD_CSS = `
-body.rdon #dash,body.rdon #frame,body.rdon #glass,body.rdon #downed,body.rdon #steam,body.rdon #vign,body.rdon #od,body.rdon #hdir,body.rdon #prompt,body.rdon #ammo,body.rdon #supfx,body.rdon #help{display:none!important}
+body.rdon #dash,body.rdon #frame,body.rdon #glass,body.rdon #downed,body.rdon #steam,body.rdon #vign,body.rdon #od,body.rdon #hdir,body.rdon #prompt,body.rdon #ammo,body.rdon #supfx,body.rdon #help,body.rdon #tut{display:none!important}
 #rdhud{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(340px,60vw);background:#06120fcc;border:1px solid #6ff6ff66;border-radius:8px;padding:7px 12px 8px;font-size:13px;color:var(--ink);zoom:var(--hs);box-shadow:0 0 18px #6ff6ff22}
 #rdhud .t{font-family:"Russo One";font-size:14px;letter-spacing:.08em;color:var(--cy);display:flex;justify-content:space-between;gap:8px}
 #rdhud .t span{font-family:"Chakra Petch";font-size:12.5px;letter-spacing:0;color:#dff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -7144,7 +7145,7 @@ body.rdon #dash,body.rdon #frame,body.rdon #glass,body.rdon #downed,body.rdon #s
 #rdmsg{position:absolute;left:50%;top:38%;transform:translateX(-50%);background:#000b;border:1px solid var(--cy);color:var(--cy);padding:6px 14px;border-radius:6px;font-family:"Russo One";font-size:16px;letter-spacing:.06em;white-space:nowrap;zoom:var(--hs);z-index:1}
 #rdmsg small{display:block;font-family:"Chakra Petch";font-size:13px;color:#dff;letter-spacing:0;text-align:center}
 #rdheal{position:absolute;left:50%;top:64%;transform:translateX(-50%);color:var(--ok);font-weight:700;font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap;zoom:var(--hs)}
-body.touchon #rdhud{left:calc(14px + 200px*var(--tk,1));right:auto;transform:none;bottom:auto;top:calc(76px*var(--tk,1));width:min(300px,36vw)}
+body.touchon #rdhud{left:calc((14px + 200px*var(--tk,1))/var(--hs,1));right:auto;transform:none;bottom:auto;top:calc(76px*var(--tk,1)/var(--hs,1));width:min(300px,36vw)}
 body.touchon #rdhud .k{display:none}
 @media (max-height:500px){#rdhud{padding:5px 10px 6px}#rdmsg{top:30%}}
 `;
@@ -7161,8 +7162,8 @@ function rdHud(S, dt) {
   const mk = Math.max(0, RDL.mkT - G.t); $('rdmk').textContent = mk > 0.65 ? Math.ceil(mk) + 's' : 'READY';
   // what the beam is doing
   const T = RDL.beam ? G.rv.get(RDL.beam) : null; let tg = '';
-  if (T && S.on === T.id) { if (T.down) { if (RDL.revId !== T.id) { RDL.revId = T.id; RDL.rev = 0; } RDL.rev += dt; tg = `Rebooting ${esc(T.name)} ${Math.min(99, Math.round(RDL.rev / RD.REV * 100))}%`; } else { RDL.revId = 0; tg = `Patching ${esc(T.name)}`; } }
-  else { RDL.revId = 0; if (RDL.beam && S.chg < 5) tg = 'Beam recharging'; else { const q = rdAimMate(0); const Q = q && G.rv.get(q); if (Q) tg = `${Q.down ? 'Reboot' : 'Patch'} ${esc(Q.name)}: hold ${keyGlyph('rdbeam')}`; } }
+  if (T && S.on === T.id) { tg = T.down ? `Rebooting ${esc(T.name)} ${S.rv || 0}%` : `Patching ${esc(T.name)}`; }
+  else { if (RDL.beam && S.chg < 5) tg = 'Beam recharging'; else { const q = rdAimMate(0); const Q = q && G.rv.get(q); if (Q) tg = `${Q.down ? 'Reboot' : 'Patch'} ${esc(Q.name)}: hold ${keyGlyph('rdbeam')}`; } }
   if ($('rdtg')._h !== tg) { $('rdtg').innerHTML = tg; $('rdtg')._h = tg; }
   const k = keyGlyph, kt = `${k('rdbeam')} repair beam · ${k('rdmark')} mark · ${k('move')} ${k('aim')} fly · ${k('rdup')} up · ${k('rddn')} down · ${k('cam')} free camera`;
   if ($('rdkeys')._h !== kt) { $('rdkeys').innerHTML = kt; $('rdkeys')._h = kt; }
@@ -7414,7 +7415,8 @@ const DFT_CSS = `
 #dft .no{color:#ff7a6a;font-weight:700}
 body.dfton #prompt,body.dfton #wtip{display:none!important}
 #dft{pointer-events:none}body.dftme #dft{pointer-events:auto}
-body.touchon #dft{left:8px;right:calc(128px*var(--tk,1));top:calc(72px*var(--tk,1));width:auto;transform:none;padding:6px 8px 7px}
+body.dfton #rdhud{display:none}
+body.touchon #dft{left:calc(8px/var(--hs,1));right:calc(128px*var(--tk,1)/var(--hs,1));top:calc(72px*var(--tk,1)/var(--hs,1));width:auto;transform:none;padding:6px 8px 7px}
 body.touchon #dft .go button{min-height:42px;font-size:12.5px}body.touchon #dft .cd{min-height:0}
 body.touchon.dftme #tb_use,body.touchon.dftme #tb_swap,body.touchon.dftme #tb_cam{display:none!important}
 @media (max-height:500px){#dft .hd b{font-size:15px}#dft .cd{min-height:104px;padding:4px 6px 6px}#dft .cd>span{-webkit-line-clamp:2}#dft .bar{margin:4px 0 5px}#dft .ft{margin-top:5px}}

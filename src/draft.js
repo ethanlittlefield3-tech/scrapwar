@@ -190,7 +190,8 @@ const DFT_CSS = `
 #dft .no{color:#ff7a6a;font-weight:700}
 body.dfton #prompt,body.dfton #wtip{display:none!important}
 #dft{pointer-events:none}body.dftme #dft{pointer-events:auto}
-body.touchon #dft{left:8px;right:calc(128px*var(--tk,1));top:calc(72px*var(--tk,1));width:auto;transform:none;padding:6px 8px 7px}
+body.dfton #rdhud{display:none}
+body.touchon #dft{left:calc(8px/var(--hs,1));right:calc(128px*var(--tk,1)/var(--hs,1));top:calc(72px*var(--tk,1)/var(--hs,1));width:auto;transform:none;padding:6px 8px 7px}
 body.touchon #dft .go button{min-height:42px;font-size:12.5px}body.touchon #dft .cd{min-height:0}
 body.touchon.dftme #tb_use,body.touchon.dftme #tb_swap,body.touchon.dftme #tb_cam{display:none!important}
 @media (max-height:500px){#dft .hd b{font-size:15px}#dft .cd{min-height:104px;padding:4px 6px 6px}#dft .cd>span{-webkit-line-clamp:2}#dft .bar{margin:4px 0 5px}#dft .ft{margin-top:5px}}

@@ -39,6 +39,19 @@ The host's browser runs the match, so pick the person with the best connection. 
   - The results show the winner (EMBER WINS, VOLT WINS or the pilot), the scoreboard best first, and the MVP.
 - **Versus Titan**: one pilot is a giant Titan with five times the armor. Scrap the Titan for 3 points and you become it.
 
+## Co-op extras: the repair drone and the salvage draft
+
+**Repair drone.** In Waves with two or more pilots, a pilot who is scrapped for good (second down) launches a small repair drone above the wreck about 3 seconds later, as long as someone is still standing. It flies anywhere in the yard below a ceiling and bumps into walls. Its beam (fire 1) patches the most damaged part of a crewmate within about 14 m by 4% a second, drawing on a beam charge that refills when you let go; held on a downed crewmate who still has their reboot, it reboots them in about 5 seconds of beam. Its mark (fire 2) tags the enemy under the crosshair for 6 seconds: everyone sees it in magenta and the crew does 15% more damage to it (5-second cooldown). The drone has a thin hull: enemy blasts and flying drones can shoot it down, and it rebuilds after 12 seconds. Everyone sees it with its pilot's name tag. It picks up nothing, and it does not keep the run going: when every mech is down, the run ends. The pilot who patched the most earns **Guardian Angel** on the results.
+
+| | Keyboard and mouse | Controller | Touch |
+| --- | --- | --- | --- |
+| Fly | WASD, look with the mouse | Left stick, right stick | Stick, drag on the right |
+| Up / down | Space or Shift / V or Ctrl | A / B | UP / DOWN |
+| Beam / mark | Left click / right click | LT / RT | BEAM / MARK |
+| Free camera | C | D-pad up | CAM |
+
+**Salvage draft.** After waves 3, 6, 9 and so on, the wave-clear scrap is replaced by a draft: one card more than there are standing pilots (at least 3, at most 7), drawn from the same drops as the yard (Mk kits, mods that fit the crew, field weapons, from wave 6 elite parts, sometimes a full repair) and growing with the wave. Pilots pick one card each, fewest scraps first, 10 seconds a pick; when time runs out the best fit is taken for you. A card goes on exactly like the same drop in the yard, and an arm card lets you choose the left or the right arm. The cards nobody took drop in the yard, and the next wave starts about 8 seconds after the draft. Solo, it is 1 of 3. Scrapped pilots watch; a pilot who leaves is skipped. Keyboard: 1 to 7 selects a card and the same number again takes it, arrows move, G switches arm, E or Enter takes; you can also click. Controller: d-pad left and right move, Y switches arm, A takes. Touch: tap a card, then TAKE or LEFT ARM / RIGHT ARM.
+
 ## Learning to play
 
 The first time you press **Play solo**, a short training walks you through moving, looking, firing each arm, lifting and throwing a car, bolting on a part, venting heat, Overdrive and a hazard console. Each step ticks off when you do it, with the key (or controller button) to press, and the first wave waits a little longer. Pause and press **Skip training** to stop it. The **Training** button in the garage runs it again, and holds the first wave until you finish. **How to play** in the garage has the short version.
