@@ -33,7 +33,7 @@ function hudUpdate(dt) {
   const pc = k => me.max[k] ? Math.max(0, Math.round(me.hp[k] / me.max[k] * 100)) + '%' : '--';
   const lt = `<span>CORE ${pc('core')} · ${upHud('core')}</span><span>L ARM ${me.hp.la > 0 ? pc('la') : 'LOST'}</span><span>R ARM ${me.hp.ra > 0 ? pc('ra') : 'LOST'}</span><span>LEGS ${me.hp.legs > 0 ? pc('legs') : 'CRIPPLED'} · ${upHud('legs')}</span>`;
   if ($('ltxt')._h !== lt) { $('ltxt').innerHTML = lt; $('ltxt')._h = lt; }
-  const wl = me.hp.la > 0 && me.la ? (PAD.act ? 'LT · ' : 'L-click · ') + armLbl('la') : 'Left arm LOST', wr = me.hp.ra > 0 && me.ra ? armLbl('ra') + (PAD.act ? ' · RT' : ' · R-click') : 'Right arm LOST';
+  const wl = me.hp.la > 0 && me.la ? (PAD.act ? 'LT · ' : TOUCH.act ? '' : 'L-click · ') + armLbl('la') : 'Left arm LOST', wr = me.hp.ra > 0 && me.ra ? armLbl('ra') + (PAD.act ? ' · RT' : TOUCH.act ? '' : ' · R-click') : 'Right arm LOST';
   if ($('wL')._h !== wl) { $('wL').innerHTML = wl; $('wL')._h = wl; } if ($('wR')._h !== wr) { $('wR').innerHTML = wr; $('wR')._h = wr; }
   supHud();
   const hp = clamp(me.heat / C.heatCap, 0, 1); $('heat').firstChild.style.width = hp * 100 + '%'; $('htx').textContent = me.lock > 0 ? 'LOCKED' : me.od > 0 ? 'OVERDRIVE' : Math.round(hp * 100) + '%';
@@ -215,7 +215,7 @@ function menuMechs(list) {
   MENU.span = Math.max(1, n);
 }
 function menuRender(dt) {
-  MENU.t += dt; const span = MENU.span || 1, narrow = innerWidth < 760;
+  MENU.t += dt; const span = MENU.span || 1, narrow = innerWidth < 760 && innerHeight > 500; // a phone held sideways keeps the two-column garage
   const dist = span === 1 ? 13 : 15 + span * 3.2, a = Math.sin(MENU.t * 0.15) * 0.35;
   const off = narrow ? 0 : 0.32 * dist * (innerWidth / innerHeight) * 0.35;
   MENU.cam.position.set(Math.sin(a) * dist + off, 5.5 + span * 0.4, Math.cos(a) * dist);
@@ -610,7 +610,7 @@ function marksUpdate() {
 }
 function wheelShow(on) {
   COM.wheel = on; const q = $('qwheel'); if (!q) return; q.classList.toggle('hide', !on);
-  if (on) q.innerHTML = QUICK.map((t, i) => `<div class="q${i}">${PAD.act ? padGlyph('ABXY'[i]) : `<kbd>${i + 1}</kbd>`}${esc(t)}</div>`).join('') + '<div class="qt">QUICK CHAT</div>';
+  if (on) q.innerHTML = QUICK.map((t, i) => `<div class="q${i}">${PAD.act ? padGlyph('ABXY'[i]) : TOUCH.act ? `<kbd class="tg">${'↓→←↑'[i]}</kbd>` : `<kbd>${i + 1}</kbd>`}${esc(t)}</div>`).join('') + '<div class="qt">QUICK CHAT</div>';
 }
 function quickLine(i) {
   if (!QUICK[i] || G.mode !== 'game' || !G.me) return; const now = performance.now(); if (now < (COM.qT || 0)) return; COM.qT = now + 700;
@@ -643,7 +643,7 @@ function tutAhead(d) {
 function tutMark(k, x, y, z, e) { markAdd({ id: 'tut', k, x, y, z, e, n: 'Training', life: 1e6, quiet: 1 }); }
 const TSTEPS = [
   { t: () => `${keyGlyph('move')} Walk a few steps`, ok: (T, me) => Math.hypot(me.x - T.x0, me.z - T.z0) > 7 },
-  { t: () => `${keyGlyph('aim')} Look around`, s: 'Click the screen first if the mouse does not turn you', ok: T => T.turn > 2 },
+  { t: () => `${keyGlyph('aim')} Look around`, s: () => TOUCH.act ? 'Drag on the right half of the screen' : 'Click the screen first if the mouse does not turn you', ok: T => T.turn > 2 },
   { t: () => `${keyGlyph('fire1')} Fire your left arm`, s: 'Each arm is its own weapon', ok: T => T.fl },
   { t: () => `${keyGlyph('fire2')} Fire your right arm`, s: 'Hold both to fire together', ok: T => T.fr },
   { t: () => `Walk to the marked car and press ${keyGlyph('use')} to lift it`, s: 'Held up, a car blocks shots from the front', go: () => { const [x, z] = tutAhead(10), id = H.nextProp++, P = { id, type: 'car', x, y: 3, z, rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -5, vz: 0, wx: 0, wz: 0, hp: PROPS.car.hp, held: 0, rest: false, dirty: true }; [P.x, P.z] = pushOut(P.x, P.z, 3, 0, 5); H.pr.set(id, P); emitAll({ t: 'ps', p: [id, 'car', P.x, P.y, P.z, P.ry] }); tutMark('car', P.x, 0, P.z, 'p' + id); }, ok: (T, me) => !!me.held },
@@ -667,7 +667,7 @@ function tutBegin() {
 }
 function tutDraw(ok) {
   const S = TSTEPS[TUT.i], n = TSTEPS.length, el = $('tut'); if (!S) return; TUT.drawT = G.t + 0.5; el.classList.toggle('ok', !!ok);
-  el.innerHTML = `<div class="tt"><span>TRAINING</span><span>${TUT.i + 1} / ${n}</span></div><div class="tx">${ok ? '✓ ' : ''}${S.t()}${S.s ? `<small>${esc(S.s)}</small>` : ''}</div><div class="pips">${TSTEPS.map((x, i) => `<i class="${i < TUT.i || (ok && i === TUT.i) ? 'd' : i === TUT.i ? 'c' : ''}"></i>`).join('')}</div><div class="sk">${keyGlyph('pause')} then Skip training to stop</div>`;
+  el.innerHTML = `<div class="tt"><span>TRAINING</span><span>${TUT.i + 1} / ${n}</span></div><div class="tx">${ok ? '✓ ' : ''}${S.t()}${S.s ? `<small>${esc(typeof S.s === 'function' ? S.s() : S.s)}</small>` : ''}</div><div class="pips">${TSTEPS.map((x, i) => `<i class="${i < TUT.i || (ok && i === TUT.i) ? 'd' : i === TUT.i ? 'c' : ''}"></i>`).join('')}</div><div class="sk">${keyGlyph('pause')} then Skip training to stop</div>`;
 }
 function tutTick() {
   if (!TUT.on || G.mode !== 'game' || !G.me) return; const me = G.me;
@@ -735,9 +735,9 @@ function wireInput() {
   $('inv').checked = $('inv2').checked = !!CFG.inv; for (const id of ['inv', 'inv2']) $(id).addEventListener('change', e => { CFG.inv = e.target.checked ? 1 : 0; $('inv').checked = $('inv2').checked = !!CFG.inv; saveCfg(); });
   for (const id of ['bFull', 'bFull2']) $(id).onclick = toggleFull;
   document.addEventListener('fullscreenchange', () => { const t = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen (F)'; $('bFull').textContent = $('bFull2').textContent = t; });
-  for (const id of ['qual', 'qual2']) { $(id).value = CFG.q || 'auto'; $(id).addEventListener('change', e => { CFG.q = e.target.value; $('qual').value = $('qual2').value = CFG.q; saveCfg(); applyQuality(CFG.q === 'auto' ? 'high' : CFG.q); }); }
+  for (const id of ['qual', 'qual2']) { $(id).value = CFG.q || 'auto'; $(id).addEventListener('change', e => { CFG.q = e.target.value; $('qual').value = $('qual2').value = CFG.q; saveCfg(); applyQuality(CFG.q === 'auto' ? (TOUCH.phone ? 'low' : 'high') : CFG.q); }); }
   // view settings: enemy color, HUD size, screen shake, damage numbers (garage and pause share them)
-  const applyHud = () => { const h = $('hud'); h.style.setProperty('--hs', CFG.hs); h.style.setProperty('--en', ecss()); $('hscv').textContent = $('hscv2').textContent = Math.round(CFG.hs * 100) + '%'; };
+  const applyHud = () => { const h = $('hud'); h.style.setProperty('--hs', CFG.hs * hudK()); h.style.setProperty('--en', ecss()); $('hscv').textContent = $('hscv2').textContent = Math.round(CFG.hs * 100) + '%'; };
   for (const [a, b, k, kind] of [['ecol', 'ecol2', 'ecol', 'sel'], ['hsc', 'hsc2', 'hs', 'range'], ['shk', 'shk2', 'shake', 'chk'], ['dnum', 'dnum2', 'dnum', 'chk']]) {
     const set = () => { for (const id of [a, b]) { if (kind === 'chk') $(id).checked = !!CFG[k]; else $(id).value = CFG[k]; } };
     set(); for (const id of [a, b]) $(id).addEventListener(kind === 'range' ? 'input' : 'change', e => { CFG[k] = kind === 'chk' ? (e.target.checked ? 1 : 0) : kind === 'sel' ? ixOf(+e.target.value, ENEMYCOLS.length) : clamp(+e.target.value, 0.8, 1.3); set(); saveCfg(); applyHud(); if (k === 'dnum' && !CFG.dnum) dnClear(); });
@@ -773,7 +773,7 @@ function toggleFull() {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  padPoll(dt);
+  padPoll(dt); touchFrame(dt);
   if (G.mode === 'game' && G.t > 3) autoQuality(dt);
   MUS.on = G.mode === 'game'; mixTick(dt); lobbyTick(); commsTick();
   if (G.mode === 'game' || G.mode === 'over') {
@@ -807,7 +807,7 @@ function boot() {
   splash(); bgTicker();
   NET.onClientMsg = onClient; NET.onMsg = hostMsg;
   wireMenu(); wireInput(); wireLobby(); wireComms();
-  try { initRenderer(); menuInit(); applyQuality(!CFG.q || CFG.q === 'auto' ? 'med' : CFG.q); }
+  try { initRenderer(); menuInit(); applyQuality(!CFG.q || CFG.q === 'auto' ? autoQ() : CFG.q); }
   catch (e) { $('panel').insertAdjacentHTML('afterbegin', '<p style="background:#5a1a10;padding:10px;border-radius:6px">This browser could not start 3D graphics (WebGL). Try Chrome or Edge, and turn on hardware acceleration in its settings.</p>'); $('bSolo').disabled = $('bHost').disabled = $('bJoin').disabled = true; return; }
   renderGarage();
   requestAnimationFrame(frame);

@@ -29,7 +29,7 @@ function freeCam(dt) {
 }
 // one line under the SCRAPPED banner; the red overlay steps aside while flying
 function fcHint() {
-  const ok = fcAllowed(), k = keyGlyph, p = PAD.act, t = !ok ? '' : FC.on ? (G.vs ? `${k('cam')} back to your mech` : `${k('cam')} or ${k('next')} follow a pilot`) + (p ? ` · ${k('move')} ${k('aim')} fly · ${k('jump')} / ${k('boost')} up, down · hold ${k('od')} fast` : ' · <kbd>WASD</kbd> fly · <kbd>Space</kbd> / <kbd>Shift</kbd> up, down · hold <kbd>Q</kbd> fast') : G.vs ? `${k('cam')} free camera` : `${k('cam')} free camera · ${k('next')} next pilot`;
+  const ok = fcAllowed(), k = keyGlyph, p = PAD.act || TOUCH.act, t = !ok ? '' : FC.on ? (G.vs ? `${k('cam')} back to your mech` : `${k('cam')} or ${k('next')} follow a pilot`) + (p ? ` · ${k('move')} ${k('aim')} fly · ${k('jump')} / ${k('boost')} up, down · hold ${k('od')} fast` : ' · <kbd>WASD</kbd> fly · <kbd>Space</kbd> / <kbd>Shift</kbd> up, down · hold <kbd>Q</kbd> fast') : G.vs ? `${k('cam')} free camera` : `${k('cam')} free camera · ${k('next')} next pilot`;
   if (t === FC.hint) return; FC.hint = t;
   const h = $('fchint'); if (h) { h.innerHTML = t; h.classList.toggle('hide', !t); }
   $('downed').classList.toggle('fc', FC.on && ok); $('glass').style.visibility = FC.on && ok ? 'hidden' : ''; // no cockpit glass outside the cockpit
