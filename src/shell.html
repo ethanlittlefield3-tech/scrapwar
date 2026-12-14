@@ -197,6 +197,79 @@ kbd.gp.gt{border-radius:5px;background:#3a3f46;color:#e8eef2;min-width:2em}
 #padkeys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;font-size:14px;color:#d8cfc5;margin:8px 0 0}#padkeys dt{white-space:nowrap}#padkeys dd{margin:0}
 h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-spacing:.06em}
 @media (prefers-reduced-motion:reduce){#padtoast{transition:none}}
+/* ---------- look, presets, compare ---------- */
+#panel h2 .h2s{font:500 12px "Chakra Petch",system-ui,sans-serif;color:var(--dim);letter-spacing:.02em;margin-left:6px}
+.look{display:grid;grid-template-columns:78px minmax(0,1fr);gap:7px 8px;align-items:center}
+.lk{font-size:13px;color:var(--dim)}
+.look .row{gap:6px}.look .sw{width:30px;height:30px}.look .dc{width:36px;height:32px;font-size:17px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.chip{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;overflow:hidden;background:#0c0d0e;border:2px solid #3a3e44;color:var(--ink);border-radius:6px;padding:4px 6px;font-size:12.5px;line-height:1.2}
+.chip:hover{background:#1a1c1f}.chip.on{border-color:var(--hz);color:var(--hz);background:#21190a}
+.chip i{width:18px;height:14px;border-radius:3px;flex:none;box-shadow:0 0 0 1px #0008}
+.pv0{background:var(--a)}
+.pv1{background:repeating-linear-gradient(45deg,var(--a) 0 4px,var(--b) 4px 8px)}
+.pv2{background:radial-gradient(circle at 25% 30%,var(--b) 0 26%,#0000 28%),radial-gradient(circle at 78% 70%,var(--b) 0 30%,#0000 32%),var(--a)}
+.pv3{background:conic-gradient(var(--b) 0 25%,var(--a) 0 75%,var(--b) 0) 0 0/6px 6px}
+.pv4{background:radial-gradient(circle at 30% 40%,#5a2410 0 24%,#0000 36%),radial-gradient(circle at 75% 72%,#3e180a 0 22%,#0000 34%),var(--a)}
+.pv5{background:linear-gradient(135deg,#0000 30%,var(--b) 30% 55%,#0000 55%) 0 0/9px 14px,var(--a)}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.two2 .big{margin:0;padding:9px 6px;font-size:15px}
+#presets{display:grid;gap:5px;margin-top:6px}
+.pset{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.pset button{background:#0c0d0e;border:2px solid #3a3e44;color:var(--ink);border-radius:6px;padding:6px 9px;font-size:14px;text-align:left;display:flex;align-items:center;gap:8px}
+.pset button:hover{background:#1a1c1f}.pset button:disabled{opacity:.45;cursor:default}
+.pset button.sv{color:var(--hz);text-align:center;justify-content:center;min-width:64px}
+.pset small{color:var(--dim);font-size:12px;margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pset i{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 0 2px #0008}
+.cmp{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:12px;animation:cmpin .25s}
+.cmp em{font-style:normal;color:var(--dim)}.cmp .up{color:var(--ok)}.cmp .dn{color:#ff6b5f}
+@keyframes cmpin{from{opacity:0;transform:translateY(-3px)}}
+.sum u small{font-size:11px;margin-left:4px}.sum u .up{color:var(--ok)}.sum u .dn{color:#ff6b5f}
+#spinhint{position:absolute;left:32px;bottom:22px;font-size:13px;color:#ffd9b8;background:#0008;padding:5px 10px;border-radius:6px;pointer-events:none;letter-spacing:.04em;transition:opacity .6s}
+#spinhint.gone{opacity:0}
+#plist .chipc{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--v,#6ff6ff)}
+#plist .lks{display:block;color:var(--dim);font-size:11.5px}
+@media (max-width:760px){#spinhint{display:none}}
+/* ---------- hud polish ---------- */
+#hud{--hs:1;--en:#ff3b2f}
+#top,#feed,#help,#boss,#compass,#kc,#banner,#prompt,#tab{zoom:var(--hs)}
+#dash{height:calc(clamp(118px,20vh,170px)*var(--hs))}#dash .scr{zoom:var(--hs)}#dash{padding-bottom:calc(12px*var(--hs))}
+#ammo{bottom:calc(clamp(118px,20vh,170px)*var(--hs) + 8px)}
+#compass{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(460px,52vw);height:34px;background:linear-gradient(90deg,#0000,#000a 18%,#000a 82%,#0000);border-radius:4px}
+#compass canvas{width:100%;height:100%;display:block}
+#compass i{position:absolute;left:50%;top:0;width:0;height:0;margin-left:-6px;border:6px solid #0000;border-top:7px solid var(--hz)}
+#top{top:48px}
+#top .w{display:inline-block;padding:2px 18px;background:linear-gradient(90deg,#0000,#000b 20%,#000b 80%,#0000);letter-spacing:.06em}
+#top .s{font-size:14px;color:#ffe;margin-top:2px}
+#top .tip{font-size:12px;color:#cfe;opacity:.8;margin-top:2px;max-width:min(560px,60vw)}
+#banner{letter-spacing:.04em}
+#banner small{letter-spacing:.02em;text-shadow:0 2px 4px #000}
+#banner::after{content:"";display:block;width:min(340px,50vw);height:3px;margin:10px auto 0;background:linear-gradient(90deg,#0000,var(--hz),#0000)}
+#dnums{position:absolute;inset:0;overflow:hidden}
+#dnums b{position:absolute;transform:translate(-50%,-50%);font:700 17px Oxanium,"Chakra Petch",system-ui,sans-serif;color:#fff;text-shadow:0 0 3px #000,0 2px 3px #000;white-space:nowrap;will-change:transform,opacity}
+#dnums b.cr{color:var(--hz);font-size:22px}
+#kc{position:absolute;left:50%;top:calc(46% + 34px);transform:translateX(-50%);text-align:center;opacity:0;pointer-events:none}
+#kc b{display:block;font:400 20px "Russo One",system-ui;color:#fff;letter-spacing:.12em;text-shadow:0 0 12px var(--en),0 2px 3px #000}
+#kc span{display:block;font-size:13px;color:#ffd9b8;text-shadow:0 1px 3px #000}
+#kc.on{animation:kcin 1.6s forwards}
+@keyframes kcin{0%{opacity:0;transform:translateX(-50%) scale(1.5)}10%{opacity:1;transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0}}
+#xh.kill{border-color:var(--hz);box-shadow:0 0 12px var(--hz)}
+#tags .eb i{background:var(--en)}
+#tab th{color:var(--hz);font-weight:600;font-size:13px;letter-spacing:.06em}
+#tab td{white-space:nowrap}#tab td i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+#tab .hst{font-size:11px;color:#1a1205;background:var(--hz);border-radius:3px;padding:0 4px;margin-left:6px}
+#tab .pg{font-variant-numeric:tabular-nums}#tab .pg.ok{color:var(--ok)}#tab .pg.mid{color:var(--hz)}#tab .pg.bad{color:var(--red)}
+/* ---------- results ---------- */
+#mvp{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;margin:16px 0 0;background:linear-gradient(110deg,#21190a,#1b1d20 60%);border:2px solid var(--hz);border-radius:10px;padding:12px 16px}
+#mvp .snap{width:150px;height:150px;border-radius:8px;background:radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--pc,#ffc21a) 38%,#0000),#0000 70%),#0c0d0e;display:block}
+#mvp .t{font:400 13px "Russo One",system-ui;color:var(--hz);letter-spacing:.2em}
+#mvp .n{font:400 clamp(24px,4vw,34px)/1.05 "Russo One",system-ui;margin:2px 0 6px}
+#mvp .k{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:#d8cfc5}#mvp .k b{color:#fff;font-size:18px;margin-right:4px}
+#mvp .ld{font-size:12.5px;color:var(--dim);margin-top:6px}
+.otab{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:14px}
+.otab th{color:var(--hz);font-weight:600;font-size:12.5px;letter-spacing:.06em;text-align:center;padding:2px 6px}.otab th:first-child{text-align:left}
+.otab td{background:#1b1d20;padding:7px 8px;text-align:center;font-variant-numeric:tabular-nums}.otab td:first-child{text-align:left;border-radius:6px 0 0 6px;border-left:4px solid var(--pc,#888)}.otab td:last-child{border-radius:0 6px 6px 0}
+.otab tr.me td{background:#23262b}.otab td.top{color:var(--hz);font-weight:700}.otab .crown{color:var(--hz);margin-left:6px;font-size:12px}
+@media (max-width:620px){#mvp{grid-template-columns:96px minmax(0,1fr)}#mvp .snap{width:96px;height:96px}}
 </style>
 </head>
 <body>
@@ -204,6 +277,7 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
 <div id="splash" aria-label="Nunchuck Studios presents"><svg viewBox="0 0 100 100" class="nsi" role="img" aria-label="Nunchuck Studios"><g fill="none" stroke="#EDF3EA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" class="nsc"><path d="M8 30V18Q8 8 18 8H30"/><path d="M70 8H82Q92 8 92 18V30"/><path d="M92 70V82Q92 92 82 92H70"/><path d="M30 92H18Q8 92 8 82V70"/></g><g stroke="#EDF3EA" stroke-width="8" stroke-linecap="round" class="nsr"><line x1="38" y1="46" x2="38" y2="70"/><line x1="62" y1="46" x2="62" y2="70"/></g><path class="nsa" d="M38 46A12 12 0 0 1 62 46" stroke="#FF6A2B" stroke-width="4" stroke-dasharray="2 4" stroke-linecap="round" fill="none"/></svg><div class="nsn">NUNCHUCK</div><div class="nss"><i></i><span>STUDIOS</span><i></i></div><div class="nsp">presents</div></div>
 
 <div id="menu">
+  <div id="spinhint" aria-hidden="true">Drag the mech to turn it</div>
   <div id="brand">
     <div id="studio"><svg viewBox="0 0 100 100" class="nsi" role="img" aria-label="Nunchuck Studios"><g fill="none" stroke="#EDF3EA" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" class="nsc"><path d="M8 30V18Q8 8 18 8H30"/><path d="M70 8H82Q92 8 92 18V30"/><path d="M92 70V82Q92 92 82 92H70"/><path d="M30 92H18Q8 92 8 82V70"/></g><g stroke="#EDF3EA" stroke-width="8" stroke-linecap="round" class="nsr"><line x1="38" y1="46" x2="38" y2="70"/><line x1="62" y1="46" x2="62" y2="70"/></g><path class="nsa" d="M38 46A12 12 0 0 1 62 46" stroke="#FF6A2B" stroke-width="4" stroke-dasharray="2 4" stroke-linecap="round" fill="none"/></svg><span>A NUNCHUCK STUDIOS GAME</span></div>
     <h1>SCRAPWAR</h1>
@@ -218,11 +292,24 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
       <h2>LOADOUT</h2>
       <div id="slots"></div>
       <div class="sum" id="sum"></div>
-      <h2>PAINT &amp; DECAL</h2>
-      <div class="row" id="paints"></div>
-      <div class="row" id="decals" style="margin-top:8px"></div>
+      <div id="lookhome"><div id="lookbox">
+      <h2>LOOK <small class="h2s">all free, everyone sees it</small></h2>
+      <div class="look">
+        <span class="lk">Paint</span><div class="row" id="paints"></div>
+        <span class="lk">Trim</span><div class="row" id="trims"></div>
+        <span class="lk">Pattern</span><div class="chips" id="pats"></div>
+        <span class="lk">Visor</span><div class="row" id="visors"></div>
+        <span class="lk">Decal</span><div class="row" id="decals"></div>
+        <span class="lk">Decal spot</span><div class="chips" id="dposs"></div>
+        <span class="lk">Trinket</span><div class="chips" id="trinks"></div>
+      </div>
+      <div class="two2"><button class="big alt" id="bRandLook">Randomize look</button><button class="big alt" id="bRandAll">Randomize all</button></div>
+      </div></div>
+      <h2>PRESETS</h2>
+      <input type="text" id="pname" maxlength="16" placeholder="Name for your next save" autocomplete="off">
+      <div id="presets"></div>
       <h2>SETTINGS</h2>
-      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label><span>Invert look Y</span><input type="checkbox" id="inv"></label><label>Stick speed<input type="range" id="psens" min="0.4" max="2.5" step="0.05"></label><label><span>Pad rumble</span><input type="checkbox" id="rumb"></label><label><span>Field of view <small id="fovv"></small></span><input type="range" id="fov" min="60" max="100" step="1"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label><label>Graphics<select id="qual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label></div>
+      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label><span>Invert look Y</span><input type="checkbox" id="inv"></label><label>Stick speed<input type="range" id="psens" min="0.4" max="2.5" step="0.05"></label><label><span>Pad rumble</span><input type="checkbox" id="rumb"></label><label><span>Field of view <small id="fovv"></small></span><input type="range" id="fov" min="60" max="100" step="1"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label><label>Graphics<select id="qual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><label>Enemy color<select id="ecol"><option value="0">Red</option><option value="1">Magenta (colorblind)</option><option value="2">White (colorblind)</option></select></label><label><span>HUD size <small id="hscv"></small></span><input type="range" id="hsc" min="0.8" max="1.3" step="0.05"></label><label><span>Screen shake</span><input type="checkbox" id="shk"></label><label><span>Damage numbers</span><input type="checkbox" id="dnum"></label></div>
       <button class="big alt" id="bFull">Fullscreen (F)</button>
       <h2>CONTROLS</h2>
       <dl id="keys"></dl>
@@ -250,6 +337,7 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
       <h2>LOADOUT</h2>
       <div id="slots2"></div>
       <div class="sum" id="sum2"></div>
+      <div id="lookaway"></div>
     </div>
   </div>
 </div>
@@ -269,7 +357,10 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
     <circle cx="40" cy="60" r="5" fill="#555"/><circle cx="960" cy="60" r="5" fill="#555"/>
   </svg>
   <div id="xh"></div><div id="hit"></div>
-  <div id="top"><div class="w" id="wv">WAVE 1</div><div class="s" id="ws"></div></div>
+  <div id="compass"><canvas id="cmp" width="460" height="34"></canvas><i></i></div>
+  <div id="top"><div class="w" id="wv">WAVE 1</div><div class="s" id="ws"></div><div class="tip" id="wtip"></div></div>
+  <div id="dnums"></div>
+  <div id="kc"><b>SCRAPPED</b><span id="kcn"></span></div>
   <div id="feed"></div>
   <div id="help"><kbd>Mouse</kbd> aim · <kbd>L/R click</kbd> fire arms · <kbd>WASD</kbd> move<br><kbd>E</kbd> grab/throw/bolt-on · <kbd>Shift</kbd> boost · <kbd>Q</kbd> overdrive<br><kbd>V</kbd> bash · <kbd>F</kbd> fullscreen · <kbd>R</kbd> vent · <kbd>Space</kbd> jump · <kbd>H</kbd> horn · <kbd>Tab</kbd> crew</div>
   <div id="ammo"><div class="am off" id="amL"></div><div class="am off" id="amR"></div></div>
@@ -293,7 +384,7 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
   </div>
   <div id="hdir"></div>
   <div id="boss" class="hide"><b>JUGGERNAUT</b><div class="bar"><i id="bossbar"></i></div></div>
-  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p id="pmsg">The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Field of view <small id="fovv2"></small><input type="range" id="fov2" min="60" max="100" step="1"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="inv2" style="width:20px;height:20px;margin:0"> Invert look Y</label><label>Stick look speed <input type="range" id="psens2" min="0.4" max="2.5" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rumb2" style="width:20px;height:20px;margin:0"> Controller rumble</label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
+  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p id="pmsg">The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Field of view <small id="fovv2"></small><input type="range" id="fov2" min="60" max="100" step="1"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="inv2" style="width:20px;height:20px;margin:0"> Invert look Y</label><label>Stick look speed <input type="range" id="psens2" min="0.4" max="2.5" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rumb2" style="width:20px;height:20px;margin:0"> Controller rumble</label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><label>Enemy color <select id="ecol2"><option value="0">Red</option><option value="1">Magenta (colorblind)</option><option value="2">White (colorblind)</option></select></label><label>HUD size <small id="hscv2"></small><input type="range" id="hsc2" min="0.8" max="1.3" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="shk2" style="width:20px;height:20px;margin:0"> Screen shake</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dnum2" style="width:20px;height:20px;margin:0"> Damage numbers</label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
   <div id="downed" class="hide"><div>SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small></div><p id="fchint" class="hide"></p></div>
   <div id="tab" class="hide"></div>
   <div id="boot"></div>
@@ -302,6 +393,7 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
 <div id="over" class="hide"><div class="box">
   <h1 id="otitle">SCRAPPED</h1>
   <p id="osub"></p>
+  <div id="mvp" class="hide"></div>
   <div id="awards"></div>
   <div id="ostats"></div>
   <button class="big" id="bAgain">Back to garage</button>

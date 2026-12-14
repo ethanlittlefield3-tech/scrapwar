@@ -2,7 +2,7 @@
 function hostMsg(from, m) {
   switch (m.t) {
     case 'hello': case 'info': {
-      const p = Object.assign({}, m.p, { id: from });
+      const p = Object.assign({}, m.p, { id: from }, lookOf(m.p)); // the look is only ever what lookOf lets through
       const ex = H.pl.get(from);
       if (!ex && G.mode === 'game') { toOne(from, { t: 'full', msg: 'That room is mid-match. Try again when it ends.' }); return; }
       if (!ex && H.pl.size >= 6) { toOne(from, { t: 'full', msg: 'That room is full: 6 pilots max.' }); return; }
@@ -11,6 +11,7 @@ function hostMsg(from, m) {
       break;
     }
     case 'bye': H.pl.delete(from); lobbyBroadcast(); break;
+    case 'pong': { const p = H.pl.get(from); if (p && typeof m.c === 'number') p.ping = clamp(Math.round(performance.now() - m.c), 0, 9999); break; }
     case 'st': { const p = H.pl.get(from); if (!p) return; const s = m.s; p.x = s[0]; p.y = s[1]; p.z = s[2]; p.yaw = s[3]; p.pitch = s[4]; p.down = p.down === 2 && !G.vs ? 2 : s[5]; p.held = s[6]; p.od = s[7]; p.fl = s[8]; p.spd = s[9]; p.hpf = s[10]; break; }
     case 'tr': toAll(Object.assign({}, m, { from }), from); if (from !== NET.myId) onClient(Object.assign({}, m, { from })); break;
     case 'snd': toAll(Object.assign({}, m, { from }), from); if (from !== NET.myId) onClient(Object.assign({}, m, { from })); break;
@@ -59,7 +60,7 @@ function vsKill(p, sup) {
   stat(p.id).downs++;
   const k = H.pl.get(p.lastBy), wasTitan = G.titanMode && G.titan === p.id;
   if (wasTitan) setTitan(k && k.id !== p.id ? k.id : pick([...H.pl.keys()].filter(id => id !== p.id)) || p.id);
-  if (k && k.id !== p.id) { stat(k.id).kills += wasTitan ? 3 : 1; feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
+  if (k && k.id !== p.id) { stat(k.id).kills += wasTitan ? 3 : 1; emitAll({ t: 'kc', to: k.id, n: p.name }); feed2(`<b>${esc(k.name)}</b>'s ${esc(p.lastW || 'scrap')} scrapped <b>${esc(p.name)}</b>`); }
   else feed2(`<b>${esc(p.name)}</b> scrapped themselves`);
   p.lastBy = null;
   // the victim drops one of their parts for the hunters: a super weapon they carried (with the shots left in it), or else a copy of a stock part
@@ -84,7 +85,7 @@ function dropSup(p, sup) {
 function feed2(txt) { emitAll({ t: 'kill', txt }); }
 function emitAll(m) { toAll(m); onClient(m); }
 function stat(id) { return H.stats[id] || (H.stats[id] = { kills: 0, dmg: 0, downs: 0, swaps: 0, throws: 0, pkills: 0, revives: 0 }); }
-function lobbyBroadcast() { const players = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core })); emitAll({ t: 'lobby', players, mode: H.mode || 'coop' }); }
+function lobbyBroadcast() { const players = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookOf(p))); emitAll({ t: 'lobby', players, mode: H.mode || 'coop' }); }
 
 // ----- props -----
 function hostSpawnProps(seed) {
@@ -314,7 +315,7 @@ function killEnemy(E) {
   H.en.delete(E.id);
   const L = E.last || {}; const p = H.pl.get(L.by);
   if (p) stat(L.by).kills++;
-  emitAll({ t: 'edie', id: E.id });
+  emitAll({ t: 'edie', id: E.id, by: L.by });
   feed2(p ? `<b>${esc(p.name)}</b>'s ${esc(L.wpn || 'scrap')} scrapped a ${E.def.name}` : L.by === 'hz' ? `The ${esc(L.wpn || 'yard')} scrapped a ${E.def.name}` : `A ${E.def.name} blew itself apart`);
   // drop parts
   const D = E.def, opts = [];
@@ -575,7 +576,7 @@ function finish(win, winner) {
   add('Field Medic', 'revives', v => v + ' crew rebooted');
   add('Never Died', 'downs', v => v === 0 ? 'Not downed once' : 'Fewest downs: ' + v, true);
   const rows = ids.map(id => [name(id), S(id).kills, Math.round(S(id).dmg), S(id).throws, S(id).swaps, S(id).downs]);
-  emitAll({ t: 'over', win, wave: G.wave, aw, rows, vs: G.vs, winner: winner ? name(winner) : null });
+  emitAll({ t: 'over', win, wave: G.wave, aw, rows, ids, vs: G.vs, winner: winner ? name(winner) : null });
 }
 
 function buildSnap(full) {

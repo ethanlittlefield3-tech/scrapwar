@@ -23,6 +23,7 @@ function hudUpdate(dt) {
   $('od').style.opacity = me.od > 0 ? 0.8 : 0;
   $('steam').style.opacity = me.lock > 0 ? 0.85 : Math.max(+$('steam').style.opacity - dt, clamp((me.heat / C.heatCap - 0.7) * 1.2, 0, 0.35));
   const hd = $('hdir'); if (G.t - G.lastHurt < 0.9 && G.hurtDir !== undefined) { hd.style.opacity = 1 - (G.t - G.lastHurt) / 0.9; hd.style.transform = `rotate(${(-(G.hurtDir) + me.yaw + Math.PI) }rad)`; } else hd.style.opacity = 0;
+  compass(); dnUpdate(); trinketUpdate(dt);
   hudT -= dt; if (hudT > 0) return; hudT = 0.08;
   let boss = null; for (const E of G.ev.values()) if (E.type === 'boss') boss = E;
   let tf = null; if (G.titanMode && G.titan) tf = G.titan === NET.myId ? (me.hp.core / me.max.core) : (G.rv.get(G.titan) || {}).hpf;
@@ -40,12 +41,12 @@ function hudUpdate(dt) {
   $('led1').className = 'led' + (f < 0.3 || me.hp.la <= 0 || me.hp.ra <= 0 ? ' on' : '');
   $('led2').className = 'led' + (me.lock > 0 || hp > 0.85 ? ' on' : '');
   for (const id of ['sL', 'sC', 'sR']) $(id).classList.toggle('flk', f < 0.25 && !me.down);
-  $('xh').className = G.aimE ? 'lock' : '';
+  $('xh').className = (G.aimE ? 'lock' : '') + (G.t - KC.t < 0.35 ? ' kill' : '');
   // wave readout
   if (G.vs) { const sc = G.score || {}; let lead = null; for (const [id, k] of Object.entries(sc)) if (!lead || k > lead[1]) lead = [id, k]; const ln = lead ? (lead[0] === NET.myId ? 'You' : (G.rv.get(lead[0]) || {}).name || '?') : '-'; const tl = Math.max(0, G.wtimer | 0); $('wv').textContent = (G.titanMode ? 'TITAN' : 'SCRAPYARD') + ` · ${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`; $('ws').textContent = `You ${sc[NET.myId] || 0} · Leader: ${ln} ${lead ? lead[1] : 0}`; }
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
-  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : '';
-    if (G.wstate !== 'fight') $('ws').textContent += ' · Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length]; }
+  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
+  $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
   radar();
 }
 function radar() {
@@ -57,7 +58,7 @@ function radar() {
   const dot = (wx, wz, col, r) => { const dx = (wx - me.x) * sc, dz = (wz - me.z) * sc; if (dx * dx + dz * dz > (W / 2 - 4) ** 2) return; x.fillStyle = col; x.beginPath(); x.arc(dx, dz, r, 0, 7); x.fill(); };
   for (const P of G.pv.values()) if (PROPS[P.type].grab && P.type !== 'barrel') dot(P.x, P.z, '#5a6a6a', 2.5);
   for (const K of G.kv.values()) dot(K.x, K.z, '#ffc21a', 4);
-  for (const E of G.ev.values()) dot(E.x, E.z, '#ff3b2f', 3 + E.s * 1.5);
+  const ec = ecss(); for (const E of G.ev.values()) dot(E.x, E.z, ec, 3 + E.s * 1.5);
   for (const v of G.rv.values()) dot(v.x, v.z, paintCss(v.color), 4);
   worldRadar(x, me, sc, W);
   x.restore();
@@ -87,9 +88,84 @@ function enemyBars() {
 function feed(html) { const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); while ($('feed').children.length > 6) $('feed').lastChild.remove(); setTimeout(() => d.remove(), 6200); }
 let bannerTO;
 function banner(t, sub, dur = 1.6) { const b = $('banner'); b.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.opacity = 1; clearTimeout(bannerTO); bannerTO = setTimeout(() => b.style.opacity = 0, dur * 1000); }
+// crew table: the host is marked, everyone else shows their round trip to the host (from the host's pings)
 function crewTable() {
-  const rows = [[G.me.name, G.me]].concat([...G.rv.values()].map(v => [v.name, v]));
-  $('tab').innerHTML = `<table><tr><th>Pilot</th><th>Status</th><th>Left</th><th>Right</th><th>Legs</th><th>Core</th></tr>${rows.map(([n, v]) => { const i = v.info || v; return `<tr><td style="color:${paintCss(v.color)}">${esc(n)}</td><td>${v.down ? 'DOWN' : 'OK'}</td><td>${esc(partName('la', i.la))}</td><td>${esc(partName('ra', i.ra))}</td><td>${esc(partName('legs', i.legs))}</td><td>${esc(partName('core', i.core))}</td></tr>`; }).join('')}</table>`;
+  const rows = [[G.me.name, G.me, NET.myId]].concat([...G.rv.values()].map(v => [v.name, v, v.id])), hid = NET.host ? NET.myId : 'h' + NET.code, P = G.pings || {};
+  const ping = id => { if (!NET.online) return '<td class="pg">solo</td>'; if (id === hid) return '<td class="pg"><span class="hst">HOST</span></td>'; const v = +P[id]; return Number.isFinite(v) && v >= 0 ? `<td class="pg ${v < 90 ? 'ok' : v < 180 ? 'mid' : 'bad'}">${Math.round(v)} ms</td>` : '<td class="pg">--</td>'; };
+  $('tab').innerHTML = `<table><tr><th>Pilot</th><th>Ping</th><th>Status</th><th>Left</th><th>Right</th><th>Legs</th><th>Core</th></tr>${rows.map(([n, v, id]) => { const i = v.info || v; return `<tr><td style="color:${paintCss(v.color)}"><i style="background:${paintCss(v.color)}"></i>${esc(n)}${id === NET.myId ? ' (you)' : ''}</td>${ping(id)}<td>${v.dead ? 'SCRAPPED' : v.down ? 'DOWN' : 'OK'}</td><td>${esc(partName('la', i.la))}</td><td>${esc(partName('ra', i.ra))}</td><td>${esc(partName('legs', i.legs))}</td><td>${esc(partName('core', i.core))}</td></tr>`; }).join('')}</table>`;
+}
+// the host times a round trip to each pilot every 2 s and shares the results
+let pingT = 0;
+function pingTick() {
+  const now = performance.now(); if (!NET.host || !NET.online || now < pingT) return; pingT = now + 2000;
+  for (const id of H.pl.keys()) if (id !== NET.myId) toOne(id, { t: 'png', c: now });
+  const p = {}; for (const q of H.pl.values()) p[q.id] = q.id === NET.myId ? 0 : q.ping ?? -1; emitAll({ t: 'pings', p });
+}
+// ---------- compass strip: headings, enemies, crew and parts on a band at the top ----------
+function compass() {
+  const c = $('cmp'), x = c.getContext('2d'), W = c.width, Hh = c.height, me = G.me, hd = -me.yaw, half = Math.PI * 0.5, px = a => W / 2 + a / half * (W / 2 - 8);
+  x.clearRect(0, 0, W, Hh); x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (let d = 0; d < 360; d += 15) {
+    const a = angDiff(hd, d * Math.PI / 180); if (Math.abs(a) > half) continue; const X = px(a); x.globalAlpha = 1 - Math.pow(Math.abs(a) / half, 3);
+    if (d % 90 === 0) { x.font = '700 15px Oxanium,"Chakra Petch",sans-serif'; x.fillStyle = d === 0 ? '#ffc21a' : '#fff'; x.fillText('NESW'[d / 90], X, 12); }
+    else if (d % 45 === 0) { x.font = '600 11px Oxanium,"Chakra Petch",sans-serif'; x.fillStyle = '#9fe'; x.fillText(['NE', 'SE', 'SW', 'NW'][(d - 45) / 90], X, 12); }
+    else { x.fillStyle = '#6aa'; x.fillRect(X - 0.5, 8, 1, 8); }
+  }
+  const mark = (wx, wz, col, r, shape) => { const b = Math.atan2(wx - me.x, -(wz - me.z)), a = angDiff(hd, b); if (Math.abs(a) > half) return; const X = px(a); x.globalAlpha = 1 - Math.pow(Math.abs(a) / half, 3) * 0.7; x.fillStyle = col; x.beginPath(); if (shape) { x.moveTo(X, 23); x.lineTo(X - r, 23 + r * 1.6); x.lineTo(X + r, 23 + r * 1.6); } else x.arc(X, 27, r, 0, 7); x.fill(); };
+  for (const K of G.kv.values()) if (Math.hypot(K.x - me.x, K.z - me.z) < 90) mark(K.x, K.z, '#ffc21a', 2.5);
+  const ec = ecss(); for (const E of G.ev.values()) if (Math.hypot(E.x - me.x, E.z - me.z) < 120) mark(E.x, E.z, ec, E.s > 2 ? 6 : 3.5, 1);
+  for (const v of G.rv.values()) if (!v.dead) mark(v.x, v.z, paintCss(v.color), 4);
+  x.globalAlpha = 1;
+}
+// ---------- floating damage numbers: one number per target, adding up while the hits keep coming ----------
+const DN = [], DNV = new THREE.Vector3();
+function dmgNums(h) {
+  if (CFG.dnum === 0 || !G.me || G.mode !== 'game' || !Array.isArray(h)) return;
+  for (const [id, zone, dmg] of h) {
+    const T = typeof id === 'number' ? G.ev.get(id) : typeof id === 'string' && id[0] === 'r' ? G.rv.get(id.slice(1)) : null; if (!T || !(dmg > 0)) continue;
+    const crit = zone === 'vent', v = dmg * (typeof id === 'string' ? (crit ? 0.6 : 0.45) : crit ? 3 : 1); let n = DN.find(d => d.T === T && G.t - d.t0 < 0.4);
+    if (!n) { const el = document.createElement('b'); $('dnums').appendChild(el); n = { T, v: 0, crit: false, born: G.t, el, ox: rnd(-0.8, 0.8), x: T.x, z: T.z, y: (T.y || 0) + 5.4 * (T.s || 1) }; DN.push(n); }
+    n.v += v; n.t0 = G.t; n.crit = n.crit || crit; n.el.textContent = Math.round(n.v); n.el.className = n.crit ? 'cr' : '';
+  }
+  while (DN.length > 24) DN.shift().el.remove();
+}
+function dnUpdate() {
+  const w = innerWidth, h = innerHeight;
+  for (let i = DN.length - 1; i >= 0; i--) {
+    const n = DN[i], age = G.t - n.born, idle = G.t - n.t0; if (idle > 0.9) { n.el.remove(); DN.splice(i, 1); continue; }
+    if (G.ev.has(n.T.id) || G.rv.has(n.T.id)) { n.x = n.T.x; n.z = n.T.z; }
+    DNV.set(n.x + n.ox, n.y + Math.min(age, 1.2) * 1.4, n.z).project(R.cam); if (DNV.z > 1) { n.el.style.opacity = 0; continue; }
+    const pop = 1 + Math.max(0, 0.35 - idle) * 1.2;
+    n.el.style.left = ((DNV.x + 1) / 2 * w) + 'px'; n.el.style.top = ((1 - DNV.y) / 2 * h) + 'px'; n.el.style.opacity = clamp(1 - (idle - 0.5) / 0.4, 0, 1); n.el.style.transform = `translate(-50%,-50%) scale(${pop.toFixed(2)})`;
+  }
+}
+function dnClear() { for (const n of DN) n.el.remove(); DN.length = 0; }
+// ---------- kill confirmation: a stamp under the crosshair, counting quick multi-kills ----------
+const KC = { t: -9, n: 0 };
+function killConfirm(name, pilot) {
+  if (!G.me || G.mode !== 'game') return; const k = $('kc'); KC.n = G.t - KC.t < 4 ? KC.n + 1 : 1; KC.t = G.t;
+  k.firstChild.textContent = (pilot ? 'PILOT SCRAPPED' : 'SCRAPPED') + (KC.n > 1 ? ' ×' + KC.n : ''); $('kcn').textContent = name || '';
+  k.classList.remove('on'); void k.offsetWidth; k.classList.add('on'); sfx('crit', 0.5);
+}
+// ---------- the cockpit trinket: stands on the dash (the dice hang from the roof) and sways with every step, turn and hit ----------
+const TRK = { m: null, a: 0, b: 0, va: 0, vb: 0, pl: 0, pf: 0, py: 0, dh: 140, dT: 0 };
+function cockpitTrinket() {
+  if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; } const L = lookCfg(G.me); if (!L.trink) return;
+  const g = trinketModel(L.trink, L.color, L.trim); g.traverse(m => { if (m.isMesh) m.renderOrder = 2; }); R.cam.add(g); TRK.m = g; TRK.kind = L.trink; TRK.a = TRK.b = TRK.va = TRK.vb = 0; TRK.py = G.me.yaw;
+}
+function trinketUpdate(dt) {
+  const g = TRK.m, me = G.me; if (!g || !me || dt <= 0) return;
+  g.visible = !FC.on && !me.dead && !G.spec;
+  if ((TRK.dT -= dt) <= 0) { TRK.dT = 0.5; const d = $('dash'); TRK.dh = d ? d.getBoundingClientRect().height : 140; }
+  const D = 1.5, tv = Math.tan(R.cam.fov * Math.PI / 360) * D, th = tv * R.cam.aspect, hang = TRK.kind === 2;
+  g.position.set((hang ? -0.42 : -0.2) * th, (hang ? 0.86 : -1 + 2 * (TRK.dh - 4) / innerHeight) * tv, -D); g.scale.setScalar(tv * 0.5);
+  const cy = Math.cos(me.yaw), sy = Math.sin(me.yaw), lat = me.vx * cy - me.vz * sy, fwd = -(me.vx * sy + me.vz * cy), idt = 1 / Math.max(dt, 1e-3);
+  const ax = clamp((lat - TRK.pl) * idt, -60, 60), af = clamp((fwd - TRK.pf) * idt, -60, 60), yr = clamp(angDiff(TRK.py, me.yaw) * idt, -8, 8); TRK.pl = lat; TRK.pf = fwd; TRK.py = me.yaw;
+  const k = hang ? 30 : 80, c = hang ? 1.6 : 3, sh = CFG.shake === 0 ? 0 : FX.shake, step = Math.sin(me.bob * 2) * Math.min(Math.hypot(me.vx, me.vz) / 10, 1);
+  TRK.va += (-k * TRK.a - c * TRK.va + af * 0.045 - (G.dip || 0) * 18 + step * 2.2 + rnd(-1, 1) * sh * 14) * dt;
+  TRK.vb += (-k * TRK.b - c * TRK.vb + ax * 0.045 - yr * 0.9 + rnd(-1, 1) * sh * 14) * dt;
+  TRK.a = clamp(TRK.a + TRK.va * dt, -0.8, 0.8); TRK.b = clamp(TRK.b + TRK.vb * dt, -0.8, 0.8);
+  const sw = g.userData.sw; sw.rotation.x = TRK.a; sw.rotation.z = TRK.b + (TRK.kind === 4 ? Math.sin(G.t * 3) * 0.12 : 0);
 }
 function bootSequence() {
   const b = $('boot'); b.style.opacity = 1; b.classList.remove('hide');
@@ -104,7 +180,7 @@ function bootSequence() {
 }
 
 // ---------- garage / menu ----------
-const MENU = { scene: null, cam: null, peds: [], t: 0 };
+const MENU = { scene: null, cam: null, peds: [], t: 0, rot: 0, spin: 0, dragT: -99, drag: null };
 function menuInit() {
   const S = new THREE.Scene(); MENU.scene = S; S.background = skyTexture(); S.fog = new THREE.Fog(0x6a3226, 20, 90);
   S.add(new THREE.HemisphereLight(0xffb27a, 0x2a1d18, 0.9));
@@ -119,7 +195,7 @@ function menuMechs(list) {
   MENU.peds = [];
   const n = list.length, gap = 7;
   list.forEach((c, i) => {
-    const M = buildMech({ la: c.la, ra: c.ra, legs: c.legs, core: c.core, color: paintOf(c.color), decal: c.decal });
+    const M = buildMech(Object.assign({ la: c.la, ra: c.ra, legs: c.legs, core: c.core }, lookCfg(c)));
     const x = (i - (n - 1) / 2) * gap; M.root.position.set(x, 0.6, 0); MENU.scene.add(M.root);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3, 0.6, 24), mat(0x2a2c30, { metalness: 0.7 })); ped.position.set(x, 0.3, 0); ped.receiveShadow = true; MENU.scene.add(ped);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.08, 6, 40), glow(paintOf(c.color))); ring.rotation.x = Math.PI / 2; ring.position.y = 0.62; ped.add(ring); ring.position.set(0, 0.31, 0);
@@ -129,11 +205,13 @@ function menuMechs(list) {
 }
 function menuRender(dt) {
   MENU.t += dt; const span = MENU.span || 1, narrow = innerWidth < 760;
-  const dist = 15 + span * 3.2, a = Math.sin(MENU.t * 0.15) * 0.35;
+  const dist = span === 1 ? 13 : 15 + span * 3.2, a = Math.sin(MENU.t * 0.15) * 0.35;
   const off = narrow ? 0 : 0.32 * dist * (innerWidth / innerHeight) * 0.35;
   MENU.cam.position.set(Math.sin(a) * dist + off, 5.5 + span * 0.4, Math.cos(a) * dist);
   MENU.cam.lookAt(off, 3.2, 0);
-  MENU.peds.forEach((p, i) => { p.M.root.rotation.y = MENU.t * 0.4 + i; animMech(p.M, dt, 0, MENU.t); });
+  // the pedestals turn on their own until the pilot drags them (mouse, touch or the right stick), then coast to a stop and wait a moment
+  if (!MENU.drag) { MENU.rot += MENU.spin * dt; MENU.spin *= Math.exp(-dt * 3.5); if (MENU.t - MENU.dragT > 4) MENU.rot += dt * 0.4; }
+  MENU.peds.forEach((p, i) => { p.M.root.rotation.y = MENU.rot + i; animMech(p.M, dt, 0, MENU.t); });
   post(MENU.scene, MENU.cam);
 }
 // stat bars: a short label, a bar filled to f (0..1) and an optional value. 'hot' bars are costs, drawn warm
@@ -143,31 +221,72 @@ function partBars(kind, id) {
   if (kind === 'legs') { const L = PARTS.legs[id]; return [['SPEED', L.speed / 14.5], ['JUMP', L.jump / 13], ['ARMOR', L.armor / 190], ['GRIP', L.acc / 11]]; }
   const C = PARTS.core[id]; return [['ARMOR', C.armor / 190], ['SINK', C.heatCap / 150], ['COOL', C.cool / 44], ['CHARGE', C.ult / 1.9]];
 }
+// cycling a part shows what changed against the part it replaced, in the pickup prompt's green and red
+function cmpHtml(slot, kind) {
+  const C = G.cmp; if (!C || C.slot !== slot || C.prev === CFG[slot]) return '';
+  const d = partDiff(kind, CFG[slot], C.prev); return `<div class="cmp"><em>vs ${esc(partName(slot, C.prev))}:</em>${d.length ? d.map(([l, v, good]) => `<span class="${good ? 'up' : 'dn'}">${v > 0 ? '+' : ''}${v} ${l}</span>`).join('') : '<em>same numbers</em>'}</div>`;
+}
 function slotsHtml() {
-  return SLOTS.map(([slot, kind, label]) => { const P = PARTS[kind][CFG[slot]], n = Object.keys(PARTS[kind]), i = n.indexOf(CFG[slot]) + 1; return `<div class="slot"><b>${label}<small>${i}/${n.length}</small></b><button data-s="${slot}" data-d="-1" aria-label="Previous ${label}">‹</button><div class="nm">${esc(P.name)}<small>${esc(P.desc)}</small><div class="mini">${partBars(kind, CFG[slot]).map(b => statBar(b[0], b[1], undefined, b[2])).join('')}</div></div><button data-s="${slot}" data-d="1" aria-label="Next ${label}">›</button></div>`; }).join('');
+  return SLOTS.map(([slot, kind, label]) => { const P = PARTS[kind][CFG[slot]], n = Object.keys(PARTS[kind]), i = n.indexOf(CFG[slot]) + 1; return `<div class="slot"><b>${label}<small>${i}/${n.length}</small></b><button data-s="${slot}" data-d="-1" aria-label="Previous ${label}">‹</button><div class="nm">${esc(P.name)}<small>${esc(P.desc)}</small><div class="mini">${partBars(kind, CFG[slot]).map(b => statBar(b[0], b[1], undefined, b[2])).join('')}</div>${cmpHtml(slot, kind)}</div><button data-s="${slot}" data-d="1" aria-label="Next ${label}">›</button></div>`; }).join('');
 }
 function summaryHtml() {
-  const S = loadoutStat(CFG), su = S.sustain;
-  return statBar('Firepower', S.dps / 200, Math.round(S.dps) + ' dps') + statBar('Range', Math.sqrt(S.range / 240), Math.round(S.range) + ' m') + statBar('Armor', S.armor / 650, Math.round(S.armor)) + statBar('Speed', S.speed / 14.5, S.speed + ' m/s') + statBar('Jump', S.jump / 13, S.jump) + statBar('Heat', su === Infinity ? 0.04 : clamp(1 - su / 25, 0.04, 1), su === Infinity ? 'runs cool' : 'hot in ' + Math.max(1, Math.round(su)) + 's', 1);
+  const S = loadoutStat(CFG), su = S.sustain, B = G.cmp && G.cmp.stat;
+  const dl = (k, f = 1, hiGood = true) => { if (!B || !Number.isFinite(S[k]) || !Number.isFinite(B[k])) return ''; const v = Math.round((S[k] - B[k]) * f) / f; return Math.abs(v) < 0.5 / f ? '' : `<small class="${(v > 0) === hiGood ? 'up' : 'dn'}">${v > 0 ? '+' : ''}${v}</small>`; };
+  return statBar('Firepower', S.dps / 200, Math.round(S.dps) + ' dps' + dl('dps')) + statBar('Range', Math.sqrt(S.range / 240), Math.round(S.range) + ' m' + dl('range')) + statBar('Armor', S.armor / 650, Math.round(S.armor) + dl('armor')) + statBar('Speed', S.speed / 14.5, S.speed + ' m/s' + dl('speed', 10)) + statBar('Jump', S.jump / 13, S.jump + dl('jump')) + statBar('Heat', su === Infinity ? 0.04 : clamp(1 - su / 25, 0.04, 1), su === Infinity ? 'runs cool' : 'hot in ' + Math.max(1, Math.round(su)) + 's', 1);
 }
 function classHtml() {
   const C = CLASSES[CFG.cls], same = C && SLOTS.every(([slot]) => C[slot] === CFG[slot]);
   return `<div class="cls">${Object.entries(CLASSES).map(([k, c]) => `<button data-cls="${k}" class="${k === CFG.cls ? 'on' : ''}" aria-pressed="${k === CFG.cls}">${c.name}</button>`).join('')}</div><p class="perk"><b>Perk:</b> ${esc(C ? C.perk : '')}${same ? '' : ' <span>· custom loadout</span>'}</p>`;
 }
+// ---------- look: every color row is presets plus a free picker; patterns, decal spots and trinkets are chips ----------
+CFG.shake = CFG.shake ?? 1; CFG.dnum = CFG.dnum ?? 1; CFG.hs = clamp(+CFG.hs || 1, 0.8, 1.3); CFG.ecol = ixOf(CFG.ecol, ENEMYCOLS.length); Object.assign(CFG, lookOf(CFG));
+const LOOKROWS = { color: ['paints', PAINTS, 'pcol', 'Paint', null], trim: ['trims', TRIMS, 'tcol', 'Trim', TRIMNAMES], visor: ['visors', VISORS, 'vcol', 'Visor', VISORNAMES] };
+function swatchRow(key) {
+  const [, list, pid, label, names] = LOOKROWS[key], cur = CFG[key], custom = typeof cur === 'string', attr = key === 'color' ? 'data-c' : `data-k="${key}" data-i`;
+  return list.map((c, i) => `<button class="sw${!custom && cur === i ? ' on' : ''}" ${attr}="${i}" style="background:${colCss(i, list)}" aria-label="${label} ${names ? names[i] : i + 1}" title="${names ? names[i] : ''}"></button>`).join('') + `<label class="sw pick${custom ? ' on' : ''}" title="Any color" style="${custom ? 'background:' + colCss(cur, list) : ''}"><input type="color" id="${pid}" data-k="${key}" value="${colCss(cur, list)}" aria-label="Pick any ${label.toLowerCase()} color"></label>`;
+}
+const chips = (list, key, cur, pre) => list.map((n, i) => `<button class="chip${i === cur ? ' on' : ''}" data-${key}="${i}" aria-pressed="${i === cur}">${pre ? pre(i) : ''}${n}</button>`).join('');
+// presets: three named slots in this browser, holding the class, the parts and the whole look
+const PRESETKEY = 'scrapwar.presets', PKEYS = ['cls', 'la', 'ra', 'legs', 'core', 'color', 'trim', 'visor', 'pat', 'trink', 'decal', 'dpos'];
+let PRESETS = []; try { PRESETS = JSON.parse(localStorage.getItem(PRESETKEY) || '[]'); } catch (e) { } if (!Array.isArray(PRESETS)) PRESETS = [];
+function presetsHtml() {
+  return [0, 1, 2].map(i => { const P = PRESETS[i] && typeof PRESETS[i] === 'object' ? PRESETS[i] : null, L = P && lookOf(P); return `<div class="pset"><button data-pl="${i}"${P ? '' : ' disabled'} aria-label="Load preset ${i + 1}">${P ? `<i style="background:${paintCss(L.color)};box-shadow:0 0 0 3px ${colCss(L.trim, TRIMS)}"></i><span>${esc(String(P.name || 'Preset ' + (i + 1)).slice(0, 16))}</span><small>${esc(partName('la', P.la))} · ${esc(partName('ra', P.ra))}</small>` : `<span style="color:var(--dim)">Empty slot ${i + 1}</span>`}</button><button class="sv" data-psv="${i}" aria-label="Save to slot ${i + 1}">${P ? 'Save over' : 'Save'}</button></div>`; }).join('');
+}
+function savePreset(i) {
+  const P = { name: ($('pname').value.replace(/[<>]/g, '').trim() || `${(CLASSES[CFG.cls] || {}).name || 'Mech'} ${i + 1}`).slice(0, 16) }; for (const k of PKEYS) P[k] = CFG[k];
+  PRESETS[i] = P; try { localStorage.setItem(PRESETKEY, JSON.stringify(PRESETS)); } catch (e) { } $('pname').value = ''; renderGarage(); msg(`Saved "${P.name}" to slot ${i + 1}.`);
+}
+function loadPreset(i) {
+  const P = PRESETS[i]; if (!P) return; G.cmp = null;
+  for (const [slot, kind] of SLOTS) if (PARTS[kind][P[slot]]) CFG[slot] = P[slot]; if (CLASSES[P.cls]) CFG.cls = P.cls; Object.assign(CFG, lookOf(P)); cfgChanged(); msg(`Loaded "${String(P.name || '').slice(0, 16)}".`);
+}
+// randomize: a pleasing look (a bold paint, a darker or contrasting trim, a visor that glows against both); with all, a random class and parts too
+function randomize(all) {
+  G.cmp = null; const hx = (h, s, l) => '#' + new THREE.Color().setHSL((h + 1) % 1, s, l).getHexString(), h = Math.random();
+  CFG.color = Math.random() < 0.35 ? Math.floor(Math.random() * PAINTS.length) : hx(h, rnd(0.5, 0.9), rnd(0.38, 0.58));
+  CFG.trim = Math.random() < 0.5 ? Math.floor(Math.random() * TRIMS.length) : hx(h + pick([0, 0.5, 0.08]), rnd(0.2, 0.6), rnd(0.12, 0.3));
+  CFG.visor = Math.random() < 0.6 ? Math.floor(Math.random() * VISORS.length) : hx(h + 0.5, 1, 0.6);
+  CFG.pat = Math.random() < 0.3 ? 0 : 1 + Math.floor(Math.random() * (PATTERNS.length - 1)); CFG.trink = Math.floor(Math.random() * TRINKETS.length);
+  CFG.decal = Math.floor(Math.random() * DECALS.length); CFG.dpos = Math.floor(Math.random() * (DECALPOS.length - 1));
+  if (all) { CFG.cls = pick(Object.keys(CLASSES)); for (const [slot, kind] of SLOTS) CFG[slot] = pick(Object.keys(PARTS[kind])); }
+  cfgChanged();
+}
 function renderGarage() {
-  const custom = typeof CFG.color === 'string';
-  $('paints').innerHTML = PAINTCSS.map((c, i) => `<button class="sw${i === CFG.color ? ' on' : ''}" data-c="${i}" style="background:${c}" aria-label="Paint ${i + 1}"></button>`).join('') + `<label class="sw pick${custom ? ' on' : ''}" title="Any color" style="${custom ? 'background:' + paintCss(CFG.color) : ''}"><input type="color" id="pcol" value="${paintCss(CFG.color)}" aria-label="Pick any paint color"></label>`;
+  for (const k in LOOKROWS) $(LOOKROWS[k][0]).innerHTML = swatchRow(k);
+  const pa = paintCss(CFG.color), tb = '#' + patCol(paintOf(CFG.color), colOf(CFG.trim, TRIMS)).toString(16).padStart(6, '0');
+  $('pats').innerHTML = chips(PATTERNS, 'pat', CFG.pat, i => `<i class="pv${i}" style="--a:${pa};--b:${tb}"></i>`);
+  $('dposs').innerHTML = chips(DECALPOS, 'dp', CFG.dpos); $('trinks').innerHTML = chips(TRINKETS, 'tk', CFG.trink); $('presets').innerHTML = presetsHtml();
   $('decals').innerHTML = DECALS.map((d, i) => `<button class="dc${i === CFG.decal ? ' on' : ''}" data-d="${i}" aria-label="Decal ${i + 1}">${d}</button>`).join('');
   $('slots').innerHTML = slotsHtml(); $('slots2').innerHTML = slotsHtml();
   $('cls').innerHTML = $('cls2').innerHTML = classHtml(); $('sum').innerHTML = $('sum2').innerHTML = summaryHtml();
   if (G.mode === 'menu') menuMechs([CFG]);
 }
 function cfgChanged() { saveCfg(); renderGarage(); if (G.mode === 'lobby') toHost({ t: 'info', p: myInfo() }); }
-function cycle(slot, d) { const kind = SLOTKIND[slot], ks = Object.keys(PARTS[kind]); CFG[slot] = ks[(ks.indexOf(CFG[slot]) + d + ks.length) % ks.length]; cfgChanged(); }
-function pickClass(k) { const C = CLASSES[k]; if (!C) return; CFG.cls = k; for (const [slot] of SLOTS) CFG[slot] = C[slot]; cfgChanged(); }
+function cycle(slot, d) { const kind = SLOTKIND[slot], ks = Object.keys(PARTS[kind]), prev = CFG[slot], stat = loadoutStat(CFG); CFG[slot] = ks[(ks.indexOf(CFG[slot]) + d + ks.length) % ks.length]; G.cmp = { slot, prev: G.cmp && G.cmp.slot === slot ? G.cmp.prev : prev, stat: G.cmp && G.cmp.slot === slot ? G.cmp.stat : stat }; cfgChanged(); }
+function pickClass(k) { const C = CLASSES[k]; if (!C) return; G.cmp = null; CFG.cls = k; for (const [slot] of SLOTS) CFG[slot] = C[slot]; cfgChanged(); }
 function renderLobby() {
   if (G.mode !== 'lobby') return;
-  $('plist').innerHTML = G.roster.map(p => `<li><i style="background:${paintCss(p.color)}"></i>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}${Object.prototype.hasOwnProperty.call(CLASSES, p.cls) ? ` <em>${CLASSES[p.cls].name}</em>` : ''}<small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`).join('');
+  $('plist').innerHTML = G.roster.map(p => { const L = lookOf(p); return `<li><i class="chipc" style="background:linear-gradient(135deg,${paintCss(L.color)} 55%,${colCss(L.trim, TRIMS)} 55%);--v:${colCss(L.visor, VISORS)}"></i><span>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}${Object.prototype.hasOwnProperty.call(CLASSES, p.cls) ? ` <em>${CLASSES[p.cls].name}</em>` : ''}<span class="lks">${PATTERNS[L.pat]}${L.trink ? ' · ' + TRINKETS[L.trink] : ''}</span></span><small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`; }).join('');
   $('pcount').textContent = `${G.roster.length} / 6`;
   $('bStart').classList.toggle('hide', !NET.host); $('bMode').classList.toggle('hide', !NET.host);
   const mode = G.lobbyMode || 'coop'; $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = MODES[mode][1];
@@ -175,10 +294,10 @@ function renderLobby() {
   menuMechs(G.roster.length ? G.roster : [CFG]);
 }
 function msg(t) { $('msg').textContent = t; }
-function toLobby() { G.mode = 'lobby'; $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderLobby(); }
+function toLobby() { $('lookaway').appendChild($('lookbox')); G.mode = 'lobby'; $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderLobby(); }
 function toMenu() {
   $('pause').classList.add('hide'); G.wasLocked = false;
-  netLeave(); G.mode = 'menu'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
+  netLeave(); G.mode = 'menu'; $('lookhome').appendChild($('lookbox')); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
   if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   cleanupMatch(); renderGarage();
 }
@@ -188,13 +307,27 @@ function wireMenu() {
     const b = e.target.closest('button'); if (!b) return; audioInit();
     if (b.dataset.c !== undefined) { CFG.color = +b.dataset.c; cfgChanged(); }
     else if (b.classList.contains('dc')) { CFG.decal = +b.dataset.d; cfgChanged(); }
+    else if (b.dataset.k && b.dataset.i !== undefined) { CFG[b.dataset.k] = +b.dataset.i; cfgChanged(); }
+    else if (b.dataset.pat !== undefined) { CFG.pat = +b.dataset.pat; cfgChanged(); }
+    else if (b.dataset.dp !== undefined) { CFG.dpos = +b.dataset.dp; cfgChanged(); }
+    else if (b.dataset.tk !== undefined) { CFG.trink = +b.dataset.tk; cfgChanged(); }
+    else if (b.dataset.pl !== undefined) loadPreset(+b.dataset.pl);
+    else if (b.dataset.psv !== undefined) savePreset(+b.dataset.psv);
+    else if (b.id === 'bRandLook' || b.id === 'bRandAll') randomize(b.id === 'bRandAll');
     else if (b.dataset.cls) pickClass(b.dataset.cls);
     else if (b.dataset.s) cycle(b.dataset.s, +b.dataset.d);
   });
   // free paint: the picker previews live on the pedestal, and the crew hears about it when you let go
   let pcT = 0;
-  $('panel').addEventListener('input', e => { if (e.target.id !== 'pcol' || !HEXRE.test(e.target.value)) return; CFG.color = e.target.value.toLowerCase(); const l = e.target.parentNode; l.style.background = CFG.color; l.classList.add('on'); for (const b of $('paints').querySelectorAll('button.sw')) b.classList.remove('on'); clearTimeout(pcT); pcT = setTimeout(() => { saveCfg(); if (G.mode === 'menu') menuMechs([CFG]); }, 80); });
-  $('panel').addEventListener('change', e => { if (e.target.id === 'pcol' && HEXRE.test(e.target.value)) { CFG.color = e.target.value.toLowerCase(); cfgChanged(); } });
+  const pk = e => e.target.type === 'color' && LOOKROWS[e.target.dataset.k] && HEXRE.test(e.target.value) ? e.target.dataset.k : null;
+  $('panel').addEventListener('input', e => { const k = pk(e); if (!k) return; CFG[k] = e.target.value.toLowerCase(); const l = e.target.parentNode; l.style.background = CFG[k]; l.classList.add('on'); for (const b of $(LOOKROWS[k][0]).querySelectorAll('button.sw')) b.classList.remove('on'); clearTimeout(pcT); pcT = setTimeout(() => { saveCfg(); if (G.mode === 'menu') menuMechs([CFG]); }, 80); });
+  $('panel').addEventListener('change', e => { const k = pk(e); if (k) { CFG[k] = e.target.value.toLowerCase(); cfgChanged(); } });
+  $('pname').addEventListener('keydown', e => { if (e.key === 'Enter') { const i = PRESETS.findIndex(P => !P); savePreset(i >= 0 ? i : Math.min(PRESETS.length, 2)); } });
+  // drag the pedestal to turn the mech
+  const cv = $('cv'), menuOn = () => G.mode === 'menu' || G.mode === 'lobby';
+  cv.addEventListener('pointerdown', e => { if (!menuOn()) return; MENU.drag = { x: e.clientX, t: performance.now() }; MENU.spin = 0; $('spinhint').classList.add('gone'); try { cv.setPointerCapture(e.pointerId); } catch (er) { } });
+  cv.addEventListener('pointermove', e => { const D = MENU.drag; if (!D) return; const now = performance.now(), da = (e.clientX - D.x) * 0.011; MENU.rot += da; MENU.spin = lerp(MENU.spin, da / Math.max(0.008, (now - D.t) / 1000), 0.5); D.x = e.clientX; D.t = now; MENU.dragT = MENU.t; });
+  const up = () => { if (MENU.drag && performance.now() - MENU.drag.t > 90) MENU.spin = 0; MENU.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm. Hold to raise a shield'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp, jets or hover boost'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   $('bHost').onclick = () => {
@@ -224,7 +357,7 @@ function wireMenu() {
 // ---------- match lifecycle ----------
 function hostStart() {
   const seed = (Math.random() * 1e9) | 0;
-  const roster = [...H.pl.values()].map(p => ({ id: p.id, name: p.name, color: p.color, decal: p.decal, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }));
+  const roster = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookOf(p)));
   H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
   buildArena(seed); hostSpawnProps(seed);
   const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop' };
@@ -232,7 +365,7 @@ function hostStart() {
 }
 function cleanupMatch() {
   for (const s of ['la', 'ra']) if (G.fpArms[s]) G.fpArms[s].visible = true; G.spec = null;
-  for (const b of EBARS) b.style.display = 'none';
+  for (const b of EBARS) b.style.display = 'none'; dnClear(); if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; } KC.t = -9; $('kc').classList.remove('on'); G.pings = {};
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
   G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null;
@@ -266,7 +399,24 @@ function warmShaders() {
 }
 function backToLobby() {
   cleanupMatch(); G.mode = 'lobby'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
-  $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderGarage(); renderLobby();
+  $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lookaway').appendChild($('lookbox')); $('lcode').textContent = NET.code; renderGarage(); renderLobby();
+}
+// a still of a pilot's mech for the results, drawn off screen into a picture
+function mechSnap(I, size = 300) {
+  let M = null, rt = null;
+  try {
+    const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100); S.add(new THREE.HemisphereLight(0xffd6b0, 0x2a1d18, 1.1));
+    const d = new THREE.DirectionalLight(0xffe0c0, 1.7); d.position.set(-6, 10, -8); S.add(d); const r2 = new THREE.DirectionalLight(0x9fe8ff, 0.7); r2.position.set(8, 4, 6); S.add(r2);
+    M = buildMech(Object.assign({ la: I.la, ra: I.ra, legs: I.legs, core: I.core }, lookCfg(I))); M.root.rotation.y = -0.55; S.add(M.root);
+    cam.position.set(0, 4.4, -11.8); cam.lookAt(0, 2.8, 0);
+    rt = new THREE.WebGLRenderTarget(size, size); rt.texture.encoding = THREE.sRGBEncoding;
+    const prev = R.r.getRenderTarget(), cc = R.r.getClearColor(new THREE.Color()), ca = R.r.getClearAlpha();
+    R.r.setRenderTarget(rt); R.r.setClearColor(0x000000, 0); R.r.clear(); R.r.render(S, cam);
+    const px = new Uint8Array(size * size * 4); R.r.readRenderTargetPixels(rt, 0, 0, size, size, px); R.r.setRenderTarget(prev); R.r.setClearColor(cc, ca);
+    const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'), img = x.createImageData(size, size);
+    for (let y = 0; y < size; y++) img.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
+    x.putImageData(img, 0, 0); return c.toDataURL();
+  } catch (e) { return null; } finally { if (M) disposeMech(M); if (rt) rt.dispose(); }
 }
 function gameOver(m) {
   $('bAgain').textContent = !NET.online ? 'Back to garage' : NET.host ? 'Back to lobby with this crew' : 'Leave room';
@@ -274,8 +424,19 @@ function gameOver(m) {
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   $('otitle').textContent = m.vs ? (m.winner ? m.winner.toUpperCase() + ' WINS' : 'DRAW') : m.win ? 'YARD HELD' : 'SCRAPPED';
   $('osub').textContent = m.vs ? (m.winner ? 'Most scraps when the 20 minutes ran out.' : 'Tied on scraps when the 20 minutes ran out.') : `${NET.online ? 'Your crew' : 'You'} held out until wave ${m.wave}.`;
-  $('awards').innerHTML = m.aw.map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
-  $('ostats').innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="color:var(--hz)"><th align="left">Pilot</th><th>Kills</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${m.rows.map(r => `<tr><td>${esc(r[0])}</td>${r.slice(1).map(v => `<td align="center">${v}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('awards').innerHTML = (m.aw || []).map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
+  // the MVP: the winner in versus, otherwise most scraps, then most damage. Their card shows a snapshot of their mech
+  const rows = Array.isArray(m.rows) ? m.rows : [], ids = Array.isArray(m.ids) ? m.ids : [], num = v => Number.isFinite(+v) ? Math.round(+v) : 0;
+  const infoOf = i => { const id = ids[i]; return id === NET.myId ? G.me : id && G.rv.get(id) ? G.rv.get(id).info : null; }, pc = i => { const I = infoOf(i); return I ? paintCss(I.color) : '#8a8f96'; };
+  let mi = -1; rows.forEach((r, i) => { if (mi < 0 || num(r[1]) > num(rows[mi][1]) || (num(r[1]) === num(rows[mi][1]) && num(r[2]) > num(rows[mi][2]))) mi = i; });
+  if (m.vs && m.winner) { const w = rows.findIndex(r => r[0] === m.winner); if (w >= 0) mi = w; }
+  const mv = $('mvp'), show = mi >= 0 && (num(rows[mi][1]) > 0 || num(rows[mi][2]) > 0); mv.classList.toggle('hide', !show);
+  if (show) {
+    const r = rows[mi], I = infoOf(mi), snap = I ? mechSnap(I) : null;
+    mv.style.setProperty('--pc', pc(mi));
+    mv.innerHTML = `${snap ? `<img class="snap" src="${snap}" alt="">` : '<i class="snap"></i>'}<div><div class="t">MVP</div><div class="n" style="color:${pc(mi)}">${esc(r[0])}</div><div class="k"><span><b>${num(r[1])}</b>scraps</span><span><b>${num(r[2])}</b>damage</span><span><b>${num(r[3])}</b>thrown</span><span><b>${num(r[4])}</b>parts</span></div>${I ? `<div class="ld">${esc(partName('la', I.la))} · ${esc(partName('ra', I.ra))} · ${esc(partName('legs', I.legs))} · ${esc(partName('core', I.core))}</div>` : ''}</div>`;
+  }
+  $('ostats').innerHTML = `<table class="otab"><tr><th>Pilot</th><th>Scraps</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${rows.map((r, i) => { const best = k => rows.every(q => num(q[k]) <= num(r[k])) && num(r[k]) > 0; return `<tr class="${ids[i] === NET.myId ? 'me' : ''}" style="--pc:${pc(i)}"><td>${esc(r[0])}${ids[i] === NET.myId ? ' <small style="color:var(--dim)">(you)</small>' : ''}${i === mi && show ? '<span class="crown">MVP</span>' : ''}</td>${[1, 2, 3, 4, 5].map(k => `<td class="${k < 5 && best(k) && rows.length > 1 ? 'top' : ''}">${num(r[k])}</td>`).join('')}</tr>`; }).join('')}</table>`;
   $('over').classList.remove('hide');
 }
 
@@ -321,6 +482,13 @@ function wireInput() {
   for (const id of ['bFull', 'bFull2']) $(id).onclick = toggleFull;
   document.addEventListener('fullscreenchange', () => { const t = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen (F)'; $('bFull').textContent = $('bFull2').textContent = t; });
   for (const id of ['qual', 'qual2']) { $(id).value = CFG.q || 'auto'; $(id).addEventListener('change', e => { CFG.q = e.target.value; $('qual').value = $('qual2').value = CFG.q; saveCfg(); applyQuality(CFG.q === 'auto' ? 'high' : CFG.q); }); }
+  // view settings: enemy color, HUD size, screen shake, damage numbers (garage and pause share them)
+  const applyHud = () => { const h = $('hud'); h.style.setProperty('--hs', CFG.hs); h.style.setProperty('--en', ecss()); $('hscv').textContent = $('hscv2').textContent = Math.round(CFG.hs * 100) + '%'; };
+  for (const [a, b, k, kind] of [['ecol', 'ecol2', 'ecol', 'sel'], ['hsc', 'hsc2', 'hs', 'range'], ['shk', 'shk2', 'shake', 'chk'], ['dnum', 'dnum2', 'dnum', 'chk']]) {
+    const set = () => { for (const id of [a, b]) { if (kind === 'chk') $(id).checked = !!CFG[k]; else $(id).value = CFG[k]; } };
+    set(); for (const id of [a, b]) $(id).addEventListener(kind === 'range' ? 'input' : 'change', e => { CFG[k] = kind === 'chk' ? (e.target.checked ? 1 : 0) : kind === 'sel' ? ixOf(+e.target.value, ENEMYCOLS.length) : clamp(+e.target.value, 0.8, 1.3); set(); saveCfg(); applyHud(); if (k === 'dnum' && !CFG.dnum) dnClear(); });
+  }
+  applyHud();
   $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
   $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); if (FC.on) { FC.yaw -= e.movementX * s; FC.pitch = clamp(FC.pitch - e.movementY * s, -1.45, 1.45); return; } G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s * (CFG.inv ? -1 : 1), -1.1, 1.1); });
@@ -356,7 +524,7 @@ function frame(now) {
   if (G.mode === 'game' || G.mode === 'over') {
     G.t += dt;
     if (G.me && G.mode === 'game') updateMe(dt);
-    if (NET.host) hostStep(dt);
+    if (NET.host) { hostStep(dt); if (G.mode === 'game') pingTick(); }
     viewsUpdate(dt); fxUpdate(dt);
     if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); }
     post(R.scene, R.cam);
@@ -376,7 +544,7 @@ function bgTicker() {
       if (!document.hidden || G.mode !== 'game' || !NET.host || !NET.online) return;
       const dt = 0.05; G.t += dt;
       if (G.me) { G.me.vx = G.me.vz = 0; G.sendT = 0; updateMe(dt); }
-      hostStep(dt); viewsUpdate(dt);
+      hostStep(dt); pingTick(); viewsUpdate(dt);
     };
   } catch (e) { }
 }

@@ -10,12 +10,29 @@ function tagMesh(o, zone) { o.traverse(m => { if (m.isMesh) m.userData.zone = zo
 // rigid parts are merged to cut draw calls: every mesh under g, reached through groups that do not move on their own (not in keep), joins one mesh per hit zone for lit parts and one for glowing parts.
 // Each part keeps its exact look: its color, roughness, metalness and glow ride on its vertices (vMat). A merged mesh casts and takes shadows if any of its parts did.
 // Parts with a texture, see-through or two-sided ones merge only with parts of the same material. Meshes marked userData.solo (the vent, whose material blinks) and meshes with children stay as they are.
+// paint patterns are drawn in the shader from each vertex's pattern code and second color (aPat: rgb = trim, w = PATTERNS index), in the merged part's own space,
+// so a pattern costs no texture and no extra draw call. Code 0 (solid paint, and everything that is not paint) leaves the color alone
+const PATGLSL = `float swRK = 0.;
+float swH(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float swN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(swH(i), swH(i + vec3(1., 0., 0.)), f.x), mix(swH(i + vec3(0., 1., 0.)), swH(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(swH(i + vec3(0., 0., 1.)), swH(i + vec3(1., 0., 1.)), f.x), mix(swH(i + vec3(0., 1., 1.)), swH(i + vec3(1., 1., 1.)), f.x), f.y), f.z); }
+void swPattern(inout vec3 col) {
+  if (vPat.w < .5) return; vec3 p = vPP; float k = 0.; int c = int(vPat.w + .5); vec3 sc = vPat.rgb;
+  if (c == 1) k = smoothstep(.46, .54, abs(fract((p.x + p.y + p.z) * 1.1) - .5) * 2.);
+  else if (c == 2) k = smoothstep(.5, .54, (swN(p * 1.3) + .5 * swN(p * 2.9 + 7.)) / 1.5);
+  else if (c == 3) { vec3 q = floor(p * 4.) / 4.; k = step(.52, (swN(q * 1.4) + .5 * swN(q * 3.1 + 7.)) / 1.5); }
+  else if (c == 4) { float n = (swN(p * 2.4) + .5 * swN(p * 6.1 + 3.) + .25 * swN(p * 13.)) / 1.75; k = smoothstep(.55, .63, n); swRK = k; col *= 1. - .3 * smoothstep(.4, .55, n); sc = mix(vec3(.17, .055, .018), vec3(.06, .025, .012), swN(p * 9.)); }
+  else k = smoothstep(.6, .66, abs(fract(abs(p.x) - p.y) - .5) * 2.);
+  col = mix(col, sc, k);
+}
+`;
 function vMat(lit) {
   if (!lit) return MAT.vglow || (MAT.vglow = new THREE.MeshBasicMaterial({ vertexColors: true }));
   if (MAT.vpbr) return MAT.vpbr; const m = MAT.vpbr = new THREE.MeshStandardMaterial({ vertexColors: true });
   m.onBeforeCompile = sh => {
     sh.vertexShader = 'attribute vec2 aRM;\nattribute vec3 aEm;\nvarying vec2 vRM;\nvarying vec3 vEm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRM = aRM; vEm = aEm;');
-    sh.fragmentShader = 'varying vec2 vRM;\nvarying vec3 vEm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vEm;');
+    sh.vertexShader = 'attribute vec4 aPat;\nvarying vec4 vPat;\nvarying vec3 vPP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvPat = aPat; vPP = position;');
+    sh.fragmentShader = 'varying vec4 vPat;\nvarying vec3 vPP;\n' + PATGLSL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tswPattern(diffuseColor.rgb);');
+    sh.fragmentShader = 'varying vec2 vRM;\nvarying vec3 vEm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(vRM.x, 0.95, swRK);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = vEm;');
   };
   return m;
 }
@@ -35,9 +52,9 @@ function bake(g, keep) {
     for (const it of e.list) it.m.parent.remove(it.m);
     const geo = mergeGeo(e.list);
     if (v) {
-      const n = geo.attributes.position.count, col = new Float32Array(n * 3), rm = new Float32Array(n * 2), em = new Float32Array(n * 3); let o = 0;
-      for (const it of e.list) { const M = it.m.material, c = it.m.geometry.attributes.position.count, ei = M.emissiveIntensity ?? 0; for (let i = o; i < o + c; i++) { col[i * 3] = M.color.r; col[i * 3 + 1] = M.color.g; col[i * 3 + 2] = M.color.b; if (e.kind === 'lit') { rm[i * 2] = M.roughness; rm[i * 2 + 1] = M.metalness; em[i * 3] = M.emissive.r * ei; em[i * 3 + 1] = M.emissive.g * ei; em[i * 3 + 2] = M.emissive.b * ei; } } o += c; }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (e.kind === 'lit') { geo.setAttribute('aRM', new THREE.BufferAttribute(rm, 2)); geo.setAttribute('aEm', new THREE.BufferAttribute(em, 3)); }
+      const n = geo.attributes.position.count, col = new Float32Array(n * 3), rm = new Float32Array(n * 2), em = new Float32Array(n * 3), pa = new Float32Array(n * 4); let o = 0;
+      for (const it of e.list) { const M = it.m.material, c = it.m.geometry.attributes.position.count, ei = M.emissiveIntensity ?? 0; for (let i = o; i < o + c; i++) { col[i * 3] = M.color.r; col[i * 3 + 1] = M.color.g; col[i * 3 + 2] = M.color.b; if (e.kind === 'lit') { rm[i * 2] = M.roughness; rm[i * 2 + 1] = M.metalness; em[i * 3] = M.emissive.r * ei; em[i * 3 + 1] = M.emissive.g * ei; em[i * 3 + 2] = M.emissive.b * ei; if (it.m.userData.pat) pa.set(it.m.userData.pat, i * 4); } } o += c; }
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (e.kind === 'lit') { geo.setAttribute('aRM', new THREE.BufferAttribute(rm, 2)); geo.setAttribute('aEm', new THREE.BufferAttribute(em, 3)); geo.setAttribute('aPat', new THREE.BufferAttribute(pa, 4)); }
     }
     const me = new THREE.Mesh(geo, v ? vMat(e.kind === 'lit') : e.list[0].m.material); me.castShadow = e.cast; if (e.cast) me.userData.csr = e.csr; me.receiveShadow = e.recv; me.matrixAutoUpdate = false; if (e.zone !== undefined) me.userData.zone = e.zone; g.add(me);
   }
@@ -116,10 +133,11 @@ function superModel(id, P, dk) {
   return g;
 }
 
-// cfg: {la,ra,legs,core,color,decal,scale,enemy}
+// cfg: {la,ra,legs,core,color,decal,scale,enemy} and the look from lookCfg(): trim, visor, pat, trink, dpos (all plain numbers here)
 function buildMech(cfg) {
   const s = cfg.scale || 1, paint = cfg.color, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const pt = mat(paint, { metalness: 0.45, roughness: 0.55 }), dk = mat(0x2b2d31, { metalness: 0.6, roughness: 0.5 }), mid = mat(cfg.enemy ? 0x3a3532 : 0x4a4d52, { metalness: 0.5, roughness: 0.6 });
+  const eye = cfg.enemy ? enemyCol() : cfg.visor ?? 0x6ff6ff, trim = cfg.enemy ? 0x3a3532 : cfg.trim ?? 0x4a4d52;
+  const pt = mat(paint, { metalness: 0.45, roughness: 0.55 }), dk = mat(0x2b2d31, { metalness: 0.6, roughness: 0.5 }), mid = mat(trim, { metalness: 0.5, roughness: 0.6 });
   const M = { root, body, cfg, legs: [], arms: {}, phase: 0, hipY: 2.4 };
   // legs
   const L = new THREE.Group(); body.add(L); tagMesh(L, 'legs'); M.legG = L;
@@ -151,7 +169,7 @@ function buildMech(cfg) {
   const cw = core === 'bulwark' ? 2.6 : 2.2, ch = core === 'bulwark' ? 1.8 : 1.6;
   C.add(box(cw, ch, 2, pt, 0, 0.3, 0));
   C.add(box(cw * 0.8, 0.6, 1.4, mid, 0, -0.6, 0.1));
-  const glass = box(1.3, 0.55, 0.1, mat(cfg.enemy ? 0x330000 : 0x0d2630, { emissive: cfg.enemy ? 0xff2010 : 0x1a6a80, emissiveIntensity: cfg.enemy ? 0.9 : 0.6, metalness: 0.9, roughness: 0.1 }), 0, 0.6, -1.02); C.add(glass);
+  const glass = box(1.3, 0.55, 0.1, mat(cfg.enemy ? 0x330000 : 0x0d2630, { emissive: cfg.enemy ? eye : new THREE.Color(eye).multiplyScalar(0.3).getHex(), emissiveIntensity: cfg.enemy ? 0.9 : 0.8, metalness: 0.9, roughness: 0.1 }), 0, 0.6, -1.02); C.add(glass);
   if (core === 'reactor') { for (const sx of [-0.5, 0.5]) { const t = cyl(0.35, 0.35, 1.5, mid, 10); t.position.set(sx, 0.4, 1.2); C.add(t); C.add(box(0.15, 1.2, 0.15, glow(0x6ff6ff), sx, 0.4, 1.58)); } }
   if (core === 'bulwark') { C.add(box(cw + 0.3, 0.3, 2.3, dk, 0, 1.25, 0)); C.add(box(0.3, ch, 2.2, dk, cw / 2 + 0.1, 0.3, 0)); C.add(box(0.3, ch, 2.2, dk, -cw / 2 - 0.1, 0.3, 0)); }
   if (core === 'overclock') { for (let i = 0; i < 4; i++) { const f = box(0.1, 0.8, 1, mid, -0.45 + i * 0.3, 1.4, 0.4); C.add(f); } C.add(box(1.2, 0.1, 0.1, glow(0x7dff6a), 0, 0.9, 1.02)); }
@@ -159,30 +177,63 @@ function buildMech(cfg) {
   if (core === 'magnet') { const r = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.16, 8, 20), mat(0xb03030, { metalness: 0.8 })); r.position.set(0, 0.5, 1.15); C.add(r); C.add(box(0.5, 0.5, 0.3, glow(0x9fd0ff), 0, 0.5, 1.15)); }
   tagMesh(C, 'core');
   // visor slit and hazard trim
-  C.add(box(1.0, 0.1, 0.05, glow(cfg.enemy ? 0xff2a1a : 0x6ff6ff), 0, 0.72, -1.08));
+  C.add(box(1.0, 0.1, 0.05, glow(eye), 0, 0.72, -1.08));
   C.add(box(cw + 0.04, 0.12, 2.04, cfg.enemy ? mat(0x8a2a1a) : mat(0x222428), 0, -0.25, 0));
-  if (cfg.enemy && cfg.scale > 2) { for (const sx of [-1, 1]) { const sp = box(0.3, 1.6, 0.3, mat(0x1a1a1a), sx * 0.9, 1.9, 0.5); sp.rotation.z = sx * 0.3; C.add(sp); C.add(box(0.2, 0.2, 0.2, glow(0xff2a1a), sx * 1.15, 2.7, 0.5)); } C.add(box(cw + 0.6, 0.5, 0.6, mat(0x2a2a2a), 0, 1.3, -0.9)); }
+  if (cfg.enemy && cfg.scale > 2) { for (const sx of [-1, 1]) { const sp = box(0.3, 1.6, 0.3, mat(0x1a1a1a), sx * 0.9, 1.9, 0.5); sp.rotation.z = sx * 0.3; C.add(sp); C.add(box(0.2, 0.2, 0.2, glow(eye), sx * 1.15, 2.7, 0.5)); } C.add(box(cw + 0.6, 0.5, 0.6, mat(0x2a2a2a), 0, 1.3, -0.9)); }
   if (cfg.enemy && cfg.core === 'bulwark' && cfg.scale <= 2) { for (let i = 0; i < 3; i++) C.add(box(0.15, 0.5, 0.15, mat(0x1a1a1a), -0.6 + i * 0.6, 1.35, -0.6)); }
   // weak point vent: glowing chest grille
   const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; vent.userData.solo = true; C.add(vent); M.vent = vent; const vh = halo(0xff7a1a, 1.6, 0.55); vh.position.set(0, -0.1, -1.2); vh.raycast = () => { }; C.add(vh);
-  const gh = halo(cfg.enemy ? 0xff2a1a : 0x6ff6ff, 1.4, 0.35); gh.position.set(0, 0.72, -1.2); gh.raycast = () => { }; C.add(gh);
+  const gh = halo(eye, 1.4, 0.35); gh.position.set(0, 0.72, -1.2); gh.raycast = () => { }; C.add(gh);
   // antenna / head lamp
   C.add(box(0.08, 1, 0.08, dk, cw / 2 - 0.3, 1.6, 0.6));
-  if (!cfg.enemy) { const dm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: decalTex(cfg.decal || 0), transparent: true, color: 0x111111 })); dm.position.set(cw / 2 + 0.01, 0.35, 0.2); dm.rotation.y = Math.PI / 2; C.add(dm); const dm2 = dm.clone(); dm2.position.x = -cw / 2 - 0.01; dm2.rotation.y = -Math.PI / 2; C.add(dm2); }
+  // decal: dark on light paint, light on dark paint, where the pilot put it
+  const dp = cfg.enemy ? 4 : cfg.dpos | 0, dmat = dp === 4 ? null : new THREE.MeshBasicMaterial({ map: decalTex(cfg.decal || 0), transparent: true, depthWrite: false, color: new THREE.Color(paint).getHSL({}).l > 0.42 ? 0x111111 : 0xeeeeee });
+  const decal = (par, sz, x, y, z, ry, rx) => { const dm = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz), dmat); dm.position.set(x, y, z); dm.rotation.set(rx || 0, ry, 0, 'YXZ'); dm.castShadow = false; par.add(dm); };
+  if (dp === 0 || dp === 3) { const dx = cw / 2 + (core === 'bulwark' ? 0.26 : 0.01); decal(C, 0.9, dx, 0.35, 0.2, Math.PI / 2); decal(C, 0.9, -dx, 0.35, 0.2, -Math.PI / 2); }
+  if (dp === 1 || dp === 3) decal(C, 0.5, -0.78, 0.06, -1.015, Math.PI);
+  if (!cfg.enemy && cfg.trink) { const t = trinketModel(cfg.trink, paint, trim), ty = core === 'bulwark' ? 1.4 : 1.1; t.position.set(-cw / 2 + 0.45, ty, -0.55); t.scale.setScalar(2.4); C.add(t); if (cfg.trink === 2) { t.position.y += 0.6; C.add(box(0.05, 0.64, 0.05, dk, -cw / 2 + 0.45, ty + 0.3, -0.55)); } }
   // arms
   for (const side of ['la', 'ra']) {
     const id = cfg[side]; const A = new THREE.Group(); const sx = side === 'la' ? -1 : 1;
     A.position.set(sx * (cw / 2 + 0.55), 0.4, 0); C.add(A);
-    if (id) { A.add(box(0.7, 0.7, 0.9, mid, 0, 0.35, 0)); const pad = box(0.95, 0.35, 1.15, pt, sx * 0.08, 0.82, 0); pad.rotation.z = -sx * 0.22; A.add(pad); A.add(box(0.98, 0.08, 1.18, dk, sx * 0.08, 0.66, 0)); const w = weaponModel(id, paint); w.position.set(0, -0.2, -0.3); A.add(w); M.arms[side] = A; tagMesh(A, side); A.userData.wpn = w; }
+    if (id) { A.add(box(0.7, 0.7, 0.9, mid, 0, 0.35, 0)); const pad = box(0.95, 0.35, 1.15, pt, sx * 0.08, 0.82, 0); pad.rotation.z = -sx * 0.22; A.add(pad); A.add(box(0.98, 0.08, 1.18, dk, sx * 0.08, 0.66, 0)); const w = weaponModel(id, paint); w.position.set(0, -0.2, -0.3); A.add(w); M.arms[side] = A; tagMesh(A, side); A.userData.wpn = w; if (dp === 2 || dp === 3) { const dg = new THREE.Group(); dg.position.set(sx * 0.08, 0.82, 0); dg.rotation.z = -sx * 0.22; A.add(dg); decal(dg, 0.62, 0, 0.18, 0, 0, -Math.PI / 2); } }
   }
   root.scale.setScalar(s); M.scale = s;
   root.traverse(m => { if (m.isMesh) m.castShadow = bigCaster(m, s); });
   // merge within each part that moves on its own: legs (each swinging leg), core (bobs), each arm (shot off, raised)
   C.traverse(m => { if (m.isMesh && m.userData.zone === undefined) m.userData.zone = 'core'; });
+  // the pattern rides on the painted parts' vertices (see PATGLSL): its code and the trim as the second color
+  if (!cfg.enemy && cfg.pat) { const pm = new Set([pt, mat(paint)]), tc = lin(patCol(paint, trim)), code = [tc.r, tc.g, tc.b, cfg.pat | 0]; root.traverse(m => { if (m.isMesh && pm.has(m.material)) m.userData.pat = code; }); }
   const keep = new Set([L, C, ...M.legs, ...Object.values(M.arms)]);
   for (const g of keep) bake(g, keep);
   return M;
 }
+// cockpit trinkets: small, about 0.3 tall, standing on y = 0 (the dice hang from y = 0). userData.sw is the part that sways, about its own origin
+function trinketModel(i, paint, trim) {
+  const g = new THREE.Group(), sw = new THREE.Group(), soft = mat(paint, { roughness: 0.95, metalness: 0 }), skin = mat(0xe8c39e, { roughness: 0.8, metalness: 0 }), ink = mat(0x141414, { roughness: 0.6 }), sp = (r, m, x, y, z, p = sw) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), m); o.position.set(x, y, z); p.add(o); return o; };
+  g.add(sw); g.userData.sw = sw; g.userData.kind = i;
+  if (i === 1) { // bobblehead: a little pilot on a spring
+    g.add(cyl(0.07, 0.08, 0.03, mat(0x2b2d31), 10)); const b = cyl(0.035, 0.05, 0.11, soft, 8); b.position.y = 0.07; g.add(b);
+    sw.position.y = 0.13; const sp1 = cyl(0.012, 0.012, 0.04, mat(0xb8b8b8, { metalness: 0.9 }), 6); sp1.position.y = 0.02; sw.add(sp1);
+    sp(0.075, skin, 0, 0.1, 0); const hm = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), soft); hm.position.y = 0.105; sw.add(hm);
+    sw.add(box(0.1, 0.022, 0.012, glow(0x6ff6ff), 0, 0.105, 0.078)); sp(0.012, ink, -0.025, 0.075, 0.068); sp(0.012, ink, 0.025, 0.075, 0.068);
+  } else if (i === 2) { // fuzzy dice on a cord
+    const cord = box(0.008, 0.12, 0.008, ink, 0, -0.06, 0); sw.add(cord);
+    for (const [x, y, r] of [[-0.035, -0.15, 0.4], [0.04, -0.17, -0.3]]) { const d = new THREE.Group(); d.position.set(x, y, 0); d.rotation.set(r, r * 1.7, 0.2); sw.add(d); d.add(box(0.07, 0.07, 0.07, soft)); for (const [a, b] of [[-0.018, 0.018], [0, 0], [0.018, -0.018]]) { d.add(box(0.012, 0.012, 0.004, mat(0xf4f4f4), a, b, 0.036)); d.add(box(0.004, 0.012, 0.012, mat(0xf4f4f4), 0.036, a, b)); } }
+  } else if (i === 3) { // plushie: a round little bot with button eyes
+    sp(0.085, soft, 0, 0.085, 0, g); sw.position.y = 0.16; sp(0.07, soft, 0, 0.05, 0); sp(0.028, soft, -0.055, 0.105, 0); sp(0.028, soft, 0.055, 0.105, 0);
+    sp(0.014, ink, -0.025, 0.06, 0.064); sp(0.014, ink, 0.025, 0.06, 0.064); sw.add(box(0.06, 0.03, 0.02, mat(trim, { roughness: 0.9 }), 0, 0.02, 0.066));
+    for (const sx of [-1, 1]) sp(0.03, soft, sx * 0.08, 0.06, 0.02, g);
+  } else if (i === 4) { // hula dancer on a spring
+    g.add(cyl(0.065, 0.075, 0.03, mat(0x6a3a1a), 10)); const sk = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.09, 10), mat(0x7a9a2a, { roughness: 1 })); sk.position.y = 0.075; g.add(sk);
+    sw.position.y = 0.11; const t = cyl(0.03, 0.04, 0.09, skin, 8); t.position.y = 0.045; sw.add(t); sp(0.04, skin, 0, 0.12, 0); const hair = sp(0.043, ink, 0, 0.13, -0.008); hair.scale.set(1, 0.9, 0.9);
+    const lei = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 5, 12), mat(0xff5aa0, { roughness: 0.9 })); lei.rotation.x = Math.PI / 2; lei.position.y = 0.085; sw.add(lei);
+    for (const sx of [-1, 1]) { const ar = box(0.018, 0.08, 0.018, skin, sx * 0.05, 0.1, 0); ar.rotation.z = sx * 2.2; sw.add(ar); }
+  }
+  g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } });
+  return g;
+}
+function enemyCol() { return ENEMYCOLS[(typeof CFG !== 'undefined' && CFG.ecol | 0) || 0] || ENEMYCOLS[0]; }
 // legs shot off: they tumble away as wreckage and the body drops onto its stumps
 function dropLegsM(M) {
   if (M.crawl) return; M.crawl = true;
