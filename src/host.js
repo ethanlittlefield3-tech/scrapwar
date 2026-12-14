@@ -1,5 +1,6 @@
 // ---------- host: the master copy of the match ----------
 function hostMsg(from, m) {
+  if (!kingMayMsg(from, m)) return; // Junk King: the King has no mech, so his mech messages go nowhere (king.js)
   if (G.vs && m && VSFIRE[m.t]) H.sh.delete(from); // any shot, throw or stomp drops that pilot's spawn shield
   switch (m.t) {
     case 'hello': case 'info': {
@@ -107,7 +108,7 @@ function dropSup(p, sup) {
 function feed2(txt) { emitAll({ t: 'kill', txt }); }
 function emitAll(m) { toAll(m); onClient(m); }
 function stat(id) { return H.stats[id] || (H.stats[id] = { kills: 0, dmg: 0, downs: 0, swaps: 0, throws: 0, pkills: 0, revives: 0, score: 0 }); }
-function lobbyBroadcast() { const players = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core, rdy: p.rdy ? 1 : 0 }, lookOf(p))); emitAll(Object.assign({ t: 'lobby', players, mode: H.mode || 'coop' }, lobbyExtra(), vsLobbyExtra())); }
+function lobbyBroadcast() { const players = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core, rdy: p.rdy ? 1 : 0 }, lookOf(p))); emitAll(Object.assign({ t: 'lobby', players, mode: H.mode || 'coop' }, lobbyExtra(), vsLobbyExtra(), kingLobbyExtra())); }
 
 // ----- props -----
 function hostSpawnProps(seed) {
@@ -155,7 +156,7 @@ function explodeAt(x, y, z, rad, dmg, by, size = 1, wn = 'Explosion') {
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
   for (const p of H.pl.values()) { if (p.down || ally(by, p.id)) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = wn; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.35 : 0.7), 'core', x, z); } }
 }
-function hurtPlayer(p, a, zone, sx, sz, kb) { if (vsShielded(p.id)) return; if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (!G.vs) a *= DIFF; if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (kb) m.kb = [+kb[0].toFixed(1), +kb[1].toFixed(1)]; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
+function hurtPlayer(p, a, zone, sx, sz, kb) { if (vsShielded(p.id)) return; if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (!G.vs) a *= DIFF; if (a < 0.5) return; kingHurt(p, a); const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (kb) m.kb = [+kb[0].toFixed(1), +kb[1].toFixed(1)]; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
 function propsStep(dt) {
   const chk = (H.supT = (H.supT || 0) - dt) <= 0; if (chk) H.supT = 0.2;
   for (const P of H.pr.values()) {
@@ -849,6 +850,7 @@ function waveList(n, np, ev) {
 function wavesStep(dt) {
   if (H.over) return;
   airdropStep(dt);
+  if (G.kingMode) return kingStep(dt); // Junk King: the King's budget and cards, the clock, the end (king.js)
   if (G.vs) {
     G.wstate = H.vx && H.vx.sd ? 'sd' : 'vs'; G.wtimer -= dt;
     if (G.titanMode && (!G.titan || !H.pl.has(G.titan))) setTitan(pick([...H.pl.keys()]));
@@ -900,7 +902,7 @@ function buildSnap(full) {
   const e = [...H.en.values()].map(E => { const a = [E.id, E.type, +E.x.toFixed(2), +E.y.toFixed(2), +E.z.toFixed(2), +E.yaw.toFixed(2), (E.arms.la ? 1 : 0) | (E.arms.ra ? 2 : 0) | (E.hp.legs > 0 ? 4 : 0), +(E.hp.core / E.max.core).toFixed(2), E.s], b = elBits(E); if (b) a.push(b); return a; });
   const p = []; for (const P of H.pr.values()) if (full || P.dirty || P.held) p.push([P.id, +P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2), +P.rx.toFixed(2), +P.ry.toFixed(2), +P.rz.toFixed(2), P.held || 0]);
   const pl = [...H.pl.values()].map(q => [q.id, q.x, q.y, q.z, q.yaw, q.pitch, q.down, q.held, q.od, vsFl(q), q.spd, q.hpf]);
-  return vsSnap({ t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length, G.wev || 0], full, ti: G.titan });
+  return kingSnap(vsSnap({ t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length, G.wev || 0], full, ti: G.titan }));
 }
 function hostStep(dt) {
   if (H.over) return;

@@ -383,7 +383,7 @@ function vent() { const me = G.me; if (me.ventT > G.t || me.heat < 5) return; me
 function onClient(m) {
   const me = G.me;
   switch (m.t) {
-    case 'lobby': G.roster = m.players; G.lobbyTms = m.tms; G.lobbyMode = m.mode; G.lobbyOpts = m.opts; G.lobbyCd = m.cd | 0; renderLobby(); break;
+    case 'lobby': G.roster = m.players; G.lobbyTms = m.tms; G.lobbyKg = m.kg; G.lobbyMode = m.mode; G.lobbyOpts = m.opts; G.lobbyCd = m.cd | 0; renderLobby(); break;
     case 'chat': case 'mk': commsMsg(m); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
@@ -417,6 +417,7 @@ function onClient(m) {
     case 'tolobby': if (!NET.host) backToLobby(); break;
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': vsScore(m); break;
+    case 'kgfx': case 'kgno': kingMsg(m); break; // Junk King (king.js)
     case 'kd': case 'sd': case 'zone': vsMsg(m); break; // the scrapped-by card, sudden death, the core moving (versus.js)
     default: worldMsg(m); break;
     case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); supTitan(); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
@@ -525,6 +526,7 @@ function applySnap(m) {
   }
   if (m.ti !== undefined && !NET.host && m.ti !== G.titan && m.ti) onClient({ t: 'titan', id: m.ti });
   if (!NET.host) vsZoneSnap(m.vz);
+  if (G.kingMode) kingSnapIn(m.kg); // the King's budget and cooldowns (king.js)
   if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; G.wev = m.w[4] || null; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }

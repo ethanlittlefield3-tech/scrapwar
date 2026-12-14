@@ -44,6 +44,7 @@ function hudUpdate(dt) {
   $('xh').className = (G.aimE ? 'lock' : '') + (G.t - KC.t < 0.35 ? ' kill' : '');
   // wave readout
   if (G.vs) vsHud(); // the clock, the live scoreboard, the core and the spawn shield (versus.js)
+  else if (G.kingMode) kingCrewHud(); // Junk King: the clock and the King's name (king.js)
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
   $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
   if (!G.vs) $('vsb').classList.add('hide'); $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
@@ -99,6 +100,7 @@ let bannerTO;
 function banner(t, sub, dur = 1.6) { const b = $('banner'); b.innerHTML = esc(t) + (sub ? `<small>${esc(sub)}</small>` : ''); b.style.opacity = 1; clearTimeout(bannerTO); bannerTO = setTimeout(() => b.style.opacity = 0, dur * 1000); }
 // crew table: the host is marked, everyone else shows their round trip to the host (from the host's pings)
 function crewTable() {
+  if (G.kingMode) return kingCrewTable(); // Junk King: the King on top (king.js)
   if (G.vs) return vsCrewTable(); // versus: score, scraps and downs, best first (versus.js)
   const rows = [[G.me.name, G.me, NET.myId]].concat([...G.rv.values()].map(v => [v.name, v, v.id])), hid = NET.host ? NET.myId : 'h' + NET.code, P = G.pings || {};
   const ping = id => { if (!NET.online) return '<td class="pg">solo</td>'; if (id === hid) return '<td class="pg"><span class="hst">HOST</span></td>'; const v = +P[id]; return Number.isFinite(v) && v >= 0 ? `<td class="pg ${v < 90 ? 'ok' : v < 180 ? 'mid' : 'bad'}">${Math.round(v)} ms</td>` : '<td class="pg">--</td>'; };
@@ -310,6 +312,7 @@ function renderLobby() {
   const mode = G.lobbyMode || 'coop', o = NET.host ? myOpts() : cleanOpts(G.lobbyOpts);
   $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = (NET.host ? '' : MODES[mode][0] + '. ') + MODES[mode][1].replace('20 minutes', o.vt + ' minutes') + vsLobbyNote(mode, o);
   vsLobby(RO, mode); // the two team columns (versus.js)
+  kingLobby(RO, mode); // the King slot (king.js)
   syncOpts();
   const me = RO.find(p => p.id === NET.myId), rdy = !!(me && me.rdy), nr = RO.filter(p => p.rdy).length, cd = G.lobbyCd | 0, lc = $('lcd');
   $('bReady').textContent = rdy ? 'Ready! (press to cancel)' : 'Ready up'; $('bReady').classList.toggle('on', rdy); $('bReady').setAttribute('aria-pressed', rdy);
@@ -372,7 +375,7 @@ function wireMenu() {
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
-  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'team', team: 'coop' }[H.mode || 'coop']; if (H.mode === 'team') teamShuffle(); lobbyOptChanged('Mode: ' + MODES[H.mode][0]); };
+  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'team', team: 'king', king: 'coop' }[H.mode || 'coop']; if (H.mode === 'team') teamShuffle(); lobbyOptChanged('Mode: ' + MODES[H.mode][0]); };
   $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
   $('bAgain').onclick = () => {
@@ -385,6 +388,7 @@ function wireMenu() {
 
 // ---------- match lifecycle ----------
 function hostStart() {
+  if (!kingStartOk()) return; // Junk King needs 2 players (king.js)
   const seed = (Math.random() * 1e9) | 0;
   const roster = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookOf(p)));
   H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
@@ -393,6 +397,7 @@ function hostStart() {
   buildArena(seed, map); hostSpawnProps(seed);
   const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: TOD[o.wx] ? o.wx : todPick(seed), wx: o.wx, map, diff: D ? D[2] : 1, vt: o.vt, th: o.th };
   Object.assign(m, vsHostStart(o)); // versus extras at the end: obj, lim and, in Team Scrap, tms (versus.js)
+  Object.assign(m, kingHostStart(o)); // Junk King: kg, the King's id (king.js)
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
@@ -400,7 +405,7 @@ function cleanupMatch() {
   for (const b of EBARS) b.style.display = 'none'; dnClear(); markClear(); if (TUT.on) { TUT.on = false; $('tut').classList.add('hide'); $('bSkipTut').classList.add('hide'); } if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; } KC.t = -9; $('kc').classList.remove('on'); G.pings = {};
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
-  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null; vsCleanup();
+  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null; vsCleanup(); kingCleanup();
 }
 function startMatch(m, already) {
   cleanupMatch();
@@ -421,9 +426,10 @@ function startMatch(m, already) {
   G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
   seedCracks(); R.fit(); warmShaders(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
+  kingStart(m); // Junk King: the King leaves his mech behind and looks down from above (king.js)
   if (TUT.want && !NET.online && !G.vs) tutStart(TUT.want === 'train'); TUT.want = '';
   if (MAPS.length > 1 && !TUT.on) setTimeout(() => { if (G.mode === 'game') banner(MAP.name.toUpperCase(), MAP.blurb ? 'Map: ' + MAP.blurb : '', 1.3); }, 350); // name the map first, then the mode
-  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner(...vsIntro(), 3); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
+  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner(...vsIntro(), 3); else if (G.kingMode) banner(...kingIntro(), 3); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function warmShaders() {
   try {
@@ -459,6 +465,7 @@ function gameOver(m) {
   $('bAgain').textContent = !NET.online ? 'Back to garage' : NET.host ? 'Back to lobby with this crew' : 'Leave room';
   $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
+  if (m.kg) return kingOver(m); // Junk King: KING WINS or CREW SURVIVES (king.js)
   const wt = m.vs && teamOk(m.wt) ? m.wt : -1; $('otitle').style.color = wt >= 0 ? TEAMS[wt].css : '';
   $('otitle').textContent = m.vs ? (wt >= 0 ? TEAMS[wt].name + ' WINS' : m.winner ? m.winner.toUpperCase() + ' WINS' : 'DRAW') : m.win ? 'YARD HELD' : 'SCRAPPED';
   stinger(m.vs ? ((wt >= 0 ? teamOf(NET.myId) === wt : m.winner && G.me && m.winner === G.me.name) ? 'win' : 'lose') : m.win ? 'win' : 'lose');
@@ -525,6 +532,7 @@ function lobbyOptChanged(txt) { if (LOB.end) { LOB.end = performance.now() + 500
 function lobbyMsg(from, m) {
   const p = H.pl.get(from); if (!p || !m) return; const now = performance.now();
   if (m.t === 'team') return vsTeamPick(from, m);
+  if (m.t === 'kgclaim' || m.t === 'kgcard' || m.t === 'kgel') return kingHostMsg(from, m); // Junk King (king.js)
   if (m.t === 'rdy') { if (G.mode !== 'lobby') return; p.rdy = m.r ? 1 : 0; lobbyBroadcast(); }
   else if (m.t === 'chat') {
     // at most 4 lines in 6 seconds, half a second apart
@@ -725,7 +733,7 @@ function wireInput() {
   const cv = $('cv');
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
-    if (G.mode !== 'game') return;
+    if (G.mode !== 'game' || kingIs()) return; // the King's keys are his own (king.js)
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
     audioInit();
     if (!G.keys[e.code]) {
@@ -745,7 +753,7 @@ function wireInput() {
   addEventListener('keyup', e => { G.keys[e.code] = false; if (e.code === 'Tab') $('tab').classList.add('hide'); });
   addEventListener('blur', () => { G.keys = {}; G.mouse.l = G.mouse.r = false; });
   cv.addEventListener('mousedown', e => {
-    if (G.mode !== 'game') return; audioInit();
+    if (G.mode !== 'game' || kingIs()) return; audioInit();
     if (!G.locked) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } }
     if (G.me && G.me.dead) { if (FC.on) fcExit(); else specNext(); return; }
     if (e.button === 0) G.mouse.l = true; if (e.button === 2) G.mouse.r = true;
@@ -809,7 +817,7 @@ function frame(now) {
     if (NET.host) { hostStep(dt); if (G.mode === 'game') pingTick(); }
     viewsUpdate(dt); fxUpdate(dt);
     if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); marksUpdate(); tutTick(); }
-    post(R.scene, R.cam);
+    kingFrame(dt); post(R.scene, R.cam); kingAfter(); // the King's camera and screen (king.js)
   } else menuRender(dt);
 }
 function splash() {

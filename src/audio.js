@@ -94,7 +94,7 @@ function uiSnd(name, v = 1) { audioInit(); sfx(name, v, AU.ui); }
 // play at a world position: quieter with distance (big bangs carry further), panned left or right of where you face, and muffled far away
 const FAR = { boom: 2.4, mortar: 2.2, jcan: 2.4, fist: 2.2, smash: 1.6, horn: 1.8, alarm: 1.6, supon: 1.6, rail: 1.4, charge: 1.3 };
 function sfxAt(name, x, z, v = 1) {
-  const me = G.me; if (!me || !AU.ctx) return sfx(name, v);
+  const me = G.me || kingEar(); if (!me || !AU.ctx) return sfx(name, v);
   const dx = x - me.x, dz = z - me.z, d = Math.hypot(dx, dz), g = v / (1 + Math.pow(d / (14 * (FAR[name] || 1)), 1.35));
   if (g < 0.02) return; if (d < 5) return sfx(name, g);
   try {
