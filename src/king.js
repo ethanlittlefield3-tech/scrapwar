@@ -145,6 +145,7 @@ function kingUse(C, x, z) {
   if (!C.now) { const why = kgSpotWhy(C, x, z, kgCrewPts()); if (why) return why; }
   const n = C.u ? (C.cnt ? C.cnt(K.nc) : 1) : 0;
   if (C.u && kgUsed() + C.w * n > kgCap(K.nc) + 1) return 'Too many units on the field. Wait for some to fall';
+  if (C.id === 'cars' && H.pr.size + 3 > kgPropCap()) return 'Too much junk on the field already. Wait for some to be scrapped';
   let hz = null; if (C.id === 'hazard') { hz = kgHazAt(x, z); if (!hz) return 'Pick a hazard: its console, the press, the pit, or a spot under the crane'; const why = kgHazWhy(hz); if (why) return why; if (hz.k === 'crane' && !kgCrane(x, z)) return 'Nothing in reach for the magnet to lift'; }
   K.bud -= cost; K.cd[C.id] = C.cd; K.st.spent += cost; K.st.cards++; if (el) K.el = 0;
   const fx = { t: 'kgfx', c: C.id, x: +x.toFixed(1), z: +z.toFixed(1) };
@@ -182,13 +183,14 @@ function kgHazFire(hz) {
   c.cd = c.max; emitAll({ t: 'hzuse', k: hz.i, by: H.kg.id });
 }
 // a strike lands, or the cars come down
+const kgPropCap = () => (H.kg && H.kg.pr0 !== undefined ? H.kg.pr0 : H.pr.size) + 36;
 function kgLand(P) {
   if (P.c === 'strike') {
     const dmg = EDMG.emortar * waveDmg(G.wave) * 1.1;
     for (let i = 0; i < 3; i++) { const a = rnd(6.283), r = i ? rnd(2, 3.5) : 0, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, gy = groundAt(x, z, 40); spawnProj('emortar', x, gy + 18 + i * 3, z, 0, -45, 0, 'e', dmg, 5.5, 0, 'Mortar'); }
   } else if (P.c === 'cars') {
     const n = 3 + Math.floor(H.kg.nc / 2);
-    for (let i = 0; i < n && H.pr.size < 110; i++) { const id = H.nextProp++, type = pick(['car', 'car', 'van', 'barrel']), a = rnd(6.283), r = i ? rnd(1.5, 5) : 0; const Q = { id, type, x: P.x + Math.cos(a) * r, y: 24 + i * 3, z: P.z + Math.sin(a) * r, rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -10, vz: 0, wx: rnd(-1, 1), wz: rnd(-1, 1), hp: PROPS[type].hp, held: 0, rest: false, dirty: true, fall: 1, by: null }; [Q.x, Q.z] = pushOut(Q.x, Q.z, 2, 20, 5); H.pr.set(id, Q); emitAll({ t: 'ps', p: [id, type, Q.x, Q.y, Q.z, Q.ry] }); }
+    for (let i = 0; i < n && H.pr.size < kgPropCap(); i++) { const id = H.nextProp++, type = pick(['car', 'car', 'van', 'barrel']), a = rnd(6.283), r = i ? rnd(1.5, 5) : 0; const Q = { id, type, x: P.x + Math.cos(a) * r, y: 24 + i * 3, z: P.z + Math.sin(a) * r, rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -10, vz: 0, wx: rnd(-1, 1), wz: rnd(-1, 1), hp: PROPS[type].hp, held: 0, rest: false, dirty: true, fall: 1, by: null }; [Q.x, Q.z] = pushOut(Q.x, Q.z, 2, 20, 5); H.pr.set(id, Q); emitAll({ t: 'ps', p: [id, type, Q.x, Q.y, Q.z, Q.ry] }); }
   }
 }
 // every 90 s: fresh scrap near the middle so the crew keeps upgrading, like a cleared wave
@@ -199,6 +201,7 @@ function kgLoot() {
 // the host's step, from wavesStep in place of the waves
 function kingStep(dt) {
   const K = H.kg; if (!K || H.over) return;
+  if (K.pr0 === undefined) K.pr0 = H.pr.size; // the yard's own junk; car rain may add a few dozen on top
   K.t += dt; G.wtimer = Math.max(0, K.total - K.t);
   const f = clamp(K.t / K.total, 0, 1); G.wave = 1 + Math.floor(f * 10); // the threat tier: enemy armor and damage grow with it, and airdrops come every few tiers
   if (G.wstate === 'pre' && K.t >= KG_PRE) { G.wstate = 'fight'; emitAll({ t: 'kgfx', c: 'go' }); }
@@ -328,7 +331,6 @@ const KGI = {
 const kgIcon = k => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${KGI[k]}"/></svg>`;
 function kgBuildUi() {
   if ($('kg')) return;
-  const st = document.createElement('style'); st.textContent = KG_CSS; document.head.appendChild(st);
   const d = document.createElement('div'); d.id = 'kg'; d.className = 'hide';
   d.innerHTML = `<div id="kgtags"></div><div id="kgret" class="hide"></div>
 <div id="kgcrew"></div>
@@ -369,7 +371,11 @@ function kgCam(dt) {
 const KGV = new THREE.Vector3(), KGRAY = new THREE.Raycaster(), KGP = new THREE.Vector2();
 function kgGround(sx, sy) {
   KGP.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); R.cam.updateMatrixWorld(); KGRAY.setFromCamera(KGP, R.cam);
-  const o = KGRAY.ray.origin, d = KGRAY.ray.direction; if (d.y > -0.01) return null; const t = -o.y / d.y; return [o.x + d.x * t, o.z + d.z * t];
+  const o = KGRAY.ray.origin, d = KGRAY.ray.direction; if (d.y > -0.01) return null;
+  // march down the ray from 30 m up to the ground plane: the first spot where it meets a roof, a stack or the press is under the pointer
+  const ta = Math.max(0, (30 - o.y) / d.y), tb = -o.y / d.y, n = 48;
+  for (let i = 0; i <= n; i++) { const t = ta + (tb - ta) * i / n, x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (y <= groundAt(x, z, y) + 0.01) return [x, z]; }
+  return [o.x + d.x * tb, o.z + d.z * tb];
 }
 const kgMpp = () => 2 * KG.cam.d * Math.tan(25 * Math.PI / 180) / innerHeight; // meters a pixel at the target
 // pick a card (a card that needs no spot goes at once); the same card again puts it away
@@ -519,41 +525,6 @@ function kgKey(e, down) {
 }
 addEventListener('keydown', e => kgKey(e, true)); addEventListener('keyup', e => kgKey(e, false));
 addEventListener('blur', () => { KG.keys = {}; });
-(function kgWire() {
-  const cv = $('cv'); if (!cv) return;
-  const local = e => [e.clientX, e.clientY];
-  cv.addEventListener('pointerdown', e => {
-    if (!kingIs()) return; e.preventDefault(); audioInit(); try { cv.setPointerCapture(e.pointerId); } catch (er) { }
-    KG.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), b: e.button, touch: e.pointerType !== 'mouse', moved: false });
-    KG.mx = e.clientX; KG.my = e.clientY; KG.onCv = true;
-    if (KG.pts.size === 2) { const [a, b] = [...KG.pts.values()]; KG.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), td: KG.cam.td, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; for (const p of KG.pts.values()) p.moved = true; }
-  });
-  cv.addEventListener('pointermove', e => {
-    if (!kingIs()) return; KG.mx = e.clientX; KG.my = e.clientY; KG.onCv = true;
-    const p = KG.pts.get(e.pointerId); if (!p) return;
-    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    if (Math.hypot(p.x - p.x0, p.y - p.y0) > (p.touch ? 12 : 6)) p.moved = true;
-    if (KG.pinch && KG.pts.size >= 2) { const [a, b] = [...KG.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, m = kgMpp(); KG.cam.td = clamp(KG.pinch.td * KG.pinch.d / Math.max(20, d), kgZmin(), kgZmax()); KG.cam.tx -= (mx - KG.pinch.mx) * m; KG.cam.tz -= (my - KG.pinch.my) * m / Math.sin(KG_PITCH); KG.pinch.mx = mx; KG.pinch.my = my; return; }
-    // drag to pan: the ground follows the pointer (left drag with no card up, right or middle drag always, one finger)
-    if (p.moved && (p.touch || p.b !== 0 || KG.sel < 0 || KG.drag)) { KG.drag = true; const m = kgMpp(); KG.cam.tx -= dx * m; KG.cam.tz -= dy * m / Math.sin(KG_PITCH); KG.cam.x = KG.cam.tx; KG.cam.z = KG.cam.tz; }
-  });
-  const up = e => {
-    const p = KG.pts.get(e.pointerId); KG.pts.delete(e.pointerId); if (KG.pts.size < 2) KG.pinch = null; if (!p || !kingIs()) { if (!KG.pts.size) KG.drag = null; return; }
-    const tap = !p.moved && performance.now() - p.t < (p.touch ? 450 : 900) && e.type === 'pointerup';
-    if (!KG.pts.size) KG.drag = null;
-    if (!tap) return;
-    if (p.b === 2) { KG.sel = -1; return; }
-    if (KG.sel >= 0) { const g = kgGround(e.clientX, e.clientY); if (g) kgPlace(g[0], g[1]); }
-    if (p.touch) KG.onCv = false; // no hover after a finger lifts
-  };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('pointerleave', () => { KG.onCv = false; });
-  cv.addEventListener('wheel', e => { if (!kingIs()) return; e.preventDefault(); const f = Math.pow(1.0015, e.deltaY), g = kgGround(e.clientX, e.clientY), C = KG.cam, nd = clamp(C.td * f, kgZmin(), kgZmax()); if (g && nd < C.td) { const k = 1 - nd / C.td; C.tx += (g[0] - C.tx) * k; C.tz += (g[1] - C.tz) * k; } C.td = nd; }, { passive: false });
-  cv.addEventListener('contextmenu', e => { if (kingIs()) e.preventDefault(); });
-  // the pause screen's resume button only closes the pause for the King (no pointer lock: he needs the cursor)
-  const pz = $('pause'); if (pz) pz.addEventListener('click', e => { if (kingIs() && e.target.closest && e.target.closest('#bResume')) { e.stopPropagation(); kgPause(false); } }, true);
-  const lb = $('lteams'); if (lb) { const box = document.createElement('div'); box.id = 'lking'; box.className = 'hide'; lb.insertAdjacentElement('afterend', box); box.addEventListener('click', e => { const b = e.target.closest('button[data-kg]'); if (b && !b.disabled && G.mode === 'lobby') { toHost({ t: 'kgclaim', v: +b.dataset.kg }); uiSnd('click'); } }); }
-})();
 // the pad, from padGame when there is no mech: left stick pans, right stick pans finely, triggers zoom, bumpers pick a card, A places it in the middle, B cancels, Y elite, X finds the crew, View the crew list
 function kingPad(gp, b, dn, dt) {
   if (!kingIs()) return; const P = KG.pad;
@@ -613,11 +584,11 @@ body.kingon #banner{top:20%}
 #kg .kc b{font-size:calc(11px*var(--kk,1));font-weight:700;line-height:1.05;text-align:center;letter-spacing:.01em}
 #kg .kc .co{margin-top:auto;font-size:calc(12px*var(--kk,1));font-weight:700;color:var(--hz)}#kg .kc .co::before{content:"";display:inline-block;width:7px;height:7px;margin-right:3px;border:2px solid currentColor;border-radius:50%;vertical-align:0}
 #kg .kc .sw{position:absolute;inset:0;background:conic-gradient(#000b var(--p,0%),#0000 0);pointer-events:none}
-#kg .kc .cdn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-family:"Russo One",system-ui;font-size:calc(20px*var(--kk,1));color:#fff;text-shadow:0 2px 4px #000;pointer-events:none}
+#kg .kc .cdn{position:absolute;left:0;right:0;top:calc(10px*var(--kk,1));height:calc(32px*var(--kk,1));display:flex;align-items:center;justify-content:center;font-style:normal;font-family:"Russo One",system-ui;font-size:calc(20px*var(--kk,1));color:#fff;text-shadow:0 2px 4px #000;pointer-events:none}
 #kg .kc.sel{border-color:${KG_COL};box-shadow:0 0 0 2px ${KG_COL},0 0 18px ${KG_COL}88;transform:translateY(-4px)}
 #kg .kc.poor .co{color:#ff5a4a}#kg .kc.poor .ic,#kg .kc.cd .ic{opacity:.45}
 #kg .kc.lock .cdn{font-size:calc(14px*var(--kk,1))}#kg .kc.elite{border-color:#ffd24a99}
-#kg #kgel{width:calc(64px*var(--kk,1))}#kg #kgel .ic{color:#888}#kg #kgel .co{font-size:10px;color:var(--dim);text-align:center}#kg #kgel.on{border-color:#ffd24a;box-shadow:0 0 0 2px #ffd24a,0 0 16px #ffd24a66}#kg #kgel.on .ic{color:#ffd24a}#kg #kgel.on .co{color:#ffd24a}
+#kg #kgel{width:calc(64px*var(--kk,1))}#kg #kgel .ic{color:#888}#kg #kgel .co{font-size:10px;line-height:1.1;color:var(--dim);text-align:center}#kg #kgel .co::before{display:none}#kg #kgel.on{border-color:#ffd24a;box-shadow:0 0 0 2px #ffd24a,0 0 16px #ffd24a66}#kg #kgel.on .ic{color:#ffd24a}#kg #kgel.on .co{color:#ffd24a}
 body.touchon #kg .kc kbd,body.touchon #kg #kgel kbd{display:none}
 @media (max-width:1060px){#kg{--kk:.86}#kgclk b{font-size:28px}}
 @media (max-width:900px),(max-height:560px){#kg{--kk:.74}#kgcrew{font-size:12px;min-width:160px;padding:5px 8px}#kgcrew .r u{width:44px}#kgclk{padding:2px 30px 4px}#kgclk b{font-size:24px}#kgclk em{font-size:11px}#kgtip{font-size:12px;margin-bottom:3px}}
@@ -634,3 +605,39 @@ body.kgpad #kg .kc kbd{display:none}
 .kgover .kt{display:flex;align-items:center;gap:8px}.kgover .kt .ic{width:26px;height:26px;color:#ffd24a}.kgover .kt span{font-size:11px;letter-spacing:.2em;color:${KG_COL}}.kgover .kt b{font-size:18px}
 .kgover .kk{display:flex;gap:16px;flex-wrap:wrap}.kgover .kk span{font-size:12px;color:var(--dim)}.kgover .kk b{display:block;font-family:"Russo One",system-ui;font-weight:400;font-size:22px;color:#fff}
 `;
+(function kgWire() {
+  const cv = $('cv'); if (!cv) return;
+  const st = document.createElement('style'); st.id = 'kgcss'; st.textContent = KG_CSS; document.head.appendChild(st);
+  const local = e => [e.clientX, e.clientY];
+  cv.addEventListener('pointerdown', e => {
+    if (!kingIs()) return; e.preventDefault(); audioInit(); try { cv.setPointerCapture(e.pointerId); } catch (er) { }
+    KG.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), b: e.button, touch: e.pointerType !== 'mouse', moved: false });
+    KG.mx = e.clientX; KG.my = e.clientY; KG.onCv = true;
+    if (KG.pts.size === 2) { const [a, b] = [...KG.pts.values()]; KG.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), td: KG.cam.td, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; for (const p of KG.pts.values()) p.moved = true; }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!kingIs()) return; KG.mx = e.clientX; KG.my = e.clientY; KG.onCv = true;
+    const p = KG.pts.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (Math.hypot(p.x - p.x0, p.y - p.y0) > (p.touch ? 12 : 6)) p.moved = true;
+    if (KG.pinch && KG.pts.size >= 2) { const [a, b] = [...KG.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, m = kgMpp(); KG.cam.td = clamp(KG.pinch.td * KG.pinch.d / Math.max(20, d), kgZmin(), kgZmax()); KG.cam.tx -= (mx - KG.pinch.mx) * m; KG.cam.tz -= (my - KG.pinch.my) * m / Math.sin(KG_PITCH); KG.pinch.mx = mx; KG.pinch.my = my; return; }
+    // drag to pan: the ground follows the pointer (left drag with no card up, right or middle drag always, one finger)
+    if (p.moved && (p.touch || p.b !== 0 || KG.sel < 0 || KG.drag)) { KG.drag = true; const m = kgMpp(); KG.cam.tx -= dx * m; KG.cam.tz -= dy * m / Math.sin(KG_PITCH); KG.cam.x = KG.cam.tx; KG.cam.z = KG.cam.tz; }
+  });
+  const up = e => {
+    const p = KG.pts.get(e.pointerId); KG.pts.delete(e.pointerId); if (KG.pts.size < 2) KG.pinch = null; if (!p || !kingIs()) { if (!KG.pts.size) KG.drag = null; return; }
+    const tap = !p.moved && performance.now() - p.t < (p.touch ? 450 : 900) && e.type === 'pointerup';
+    if (!KG.pts.size) KG.drag = null;
+    if (!tap) return;
+    if (p.b === 2) { KG.sel = -1; return; }
+    if (KG.sel >= 0) { const g = kgGround(e.clientX, e.clientY); if (g) kgPlace(g[0], g[1]); }
+    if (p.touch) KG.onCv = false; // no hover after a finger lifts
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => { KG.onCv = false; });
+  cv.addEventListener('wheel', e => { if (!kingIs()) return; e.preventDefault(); const f = Math.pow(1.0015, e.deltaY), g = kgGround(e.clientX, e.clientY), C = KG.cam, nd = clamp(C.td * f, kgZmin(), kgZmax()); if (g && nd < C.td) { const k = 1 - nd / C.td; C.tx += (g[0] - C.tx) * k; C.tz += (g[1] - C.tz) * k; } C.td = nd; }, { passive: false });
+  cv.addEventListener('contextmenu', e => { if (kingIs()) e.preventDefault(); });
+  // the pause screen's resume button only closes the pause for the King (no pointer lock: he needs the cursor)
+  const pz = $('pause'); if (pz) pz.addEventListener('click', e => { if (kingIs() && e.target.closest && e.target.closest('#bResume')) { e.stopPropagation(); kgPause(false); } }, true);
+  const lb = $('lteams'); if (lb) { const box = document.createElement('div'); box.id = 'lking'; box.className = 'hide'; lb.insertAdjacentElement('afterend', box); box.addEventListener('click', e => { const b = e.target.closest('button[data-kg]'); if (b && !b.disabled && G.mode === 'lobby') { toHost({ t: 'kgclaim', v: +b.dataset.kg }); uiSnd('click'); } }); }
+})();
