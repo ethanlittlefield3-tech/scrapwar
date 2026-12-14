@@ -194,15 +194,15 @@ function fireArm(side) {
     const res = RAY.intersectObjects(targets, true);
     let end = origin.clone().addScaledVector(d, P.range), pierced = 0, hitE = false;
     for (const r of res) {
-      const hi = hitInfo(r.object);
+      const wid = wkPick(r), hi = wid !== undefined ? { p: 'w' + wid } : hitInfo(r.object);
       if (hi.e !== undefined) {
         const k = hi.e + '|' + hi.zone; hits[k] = (hits[k] || 0) + P.dmg * (me.cls === 'sniper' && r.distance > 40 ? 1.2 : 1); hitE = true; any = true; if (hi.zone === 'vent') crit = true; if (!firstE && typeof hi.e === 'number') firstE = G.ev.get(hi.e);
         sparks(r.point.x, r.point.y, r.point.z, 5, 7, hi.zone === 'vent' ? [1, 0.9, 0.2] : [1, 0.6, 0.3]);
         if (P.pierce && ++pierced < 3) continue;
         end = r.point; break;
       }
-      if (hi.p !== undefined) { const k = 'p' + hi.p; hits[k] = (hits[k] || 0) + P.dmg; any = true; sparks(r.point.x, r.point.y, r.point.z, 4, 6); end = r.point; break; }
-      end = r.point; sparks(r.point.x, r.point.y, r.point.z, 3, 5, [0.9, 0.8, 0.6]); dust(r.point.x, r.point.z, 1, 0.3); break;
+      if (hi.p !== undefined) { const k = 'p' + hi.p; hits[k] = (hits[k] || 0) + P.dmg; any = true; sparks(r.point.x, r.point.y, r.point.z, 4, 6); end = r.point; if (wid !== undefined) wkShotMark(r, id === 'rail'); break; }
+      end = r.point; sparks(r.point.x, r.point.y, r.point.z, 3, 5, [0.9, 0.8, 0.6]); dust(r.point.x, r.point.z, 1, 0.3); wkShotMark(r, id === 'rail'); break;
     }
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
@@ -264,6 +264,7 @@ function meleeHit(dmg, reach, wname, kbF, big) {
     any = true; sparks(P.x, P.y + 1, P.z, 12, 8);
     if (P.type === 'pillar') h.push(['p' + P.id, 'prop', dmg * 1.4]); else { toHost({ t: 'kick', id: P.id, vx: fx * kbF * 1.6, vy: 7, vz: fz * kbF * 1.6 }); h.push(['p' + P.id, 'prop', dmg * 0.3]); }
   }
+  for (const id of wkNear(ox, oz, inArc)) { h.push(['pw' + id, 'prop', dmg]); any = true; }
   if (h.length) toHost({ t: 'hit', w: wname, h, kbs });
   if (any) { FX.shake = Math.max(FX.shake, big ? 0.9 : 0.5); sfx('smash', 1); hitMark(false); flash(ox + fx * 4, ey - 1, oz + fz * 4, 3, 0.12); }
   else { sfx('step', 0.6); dust(ox + fx * 4, oz + fz * 4, 6, 1.5); FX.shake = Math.max(FX.shake, 0.25); }
@@ -367,7 +368,7 @@ function onClient(m) {
     case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k === 'pmortar') { if (!me || Math.hypot(m.x - me.x, m.z - me.z) > 6) { sfxAt('mortar', m.x, m.z, 1); smoke(m.x, m.y, m.z, 6, 2, 0.3, 1.5); flash(m.x, m.y, m.z, 4, 0.15, PARTS.arm.mortar.col); } } else if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
     case 'px': { const v = G.jv.get(m.id); if (v) { R.scene.remove(v.m); G.jv.delete(m.id); } if (m.b) explosion(m.x, m.y, m.z, m.b); else sparks(m.x, m.y, m.z, 6, 6); break; }
     case 'tr': if (m.from !== NET.myId) { const a = m.a; if (m.k === 'j') supTrace(a, false); else if (m.k === 'f') { for (let i = 0; i < 14; i++) { const f = rnd(0.25, 1), L = Math.hypot(a[3] - a[0], a[4] - a[1], a[5] - a[2]) || 1, sp = rnd(13, 20); emit(i % 3 ? 0 : 1, a[0], a[1], a[2], (a[3] - a[0]) / L * sp + rnd(-2.5, 2.5), (a[4] - a[1]) / L * sp + rnd(-1, 2), (a[5] - a[2]) / L * sp + rnd(-2.5, 2.5), 1, rnd(0.35, 0.65), 0.1, rnd(0.4, 0.7) * f + 0.2, -2); } if (Math.random() < 0.6) sfxAt('flamer', a[0], a[2], 0.45); } else { tracer(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], 0.07); sfxAt('autocannon', a[0], a[2], 0.3); } } break;
-    case 'boom': explosion(m.x, m.y, m.z, m.s); break;
+    case 'boom': explosion(m.x, m.y, m.z, m.s); wallScorch(m.x, m.y, m.z, m.s); break;
     case 'dust': dust(m.x, m.z, m.n || 12, m.s || 3); if (m.shake && me) FX.shake = Math.max(FX.shake, m.shake / (1 + Math.hypot(m.x - me.x, m.z - me.z) / 25)); if (m.snd) sfxAt('step', m.x, m.z, 1.2); break;
     case 'limb': { const E = G.ev.get(m.id); if (E) dropLimb(E, m.side); break; }
     case 'edie': { const E = G.ev.get(m.id); if (E && m.by === NET.myId) killConfirm(E.type === 'boss' ? 'JUGGERNAUT' : (ENEMIES[E.type] || {}).name); if (E) { explosion(E.x, E.y + 2 * E.s, E.z, E.s * 1.1); for (const c of E.M.core.children.slice(0, 4)) { debris(E.x, E.y + 3 * E.s, E.z, 0x333333, E.s); } disposeMech(E.M); G.ev.delete(m.id); } break; }
@@ -643,6 +644,7 @@ function supBeam(side, P) {
   RAY.set(o, d); RAY.far = P.range;
   const res = RAY.intersectObjects(aimTargets(), true), hits = {}, kbs = [], seen = new Set(); let end = o.clone().addScaledVector(d, P.range), crit = false;
   for (const r of res) {
+    const wid = wkPick(r); if (wid !== undefined) { if (!seen.has('pw' + wid)) { seen.add('pw' + wid); hits['pw' + wid] = P.dmg * 2.5; sparks(r.point.x, r.point.y, r.point.z, 14, 8); } continue; } // breakable walls don't stop it: it punches through
     const hi = hitInfo(r.object);
     if (hi.e !== undefined) { if (seen.has(hi.e)) continue; seen.add(hi.e); hits[hi.e + '|' + hi.zone] = P.dmg; if (hi.zone === 'vent') crit = true; if (typeof hi.e === 'number') kbs.push([hi.e, d.x * P.kb, d.z * P.kb]); sparks(r.point.x, r.point.y, r.point.z, 26, 12, [1, 0.6, 0.3]); continue; }
     if (hi.p !== undefined) { if (seen.has('p' + hi.p)) continue; seen.add('p' + hi.p); hits['p' + hi.p] = P.dmg; sparks(r.point.x, r.point.y, r.point.z, 14, 8); const Q = G.pv.get(hi.p); if (Q && !Q.held && Q.type !== 'pillar') toHost({ t: 'kick', id: hi.p, vx: d.x * P.kb, vy: 7, vz: d.z * P.kb }); continue; }

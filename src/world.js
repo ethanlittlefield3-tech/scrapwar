@@ -106,11 +106,13 @@ function inCompactor(x, z, pad = 0) { const c = HZ.comp; return inRect(x, z, c.x
 function inPit(x, z, pad = 0) { const p = HZ.pit; return inRect(x, z, p.x, p.z, p.w, p.d, pad); }
 function hazardZone(x, z, pad = 0) { return inCompactor(x, z, pad + 1) || inPit(x, z, pad + 1); }
 // hazard consoles: hold the use key at one to set its hazard off now (the compactor slams, the crane drops its load where you aim, the pit erupts), then it recharges
-const CONSOLES = [{ k: 'comp', x: -78, z: -34, cd: 0, max: 40, word: 'SLAM', name: 'compactor', col: 0xff4a1a }, { k: 'crane', x: -47, z: -31, cd: 0, max: 30, word: 'DROP', name: 'magnet crane', col: 0x6ff6ff }, { k: 'pit', x: 36, z: -79, cd: 0, max: 45, word: 'ERUPT', name: 'molten pit', col: 0xffa020 }];
+const CONSOLES = [{ k: 'comp', x: -78, z: -34, cd: 0, max: 40, word: 'SLAM', name: 'compactor', col: 0xff4a1a }, { k: 'crane', x: -47, z: -31, cd: 0, max: 30, word: 'DROP', name: 'magnet crane', col: 0x6ff6ff }, { k: 'pit', x: 36, z: -79, cd: 0, max: 45, word: 'ERUPT', name: 'molten pit', col: 0xffa020 },
+  // the north gate's two consoles, one each side of the wall: they slide the gate shut or open
+  { k: 'gate', x: 49.5, z: -45, cd: 0, max: 3, word: 'GATE', name: 'north gate', col: 0xffb020 }, { k: 'gate', x: 64.5, z: -44, cd: 0, max: 3, word: 'GATE', name: 'north gate', col: 0xffb020 }];
 const ERUPT_T = 4.5;
 function consoleBusy(c) { if (c.k === 'comp') return HZ.ct % COMP_CYCLE >= COMP_WARN; if (c.k === 'pit') return (HZ.erupt || 0) > 0; return false; }
 function consoleNear(me) { for (let i = 0; i < CONSOLES.length; i++) { const c = CONSOLES[i]; if (Math.hypot(c.x - me.x, c.z - me.z) < 5 && me.y < 3) return { kind: 'hz', id: i, ready: c.cd <= 0 && !consoleBusy(c) }; } return null; }
-function consoleText(it) { const c = CONSOLES[it.id]; if (c.cd > 0) return `${c.word} console recharging <small>(${Math.ceil(c.cd)}s)</small>`; if (consoleBusy(c)) return c.k === 'comp' ? 'The compactor is already coming down' : 'The pit is already erupting'; return `Hold ${keyGlyph('use')} to ${c.word} the ${c.name} <small>(${c.k === 'crane' ? 'drops its load where you aim' : c.k === 'pit' ? 'burns everything near the rim' : 'crushes everything inside'})</small>`; }
+function consoleText(it) { const c = CONSOLES[it.id]; if (c.k === 'gate') return c.cd > 0 ? 'The north gate is moving' : `Hold ${keyGlyph('use')} to ${HZ.gate && HZ.gate.open ? 'CLOSE' : 'OPEN'} the north gate <small>(${HZ.gate && HZ.gate.open ? 'shut, enemies go round by the other gates' : 'lets the crew and the enemy through'})</small>`; if (c.cd > 0) return `${c.word} console recharging <small>(${Math.ceil(c.cd)}s)</small>`; if (consoleBusy(c)) return c.k === 'comp' ? 'The compactor is already coming down' : 'The pit is already erupting'; return `Hold ${keyGlyph('use')} to ${c.word} the ${c.name} <small>(${c.k === 'crane' ? 'drops its load where you aim' : c.k === 'pit' ? 'burns everything near the rim' : 'crushes everything inside'})</small>`; }
 // tell the host which console, and for the crane, the spot on the ground the camera looks at
 function consoleUse(it) { const v = new THREE.Vector3(); R.cam.getWorldDirection(v); const o = R.cam.position; let ax = null, az = null; if (v.y < -0.02) { const t = Math.min(140, -o.y / v.y); ax = o.x + v.x * t; az = o.z + v.z * t; } else { ax = o.x + v.x * 60; az = o.z + v.z * 60; } toHost({ t: 'hzuse', k: it.id, ax: +ax.toFixed(1), az: +az.toFixed(1) }); }
 // jump pads: step on one and it throws the mech along its arrow ([x, z, vx, vy, vz]): two onto the central deck, two onto container tops
@@ -123,7 +125,7 @@ function disposeScene(S) {
 }
 function buildArena(seed) {
   disposeScene(R.scene);
-  const S = new THREE.Scene(); R.scene = S; COL.length = 0; RAMPS.length = 0; STATIC_MESHES.length = 0; SBATCH.length = 0;
+  const S = new THREE.Scene(); R.scene = S; COL.length = 0; RAMPS.length = 0; STATIC_MESHES.length = 0; SBATCH.length = 0; wkReset();
   S.background = skyTexture();
   S.fog = new THREE.Fog(0x8a4630, 50, 250);
   // warm low sun for the key, a dusky violet sky fill so shade reads cool, warm bounce off the dirt
@@ -150,10 +152,12 @@ function buildArena(seed) {
   for (let k = -ARENA; k < ARENA; k += 13) { const h = r() < 0.4 ? 5.2 : 2.6; solidBox(3, h, 12.6, cont[Math.floor(r() * 4)], -ARENA - 1.5, 0, k + 6.5); }
   // the old yard's wall, now a broken inner ring with gaps to run through
   for (let side = 0; side < 4; side++) for (let k = -72; k < 72; k += 13) {
-    const along = k + 6.5, h = r() < 0.4 ? 5.2 : 2.6, skip = r() < 0.38, m = cont[Math.floor(r() * 4)];
+    const along = k + 6.5, h = r() < 0.4 ? 5.2 : 2.6, skip = r() < 0.38, mi = Math.floor(r() * 4), m = cont[mi];
     if (side === 3 || skip) continue;
     const x = side < 2 ? along : -73.5, z = side < 2 ? (side === 0 ? -73.5 : 73.5) : along;
     if (side < 2 && along > 44) continue; if (side === 2 && along > -42 && along < -4) continue; if (side === 0 && along > -2 && along < 34) continue;
+    // every other single-height container in the ring can be blown open (it leaves a crushed, walkable wreck)
+    if (h < 3 && ((k + 72) / 13 + side) % 2 === 0) { wkSeg('cont', x, z, 12.6, side < 2 ? 0 : 1, CONT_TINT[mi]); continue; }
     if (side < 2) solidBox(12.6, h, 3, m, x, 0, z); else solidBox(3, h, 12.6, m, x, 0, z);
   }
   // central deck with ramps
@@ -188,14 +192,20 @@ function buildArena(seed) {
   for (const [x, z, ry] of inner) { const rr = Math.abs(Math.sin(ry)) > 0.5 ? Math.PI / 2 : 0; contBox(x, z, rr, r() < 0.4); }
   // lamp posts for light pools
   for (const [x, z] of [[-36, -36], [36, -36], [-36, 36], [36, 36]]) {
-    sadd(cyl(0.2, 0.25, 10, dark).translateX(x).translateY(5).translateZ(z));
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), glow(0xffd28a)); b.position.set(x, 10, z); sadd(b);
+    const o = wkTop('lamp', x, z, 0);
     const l = new THREE.PointLight(0xffb060, 1.1, 30, 2); l.position.set(x, 9.5, z); l.userData.qhi = 1; l.visible = QCUR === 'high'; S.add(l);
     const pool = new THREE.Mesh(new THREE.CircleGeometry(9, 24), new THREE.MeshBasicMaterial({ color: lin(0x6a4020), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending })); pool.rotation.x = -Math.PI / 2; pool.position.set(x, 0.06, z); pool.userData.qlo = 1; pool.visible = QCUR !== 'high'; S.add(pool);
-    const h = halo(0xffc070, 7, 0.5); h.position.set(x, 10, z); S.add(h);
+    const h = halo(0xffc070, 7, 0.5); h.position.set(x, 10, z); S.add(h); o.fx.push(l, pool, h);
   }
+  // fences and sheet-metal walls across the yard: cover that a few shots, a thrown car or a dash tears open
+  for (const x of [-9, -3, 3, 9]) wkSeg('fence', x, 46, 6, 0);
+  for (const z of [9, 15, 21, 27]) wkSeg('fence', -46, z, 6, 1);
+  for (const z of [-27, -21, -15, -9]) wkSeg('sheet', 48, z, 6, 1);
+  for (const x of [-37, -31, -25, -19]) wkSeg('sheet', x, -60, 6, 0);
+  for (const x of [-63, -57, -51]) wkSeg('sheet', x, 66, 6, 0);
   buildDistrict(S, r);
   buildHazards(S);
+  wkBuild(S);
   flushStatic();
   // first person rig (arms attach to the camera)
   S.add(R.cam);
@@ -215,6 +225,8 @@ function buildDistrict(S, r) {
   const strip = (w, h, d, x, y, z) => { const m = box(w, h, d, teal, x, y, z); m.castShadow = false; sadd(m); };
   // the dividing wall, three gates
   const gates = [[-62, -50], [-8, 8], [50, 62]], segs = [[-ARENA - 2, -62], [-50, -8], [8, 50], [62, ARENA + 2]];
+  // four 8 m panels in the dividing wall can be blown open: a breach is a new way through for the crew and the enemy alike
+  for (const [a, b] of [[-ARENA - 2, -62], [-50, -8], [8, 50], [62, ARENA + 2]]) { const c = a < -60 ? -82 : a < 0 ? -30 : a < 60 ? 30 : 82; segs.splice(segs.findIndex(q => q[0] === a), 1, [a, c - 4], [c + 4, b]); wkSeg('wall', X0 + 1, c, 8, 1); }
   for (const [a, b] of segs) { const L = b - a, z = (a + b) / 2; sadd(box(2, 4.6, L, panel, X0 + 1, 2.3, z), 1); addCol(X0 + 1, z, 2, L, 0, 4.6); sadd(box(2.3, 0.4, L, trim, X0 + 1, 4.8, z), 1); strip(2.35, 0.18, L, X0 + 1, 1.2, z); }
   for (const [a, b] of gates) {
     for (const z of [a - 1, b + 1]) { sadd(box(2.6, 11, 2, white, X0 + 1, 5.5, z), 1); addCol(X0 + 1, z, 2.6, 2, 0, 11); strip(0.2, 10, 0.3, X0 - 0.35, 5.5, z); strip(0.2, 10, 0.3, X0 + 2.35, 5.5, z); }
@@ -245,7 +257,13 @@ function buildDistrict(S, r) {
     const w = ry ? 2 : 6, d = ry ? 6 : 2; sadd(box(w, 1.4, d, white, x, 0.7, z), 1); addCol(x, z, w, d, 0, 1.4); strip(w + 0.05, 0.1, d + 0.05, x, 1.2, z); sadd(box(w - 0.6, 0.3, d - 0.6, mat(0x2f5a3a, { roughness: 0.9 }), x, 1.5, z));
   }
   // slim light posts (glow only, no extra lights)
-  for (const [x, z] of [[66, -50], [66, 50], [100, -56], [100, 58], [70, -14], [70, 14]]) { sadd(box(0.35, 8, 0.35, white, x, 4, z), 1); addCol(x, z, 0.4, 0.4, 0, 8); strip(0.5, 1.2, 0.5, x, 8.4, z); const h = halo(0x7ff6ee, 5, 0.45); h.position.set(x, 8.5, z); S.add(h); }
+  for (const [x, z] of [[66, -50], [66, 50], [100, -56], [100, 58], [70, -14], [70, 14]]) { const o = wkTop('post', x, z, 0), h = halo(0x7ff6ee, 5, 0.45); h.position.set(x, 8.5, z); S.add(h); o.fx.push(h); }
+  // billboards on two legs: shoot or ram the legs and the whole sign comes down flat, crushing what is under it
+  wkTop('sign', 78, -40, 0); wkTop('sign', 92, 46, Math.PI / 2);
+  // glass storefront panels: they shatter at a touch, so they hide you but don't protect you
+  for (const x of [65, 71, 77]) wkSeg('glass', x, -24, 6, 0);
+  for (const x of [89, 95, 101]) wkSeg('glass', x, 26, 6, 0);
+  for (const z of [-53, -47]) wkSeg('glass', 76, z, 6, 1);
   HZ.V = Object.assign(HZ.V || {}, { ring });
 }
 
@@ -300,7 +318,7 @@ function consoleScreen(word, col) {
 function buildConsoles(S, steel, dark, stripeM) {
   const V = HZ.V; V.cons = [];
   for (const c of CONSOLES) {
-    c.cd = 0; const H = c.k === 'comp' ? HZ.comp : c.k === 'crane' ? HZ.crane : HZ.pit;
+    c.cd = 0; const H = c.k === 'comp' ? HZ.comp : c.k === 'crane' ? HZ.crane : c.k === 'gate' ? { x: DISTRICT_X + 1, z: -56 } : HZ.pit;
     const g = new THREE.Group(); g.position.set(c.x, 0, c.z); g.rotation.y = Math.atan2(c.x - H.x, c.z - H.z); g.scale.setScalar(1.6);
     const st = [box(2.2, 1.3, 1.3, steel, 0, 0.65, -0.15), box(2.3, 0.3, 1.4, stripeM, 0, 0.15, -0.15), box(0.18, 3.4, 0.18, dark, 0.95, 1.7, -0.7)];
     const pan = new THREE.Group(); pan.position.set(0, 1.55, 0.1); pan.rotation.x = -0.6; g.add(pan);
@@ -388,11 +406,13 @@ function dropNear(me) { for (const P of G.pv.values()) if (P.type === 'drop' && 
 function worldMsg(m) {
   const K = HZ.crane;
   switch (m.t) {
-    case 'hz': if (!NET.host) { HZ.ct = m.a[0]; K.ta = m.a[1]; K.tr = m.a[2]; K.thy = m.a[3]; K.mag = m.a[4]; if (m.a.length > 8) { for (let i = 0; i < CONSOLES.length; i++) CONSOLES[i].cd = m.a[5 + i]; HZ.erupt = m.a[8]; } } break;
-    case 'hzuse': { const c = CONSOLES[m.k]; if (!c) break; c.cd = c.max; if (c.k === 'pit') HZ.erupt = ERUPT_T; sparks(c.x, 2, c.z, 16, 5, [0.5, 1, 0.9]); sfxAt('supon', c.x, c.z, 1.2); if (c.k !== 'comp') sfxAt('alarm', c.x, c.z, 1.4);
+    case 'hz': if (!NET.host) { HZ.ct = m.a[0]; K.ta = m.a[1]; K.tr = m.a[2]; K.thy = m.a[3]; K.mag = m.a[4]; const N = CONSOLES.length; if (m.a.length >= 7 + N) { for (let i = 0; i < N; i++) CONSOLES[i].cd = m.a[5 + i]; HZ.erupt = m.a[5 + N]; if (HZ.gate) HZ.gate.open = m.a[6 + N]; } } break;
+    case 'hzuse': { const c = CONSOLES[m.k]; if (!c) break; c.cd = c.max; if (c.k === 'pit') HZ.erupt = ERUPT_T;
+      if (c.k === 'gate') { if (HZ.gate) HZ.gate.open = m.o ? 1 : 0; sfxAt('alarm', c.x, c.z, 1); sfxAt('vent', DISTRICT_X, -56, 1.2); if (m.by === NET.myId) banner(m.o ? 'GATE OPENING' : 'GATE CLOSING', m.o ? 'The north gate slides open' : 'Enemies will have to go round by the other gates', 1.6); break; } sparks(c.x, 2, c.z, 16, 5, [0.5, 1, 0.9]); sfxAt('supon', c.x, c.z, 1.2); if (c.k !== 'comp') sfxAt('alarm', c.x, c.z, 1.4);
       if (m.by === NET.myId) banner(c.k === 'comp' ? 'COMPACTOR SLAM' : c.k === 'crane' ? 'CRANE DROP' : 'PIT ERUPTION', c.k === 'comp' ? 'The press comes down in a second' : c.k === 'crane' ? 'The magnet swings to where you aimed' : 'Slag sprays over the rim for a few seconds', 1.6); break; }
     case 'hzno': banner('', m.k === 'crane' ? 'Nothing in reach for the magnet to lift' : 'Not ready yet', 1.2); break;
     case 'fire': addFire(m); break;
+    case 'wk': case 'wkt': case 'wks': wkMsg(m); break;
     case 'pfire': { const P = G.pv.get(m.id); if (P) { P.burn = 1; sfxAt('flamer', P.x, P.z, 1.5); } break; }
     case 'pvent': { const P = G.pv.get(m.id); if (P) { P.vent = m.d; sfxAt('vent', P.x, P.z, 1.6); } break; }
     case 'jpad': { const v = G.rv.get(m.from); if (v) { dust(v.x, v.z, 10, 2.5); sfxAt('jet', v.x, v.z, 1.2); } break; }
@@ -438,8 +458,8 @@ function worldUpdate(dt) {
     v.scr.material.color.setScalar(rdy ? 1.4 + Math.sin(HZ.ct * 5) * 0.25 : 0.3); if (!rdy) v.scr.material.color.r = 0.75;
     const on = rdy && ((HZ.ct * 2) | 0) % 2 === 0; v.lamp.material = rdy ? glow(c.col) : glow(0x331008); v.hl.visible = on;
   }
-  // fire puddles, burning wrecks and venting gas tanks
-  firesUpdate(dt);
+  // fire puddles, burning wrecks and venting gas tanks; toppling posts and the north gate
+  firesUpdate(dt); wkUpdate(dt);
   for (const Q of G.pv.values()) {
     if (Q.burn) { const h = PROPS[Q.type].h; for (let i = 0; i < 2; i++) flameLick(Q.x + rnd(-1.2, 1.2), Q.y + h * 0.8, Q.z + rnd(-1.2, 1.2), 0.8); if (Math.random() < 0.3) smoke(Q.x, Q.y + h, Q.z, 1, 0.8, 0.12, 2.2); }
     if (Q.vent > 0) { Q.vent -= dt; for (let i = 0; i < 2; i++) emit(flameIdx(), Q.x, Q.y + 1, Q.z, rnd(-3, 3), rnd(-6, -2), rnd(-3, 3), 1, 0.8, 0.45, rnd(0.15, 0.3), 0); for (let i = 0; i < 3; i++) emit(0, Q.x, Q.y + 0.6, Q.z, rnd(-3, 3), rnd(-6, -2), rnd(-3, 3), 1, 0.85, 0.5, rnd(0.2, 0.4), 0); if (Math.random() < 0.6) smoke(Q.x, Q.y, Q.z, 1, 1, 0.7, 1); }
@@ -491,4 +511,196 @@ function worldRadar(x, me, sc, W) {
   // super weapons on the ground: a pulsing ring in their color, pinned to the edge when far
   for (const K of G.kv.values()) if (isSup(K.part)) { const q = at(K.x, K.z, 1); x.strokeStyle = supCss(K.part); x.lineWidth = 2.5; x.beginPath(); x.arc(q[0], q[1], 4 + Math.sin(G.t * 6) * 1.5, 0, 7); x.stroke(); }
   for (const D of G.pv.values()) if (D.type === 'drop') { const q = at(D.x, D.z, 1); x.fillStyle = '#5ff3e6'; x.save(); x.translate(q[0], q[1]); x.rotate(Math.PI / 4); const s = 4 + Math.sin(G.t * 6) * 1.2; x.fillRect(-s, -s, s * 2, s * 2); x.restore(); }
+}
+
+// ---------- breakable environment: walls, fences and glass that break open, lamp posts and billboards that topple, the north gate ----------
+// the layout is fixed, so every client builds the same pieces under the same ids (WK.all). The host keeps their health and tells everyone when one dents or breaks ('wk') or starts to fall ('wkt'), and every 2 s sends the whole state ('wks') so nobody drifts
+// shot / blast: what a bullet and an explosion do to it (explosives and the hammer open containers and walls), rub: it leaves a crushed wreck you can walk over
+const WKIND = {
+  fence: { hp: 120, h: 3.4, d: 0.22, shot: 1, blast: 2, deb: 0x8f979c, n: 6, ds: 0.35, sh: 0 },
+  sheet: { hp: 230, h: 3.6, d: 0.3, shot: 1, blast: 2.5, deb: 0x7a4a2a, n: 9, ds: 0.6, sh: 1 },
+  glass: { hp: 40, h: 3.8, d: 0.3, shot: 1, blast: 3, deb: 0xc8fff8, n: 16, ds: 0.3, sh: 0 },
+  cont: { hp: 600, h: 2.6, d: 3, shot: 0.4, blast: 4, deb: 0x5a3a2a, n: 14, ds: 1.1, sh: 1, rub: 0x8a7a6a, tk: 1.8 },
+  wall: { hp: 600, h: 4.6, d: 2, shot: 0.4, blast: 4, deb: 0xd4d9dc, n: 14, ds: 1, sh: 1, rub: 0xc8ced2 },
+};
+// h how far it reaches when down, hw half the width it crushes, dmg what it does to a mech under it, end how far short of flat it comes to rest
+const WTOP = { lamp: { hp: 120, h: 10.4, hw: 1.2, dmg: 180, end: 0.05, name: 'lamp post' }, post: { hp: 90, h: 9, hw: 1, dmg: 140, end: 0.05, name: 'light post' }, sign: { hp: 300, h: 10.4, hw: 4.6, dmg: 320, end: 0.07, name: 'billboard' } };
+const CONT_TINT = [0x7a3d22, 0x2f4a5a, 0x5a5f2f, 0x6b2222];
+const WK = { all: [], segs: [], tops: [], parts: {}, im: {}, marks: null, sc: null };
+const WK_FALL = 1.15, WK_DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const WKM = new THREE.Matrix4(), WKM2 = new THREE.Matrix4(), WKQ = new THREE.Quaternion(), WKQ2 = new THREE.Quaternion(), WKV = new THREE.Vector3(), WKS = new THREE.Vector3(), WKA = new THREE.Vector3(), WKZ = new THREE.Vector3(0, 0, 1), WKC = new THREE.Color();
+const WK_HIDE = new THREE.Matrix4().compose(new THREE.Vector3(0, -500, 0), new THREE.Quaternion(), new THREE.Vector3(1e-4, 1e-4, 1e-4));
+// last match's instanced meshes free their instance buffers (disposeScene frees their geometry)
+function wkReset() { for (const k in WK.im) WK.im[k].dispose(); for (const P of [WK.marks, WK.sc]) if (P) P.I.dispose(); WK.all.length = 0; WK.segs.length = 0; WK.tops.length = 0; WK.parts = {}; WK.im = {}; WK.marks = WK.sc = null; HZ.gate = null; }
+function wkLocal(x, y, z, ry, sx, sy, sz) { return new THREE.Matrix4().compose(WKV.set(x, y, z), WKQ.setFromAxisAngle(WKA.set(0, 1, 0), ry), WKS.set(sx, sy, sz)); }
+function wkPart(o, k, m, list, c) { const L = WK.parts[k] || (WK.parts[k] = []); const p = { k, i: L.length, m, c }; L.push(o); (list || o.parts).push(p); return p; }
+// a wall piece: k its kind, w its length, rot 0 runs along x, 1 along z
+function wkSeg(k, x, z, w, rot, tint) {
+  const K = WKIND[k], o = { id: WK.all.length, kind: 'seg', k, x, z, w, rot, hp: K.hp, max: K.hp, st: 0, tint: tint === undefined ? 0xffffff : tint, parts: [], rub: [] };
+  const sx = rot ? K.d : w, sz = rot ? w : K.d, ry = rot ? Math.PI / 2 : 0, j = o.id * 1.7;
+  o.col = addCol(x, z, sx, sz, 0, K.h, { wid: o.id }); o.hb = [o.col];
+  wkPart(o, k, wkLocal(0, K.h / 2, 0, ry, w, K.h, K.d));
+  if (K.rub) { const u = Math.sin(j * 3) * w * 0.2; wkPart(o, 'rub', wkLocal(0, 0.35, 0, ry + Math.sin(j) * 0.04, w * 0.96, 0.7, K.d * 1.25), o.rub); wkPart(o, 'rub', wkLocal(rot ? 0 : u, 0.75, rot ? u : 0, ry + 0.3 * Math.sin(j * 5), w * 0.4, 0.5, K.d * 0.9), o.rub); }
+  WK.all.push(o); WK.segs.push(o); return o;
+}
+// something tall on a base: a lamp post, a district light post, or a billboard on two legs (ry turns the billboard)
+function wkTop(k, x, z, ry) {
+  const o = { id: WK.all.length, kind: 'top', k, x, z, ry, hp: WTOP[k].hp, max: WTOP[k].hp, st: 0, t: 0, ang: 0, dir: -1, parts: [], fx: [], cols: [] }, c = Math.cos(ry), s = Math.sin(ry);
+  // posts, poles, legs and boards share one white mesh tinted per part, lamp heads and light strips one glowing mesh
+  if (k === 'lamp') { wkPart(o, 'post', wkLocal(0, 5, 0, 0, 0.42, 10, 0.42), null, 0x3a3430); wkPart(o, 'post', wkLocal(0, 9.7, 0, 0, 1.4, 0.25, 0.9), null, 0x3a3430); wkPart(o, 'glowp', wkLocal(0, 9.5, 0, 0, 1.1, 0.2, 0.7), null, 0xffd28a); o.cols.push(addCol(x, z, 0.5, 0.5, 0, 10, { wid: o.id })); }
+  else if (k === 'post') { wkPart(o, 'post', wkLocal(0, 4, 0, 0, 0.35, 8, 0.35)); wkPart(o, 'glowp', wkLocal(0, 8.4, 0, 0, 0.5, 1.2, 0.5), null, 0x5ff3e6); o.cols.push(addCol(x, z, 0.4, 0.4, 0, 8, { wid: o.id })); }
+  else {
+    for (const lx of [-3.5, 3.5]) { wkPart(o, 'post', wkLocal(lx * c, 3.5, -lx * s, ry, 0.5, 7, 0.5)); o.cols.push(addCol(x + lx * c, z - lx * s, 0.5, 0.5, 0, 7, { wid: o.id })); }
+    wkPart(o, 'post', wkLocal(0, 8.6, 0, ry, 9, 3.6, 1.2), null, 0x2a3138); wkPart(o, 'screen', wkLocal(0.61 * s, 8.6, 0.61 * c, ry, 8.4, 3, 1)); wkPart(o, 'screen', wkLocal(-0.61 * s, 8.6, -0.61 * c, ry + Math.PI, 8.4, 3, 1));
+    const n = Math.abs(s) > 0.5; o.cols.push(addCol(x, z, n ? 1.2 : 9, n ? 9 : 1.2, 6.8, 10.4, { wid: o.id })); o.nrm = n ? 0 : 2; // it falls on its face or its back
+  }
+  o.hb = o.cols.filter(c => c.y0 < 3); WK.all.push(o); WK.tops.push(o); return o;
+}
+function wkTex(k) {
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  if (k === 'fence') { c.width = 256; c.height = 128; x.strokeStyle = '#aab3b8'; x.lineWidth = 2; for (let i = -128; i < 256; i += 16) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 128, 128); x.stroke(); x.beginPath(); x.moveTo(i + 128, 0); x.lineTo(i, 128); x.stroke(); } x.fillStyle = '#6f777b'; x.fillRect(0, 0, 256, 7); x.fillRect(0, 121, 256, 7); x.fillRect(0, 0, 7, 128); x.fillRect(249, 0, 7, 128); x.fillRect(126, 0, 4, 128); }
+  else if (k === 'sheet') { c.width = c.height = 128; x.fillStyle = '#8a5a3a'; x.fillRect(0, 0, 128, 128); for (let i = 0; i < 128; i += 8) { const g = x.createLinearGradient(i, 0, i + 8, 0); g.addColorStop(0, 'rgba(0,0,0,.28)'); g.addColorStop(0.5, 'rgba(255,220,180,.12)'); g.addColorStop(1, 'rgba(0,0,0,.28)'); x.fillStyle = g; x.fillRect(i, 0, 8, 128); } for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${90 + rnd(70)},${40 + rnd(30)},20,${rnd(0.4)})`; x.beginPath(); x.arc(rnd(128), rnd(128), rnd(1, 9), 0, 7); x.fill(); } const g = x.createLinearGradient(0, 90, 0, 128); g.addColorStop(0, 'rgba(20,12,6,0)'); g.addColorStop(1, 'rgba(20,12,6,.6)'); x.fillStyle = g; x.fillRect(0, 90, 128, 38); }
+  else if (k === 'glass') { c.width = c.height = 128; x.fillStyle = 'rgba(150,235,230,.2)'; x.fillRect(0, 0, 128, 128); x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.moveTo(20, 128); x.lineTo(60, 0); x.lineTo(78, 0); x.lineTo(38, 128); x.fill(); x.strokeStyle = '#e8eef0'; x.lineWidth = 8; x.strokeRect(0, 0, 128, 128); x.fillStyle = '#5ff3e6'; x.fillRect(4, 118, 120, 3); }
+  else if (k === 'screen') { c.width = 256; c.height = 96; const g = x.createLinearGradient(0, 0, 256, 96); g.addColorStop(0, '#06161a'); g.addColorStop(1, '#0c2a30'); x.fillStyle = g; x.fillRect(0, 0, 256, 96); x.fillStyle = '#5ff3e6'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillText('DISTRICT 9', 128, 46); x.font = '15px sans-serif'; x.fillStyle = '#bff8f2'; x.fillText('CLEAN POWER  ·  CLEAN STREETS', 128, 74); x.fillRect(28, 84, 200, 2); }
+  else if (k === 'hole') { c.width = c.height = 64; let g = x.createRadialGradient(32, 32, 4, 32, 32, 30); g.addColorStop(0, 'rgba(15,10,6,.85)'); g.addColorStop(0.5, 'rgba(25,18,12,.35)'); g.addColorStop(1, 'rgba(25,18,12,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.strokeStyle = 'rgba(210,200,180,.85)'; x.lineWidth = 3; x.beginPath(); x.arc(32, 32, 12, 0, 7); x.stroke(); x.fillStyle = '#050403'; x.beginPath(); x.arc(32, 32, 10.5, 0, 7); x.fill(); x.strokeStyle = 'rgba(10,8,6,.7)'; x.lineWidth = 1.2; for (let i = 0; i < 5; i++) { const a = rnd(6.28); x.beginPath(); x.moveTo(32 + Math.cos(a) * 8, 32 + Math.sin(a) * 8); x.lineTo(32 + Math.cos(a) * rnd(14, 24), 32 + Math.sin(a) * rnd(14, 24)); x.stroke(); } }
+  else { c.width = c.height = 128; const r = mulberry(31); const blot = (cx, cy, rad, a) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad); g.addColorStop(0, `rgba(12,8,5,${a})`); g.addColorStop(1, 'rgba(12,8,5,0)'); x.fillStyle = g; x.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); }; blot(64, 64, 56, 0.9); blot(64, 64, 30, 0.85); for (let i = 0; i < 12; i++) { const a = r() * 6.28, d = 20 + r() * 30; blot(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 6 + r() * 10, 0.5); } }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+}
+// materials go through mat() so they are cached across matches; the texture is made once and kept on the material
+function wkMat(k) {
+  const o = { fence: [0xffffff, { alphaTest: 0.5, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 }], sheet: [0xffffff, { metalness: 0.45, roughness: 0.7 }], glass: [0xffffff, { transparent: true, depthWrite: false, roughness: 0.1, metalness: 0.2 }],
+    cont: [0xffffff, { metalness: 0.4, roughness: 0.8 }], wall: [0xffffff, { roughness: 0.42, metalness: 0.2 }], screen: [0x101418, { emissive: 0xffffff, roughness: 0.4 }], hole: [0xffffff, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, roughness: 0.9 }], burn: [0xffffff, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -5, roughness: 1 }] }[k];
+  const m = mat(o[0], Object.assign({ name: 'wk' + k }, o[1])); if (m.map) return m;
+  const t = k === 'cont' ? rustTexture('#c4c0bc') : k === 'wall' ? panelTexture('#d4d9dc', 'rgba(110,125,135,.55)') : wkTex(k); if (k === 'wall') { t.repeat.set(2, 1); } if (k === 'screen') m.emissiveMap = t; m.map = t; m.needsUpdate = true; return m;
+}
+// one instanced mesh per kind of part, so every breakable piece in the map costs a handful of draw calls; a broken piece's instance is parked out of sight
+function wkBuild(S) {
+  const geo = { screen: () => new THREE.PlaneGeometry(1, 1) }, mats = { rub: mat(0x6a625a, { roughness: 1, metalness: 0.2 }), post: mat(0xe6eaec, { roughness: 0.35, metalness: 0.15 }), glowp: glow(0xffffff) };
+  for (const k in WK.parts) {
+    const L = WK.parts[k], K = WKIND[k], I = new THREE.InstancedMesh(geo[k] ? geo[k]() : new THREE.BoxGeometry(1, 1, 1), mats[k] || wkMat(k), L.length);
+    I.frustumCulled = false; I.castShadow = K ? !!K.sh : k === 'post'; I.receiveShadow = true; if (k !== 'rub') I.userData.wk = L.map(o => o.id);
+    for (let i = 0; i < L.length; i++) { I.setMatrixAt(i, WK_HIDE); I.setColorAt(i, WKC.setRGB(1, 1, 1)); }
+    WK.im[k] = I; S.add(I); STATIC_MESHES.push(I); if (k === 'rub') I.visible = false; // nothing is broken yet
+  }
+  for (const o of WK.tops) for (const p of o.parts) if (p.c) WK.im[p.k].setColorAt(p.i, WKC.copy(lin(p.c)).multiplyScalar(p.k === 'post' ? 1.15 : 1));
+  for (const o of WK.all) wkPose(o);
+  // the north gate: a striped door that slides into the wall
+  const door = box(1.2, 4.4, 12, mat(0xffffff, { metalness: 0.5, roughness: 0.5, name: 'wkgate' }), DISTRICT_X + 1, 2.2, -68); if (!door.material.map) { door.material.map = stripeTexture(); door.material.map.repeat.set(6, 2); door.material.needsUpdate = true; }
+  S.add(door); STATIC_MESHES.push(door);
+  const lamps = [halo(0x50ff70, 3.2, 0.9), halo(0xff3a2a, 3.2, 0.9)]; for (const h of lamps) { h.position.set(DISTRICT_X - 0.7, 9.4, -49); h.raycast = () => { }; S.add(h); }
+  HZ.gate = { open: 1, p: 1, door, lamps, col: addCol(DISTRICT_X + 1, -56, 1.2, 12, 99, 99.1) };
+  // pooled marks: bullet holes and blast scorches on walls
+  const pool = (k, n) => { const I = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), wkMat(k), n); I.frustumCulled = false; I.castShadow = false; I.receiveShadow = true; I.raycast = () => { }; for (let i = 0; i < n; i++) I.setMatrixAt(i, WK_HIDE); I.visible = false; S.add(I); return { I, n, own: new Int16Array(n).fill(-1), i: 0 }; };
+  WK.marks = pool('hole', 120); WK.sc = pool('burn', 24);
+}
+// write a piece's parts into their instanced meshes: standing, dented (leaning, darker), broken (gone, its wreck shown) or falling
+function wkPose(o) {
+  WKM.makeTranslation(o.x, 0, o.z);
+  if (o.kind === 'top') { if (o.dir >= 0 && o.ang) { const [dx, dz] = WK_DIR[o.dir]; WKM.multiply(WKM2.makeRotationAxis(WKA.set(dz, 0, -dx), o.ang)); } }
+  else if (o.st && o.st < 3) WKM.multiply(WKM2.makeRotationAxis(o.rot ? WKA.set(0, 0, 1) : WKA.set(1, 0, 0), o.st * 0.03 * (o.id % 2 ? 1 : -1)));
+  const gone = o.kind === 'seg' && o.st >= 3;
+  for (const p of o.parts) { const I = WK.im[p.k]; if (!I) continue; I.setMatrixAt(p.i, gone ? WK_HIDE : WKM2.multiplyMatrices(WKM, p.m)); I.instanceMatrix.needsUpdate = true; }
+  if (o.kind !== 'seg') return;
+  const K = WKIND[o.k], f = (o.k === 'glass' ? [1, 1.4, 1.8] : [1, 0.78, 0.58])[Math.min(2, o.st)] * (K.tk || 1);
+  for (const p of o.parts) { const I = WK.im[p.k]; if (I) { I.setColorAt(p.i, WKC.copy(lin(o.tint)).multiplyScalar(f)); I.instanceColor.needsUpdate = true; } }
+  const I = WK.im.rub; if (I && gone && o.rub.length) I.visible = true; if (I) for (const p of o.rub) { I.setMatrixAt(p.i, gone ? WKM2.multiplyMatrices(WKM, p.m) : WK_HIDE); I.setColorAt(p.i, WKC.copy(lin(o.k === 'cont' ? o.tint : K.rub)).multiplyScalar(o.k === 'cont' ? 1.6 : 1)); I.instanceMatrix.needsUpdate = true; I.instanceColor.needsUpdate = true; }
+}
+// a piece dents (stage 1, 2) or breaks (3): it leans and darkens, then bursts into chunks thrown away from what hit it (sx, sz), and its collision box goes on every client
+function wkSegSet(o, s, sx, sz, fx) {
+  if (!(s > o.st)) return; const K = WKIND[o.k]; o.st = s;
+  const ax = o.rot ? 0 : 1, az = o.rot ? 1 : 0; let nx = az, nz = ax; if (sx !== undefined && sx !== null && (o.x - sx) * nx + (o.z - sz) * nz < 0) { nx = -nx; nz = -nz; }
+  if (s >= 3) {
+    const i = COL.indexOf(o.col); if (i >= 0) COL.splice(i, 1);
+    if (K.rub) o.rcol = o.rot ? addCol(o.x, o.z, K.d * 1.25, o.w, 0, 0.8) : addCol(o.x, o.z, o.w, K.d * 1.25, 0, 0.8);
+    wkMarksOff(o.id);
+    if (fx) {
+      const n = Math.round(K.n * (QL[QCUR].part || 1));
+      for (let j = 0; j < n; j++) { const u = rnd(-0.5, 0.5) * o.w, sp = rnd(4, 11); debris(o.x + u * ax, rnd(0.3, K.h), o.z + u * az, K.deb, K.ds * rnd(0.6, 1.3), nx * sp + rnd(-3, 3), rnd(2, 8), nz * sp + rnd(-3, 3)); }
+      for (let j = 0; j < 4; j++) { const u = rnd(-0.5, 0.5) * o.w; dust(o.x + u * ax, o.z + u * az, 3, 1.5); }
+      sparks(o.x, K.h * 0.5, o.z, o.k === 'glass' ? 34 : 18, 9, o.k === 'glass' ? [0.75, 1, 1] : [1, 0.7, 0.3]);
+      if (o.k === 'glass') { sfxAt('clank', o.x, o.z, 1.6); sfxAt('smash', o.x, o.z, 0.7); } else if (K.rub) { sfxAt('boom', o.x, o.z, 0.9); sfxAt('smash', o.x, o.z, 1.4); smoke(o.x, 1, o.z, 8, 1.5, 0.3, 2.5); } else { sfxAt('smash', o.x, o.z, 1.2); sfxAt('clank', o.x, o.z, 1); }
+      const me = G.me; if (me) FX.shake = Math.max(FX.shake, (K.rub ? 0.7 : 0.3) / (1 + Math.hypot(me.x - o.x, me.z - o.z) / 12));
+    }
+  } else if (fx) { const u = rnd(-0.4, 0.4) * o.w, y = rnd(0.5, K.h - 0.3); sparks(o.x + u * ax, y, o.z + u * az, 10, 6); for (let j = 0; j < 2; j++) debris(o.x + u * ax, y, o.z + u * az, K.deb, K.ds * 0.5, nx * rnd(3, 6), rnd(2, 5), nz * rnd(3, 6)); sfxAt('clank', o.x, o.z, 0.9); }
+  wkPose(o);
+}
+// a top starts to fall along WK_DIR[d]: its light goes out, its collision goes; it lands WK_FALL seconds later
+function wkTopple(o, d, instant) {
+  if (o.st) return; o.st = 1; o.dir = d; o.t = instant ? WK_FALL : 0;
+  for (const c of o.cols) { const i = COL.indexOf(c); if (i >= 0) COL.splice(i, 1); } o.cols.length = 0;
+  for (const f of o.fx) { f.visible = false; f.userData.qhi = f.userData.qlo = 0; }
+  for (const p of o.parts) if (p.k === 'glowp') { const I = WK.im[p.k]; if (I) { I.setColorAt(p.i, WKC.setRGB(0.1, 0.1, 0.1)); I.instanceColor.needsUpdate = true; } }
+  wkMarksOff(o.id);
+  if (!instant) { sparks(o.x, 0.6, o.z, 18, 7); sfxAt('clank', o.x, o.z, 1.4); sfxAt('smash', o.x, o.z, 0.6); }
+}
+// it lies where it fell: low rubble for a post, a slab of cover for a billboard
+function wkLanded(o, fx) {
+  if (o.st !== 1) return; o.st = 2; const T = WTOP[o.k]; o.ang = Math.PI / 2 - T.end; o.t = WK_FALL; wkPose(o);
+  const [dx, dz] = WK_DIR[o.dir], lie = (a0, a1, hw, h) => { const L = a1 - a0, cx = o.x + dx * (a0 + a1) / 2, cz = o.z + dz * (a0 + a1) / 2; return addCol(cx, cz, dx ? L : hw * 2, dx ? hw * 2 : L, 0, h); };
+  o.cols.push(o.k === 'sign' ? lie(6.8, 10.4, 4.5, 1.2) : lie(0.4, T.h - 0.6, 0.3, 0.6));
+  if (fx) {
+    for (let a = 1; a < T.h; a += 1.6) dust(o.x + dx * a, o.z + dz * a, 3, o.k === 'sign' ? 3 : 1.2);
+    const x = o.x + dx * T.h * 0.7, z = o.z + dz * T.h * 0.7; sfxAt('smash', x, z, 1.6); sfxAt('boom', x, z, o.k === 'sign' ? 0.8 : 0.4); sparks(x, 0.5, z, 16, 8);
+    const me = G.me; if (me) FX.shake = Math.max(FX.shake, (o.k === 'sign' ? 1 : 0.5) / (1 + Math.hypot(me.x - x, me.z - z) / 14));
+  }
+}
+function wkState() { return WK.all.map(o => o.kind === 'seg' ? o.st : o.st ? String.fromCharCode(97 + o.dir) : '0').join(''); }
+// the host's whole state, for a client that missed something
+function wkSync(s) {
+  if (typeof s !== 'string') return;
+  for (let i = 0; i < WK.all.length && i < s.length; i++) { const o = WK.all[i], ch = s[i]; if (o.kind === 'seg') { const v = +ch; if (v > o.st) wkSegSet(o, v, null, null, false); } else if (ch !== '0' && !o.st) { const d = ch.charCodeAt(0) - 97; if (d >= 0 && d < 4) { wkTopple(o, d, true); wkLanded(o, false); } } }
+}
+function wkMsg(m) {
+  const o = WK.all[m.i];
+  if (m.t === 'wk') { if (o && o.kind === 'seg') wkSegSet(o, m.s | 0, m.x, m.z, true); }
+  else if (m.t === 'wkt') { if (o && o.kind === 'top' && m.d >= 0 && m.d < 4) wkTopple(o, m.d | 0, false); }
+  else if (m.t === 'wks' && !NET.host) { wkSync(m.s); if (HZ.gate && m.g !== undefined) HZ.gate.open = m.g; }
+}
+// per frame on every client: falling tops swing down, the gate slides
+function wkUpdate(dt) {
+  const g = HZ.gate;
+  if (g) {
+    const t = g.open ? 1 : 0;
+    if (g.p !== t) {
+      g.p = t > g.p ? Math.min(1, g.p + dt / 2.4) : Math.max(0, g.p - dt / 2.4); const z = -56 - g.p * 12, c = g.col; g.door.position.z = z;
+      if (g.p > 0.97) { c.y0 = 99; c.y1 = 99.1; } else { c.y0 = 0; c.y1 = 4.4; c.z0 = Math.max(-62, z - 6); c.z1 = z + 6; }
+      if (Math.random() < 0.4) sparks(DISTRICT_X + 1, 0.2, Math.min(-50, z + 6), 2, 3);
+    }
+    g.lamps[0].visible = g.p > 0.97; g.lamps[1].visible = g.p <= 0.97 && (g.p === 0 || ((G.t * 4) | 0) % 2 === 0);
+  }
+  for (const o of WK.tops) if (o.st === 1) { o.t += dt; const f = Math.min(1, o.t / WK_FALL); o.ang = f * f * (Math.PI / 2 - WTOP[o.k].end); wkPose(o); if (f >= 1) wkLanded(o, true); }
+}
+// the ways through the district wall an enemy can take: the gates (the north one only while open) and every breach
+function wallWays() { const w = []; if (!HZ.gate || HZ.gate.open) w.push(-56); w.push(0, 56); for (const o of WK.segs) if (o.k === 'wall' && o.st >= 3) w.push(o.z); return w; }
+// the collision boxes of a piece that is still up (a billboard's legs only: its board is out of reach)
+const WK_NONE = [];
+function wkBoxes(o) { return (o.kind === 'seg' ? o.st < 3 : !o.st) ? o.hb : WK_NONE; }
+function wkDist(o, x, z) { let d = 1e9; for (const c of wkBoxes(o)) d = Math.min(d, Math.hypot(x - clamp(x, c.x0, c.x1), z - clamp(z, c.z0, c.z1))); return d; }
+// the piece a ray hit (an instanced part knows whose it is)
+function wkPick(r) { const L = r.object.userData.wk, id = L && r.instanceId !== undefined ? L[r.instanceId] : undefined, o = WK.all[id]; return o && (o.kind === 'seg' || !o.st) ? id : undefined; } // a fallen post is just scenery
+// pieces in a melee arc: the hammer and the shoulder bash break through
+function wkNear(ox, oz, inArc) { const out = []; for (const o of WK.all) for (const c of wkBoxes(o)) { if (inArc(clamp(ox, c.x0, c.x1), clamp(oz, c.z0, c.z1), 0.4)) { out.push(o.id); sparks(clamp(ox, c.x0, c.x1), 2, clamp(oz, c.z0, c.z1), 10, 7); break; } } return out; }
+// pooled wall marks: each remembers the piece it sits on, so it goes when the piece goes
+function wkMark(P, p, n, own, s) {
+  if (!P) return; const lim = Math.min(P.n, P === WK.marks ? ({ low: 40, med: 80 }[QCUR] || P.n) : P.n), i = P.i = (P.i + 1) % lim;
+  WKQ.setFromUnitVectors(WKZ, n).multiply(WKQ2.setFromAxisAngle(WKZ, rnd(6.283))); P.I.setMatrixAt(i, WKM.compose(WKV.copy(p).addScaledVector(n, 0.03), WKQ, WKS.set(s, s, s))); P.I.instanceMatrix.needsUpdate = true; P.own[i] = own; P.I.visible = true;
+}
+function wkMarksOff(id) { for (const P of [WK.marks, WK.sc]) if (P) for (let i = 0; i < P.n; i++) if (P.own[i] === id) { P.I.setMatrixAt(i, WK_HIDE); P.own[i] = -1; P.I.instanceMatrix.needsUpdate = true; } }
+// a bullet hole where a shot hit a wall (r is the raycast hit)
+function wkShotMark(r, big) {
+  if (!WK.marks || !r.face) return; const o = r.object;
+  if (o.isInstancedMesh) { o.getMatrixAt(r.instanceId, WKM); WKM.premultiply(o.matrixWorld); } else WKM.copy(o.matrixWorld);
+  WKA.copy(r.face.normal).transformDirection(WKM); if (Math.abs(WKA.y) > 0.6) return;
+  const id = wkPick(r); wkMark(WK.marks, r.point, WKA, id === undefined ? -1 : id, big ? rnd(1, 1.2) : rnd(0.5, 0.7));
+}
+// a blast scorches the wall faces next to it
+function wallScorch(x, y, z, s) {
+  if (!WK.sc) return; const R0 = 2.2 + 2 * s; let n = 0;
+  for (const c of COL) {
+    if (c.pid !== undefined || c.y1 - c.y0 < 1.5 || c.y0 > y + R0 || c.y1 < y - R0) continue;
+    let px = clamp(x, c.x0, c.x1), pz = clamp(z, c.z0, c.z1); const d = Math.hypot(px - x, pz - z); if (d > R0) continue;
+    if (d < 0.01) { const f = [x - c.x0, c.x1 - x, z - c.z0, c.z1 - z], m = Math.min(...f), k = f.indexOf(m); if (k === 0) { px = c.x0; WKA.set(-1, 0, 0); } else if (k === 1) { px = c.x1; WKA.set(1, 0, 0); } else if (k === 2) { pz = c.z0; WKA.set(0, 0, -1); } else { pz = c.z1; WKA.set(0, 0, 1); } }
+    else { const ux = x - px, uz = z - pz; if (Math.abs(ux) > Math.abs(uz)) WKA.set(Math.sign(ux), 0, 0); else WKA.set(0, 0, Math.sign(uz)); }
+    wkMark(WK.sc, WKS.set(px, clamp(y, c.y0 + 0.8, c.y1 - 0.4), pz), WKA, c.wid === undefined ? -1 : c.wid, (1.5 + 1.6 * s) * (1 - d / R0 * 0.5)); if (++n >= 2) break;
+  }
 }
