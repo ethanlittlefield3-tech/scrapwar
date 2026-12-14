@@ -58,6 +58,27 @@ const PAINTCSS = PAINTS.map(c => '#' + c.toString(16).padStart(6, '0'));
 const HEXRE = /^#[0-9a-f]{6}$/i;
 function paintCss(c) { return typeof c === 'string' && HEXRE.test(c) ? c.toLowerCase() : PAINTCSS[(c | 0) >= 0 && (c | 0) < PAINTS.length ? c | 0 : 0]; }
 function paintOf(c) { return parseInt(paintCss(c).slice(1), 16); }
+// the rest of a mech's look, all free: a trim color (the joints, shins and the belt), a pattern over the paint, the visor glow, where the decal sits and a cockpit trinket.
+// Colors work like paint (a preset index or '#rrggbb'), the rest are list indexes. lookOf() turns anything a peer sends into a safe look
+const TRIMS = [0x4a4d52, 0x1c1d21, 0xe4ded2, 0xffc21a, 0xc23a22, 0x2c5a8a];
+const TRIMNAMES = ['Gunmetal', 'Black', 'Bone', 'Hazard', 'Red', 'Navy'];
+const VISORS = [0x6ff6ff, 0xffb21a, 0x7dff6a, 0xff4fd8, 0xa98bff, 0xf4f4f4];
+const VISORNAMES = ['Cyan', 'Amber', 'Green', 'Pink', 'Violet', 'White'];
+const PATTERNS = ['Solid', 'Hazard', 'Camo', 'Digital', 'Rust-worn', 'Chevrons'];
+const TRINKETS = ['None', 'Bobblehead', 'Fuzzy dice', 'Plushie', 'Hula dancer'];
+const DECALPOS = ['Sides', 'Chest', 'Shoulders', 'All over', 'Off'];
+// enemy glow (visor, radar, health bars): red, or a colorblind-friendly magenta or white
+const ENEMYCOLS = [0xff2a1a, 0xff3cf0, 0xf4f4f4], ENEMYCOLNAMES = ['Red', 'Magenta', 'White'];
+const ecss = () => '#' + enemyCol().toString(16).padStart(6, '0');
+function colCss(c, list) { const css = list.map(v => '#' + v.toString(16).padStart(6, '0')); return typeof c === 'string' && HEXRE.test(c) ? c.toLowerCase() : css[(c | 0) >= 0 && (c | 0) < list.length ? c | 0 : 0]; }
+const colOf = (c, list) => parseInt(colCss(c, list).slice(1), 16);
+const ixOf = (v, n) => Number.isInteger(v) && v >= 0 && v < n ? v : 0;
+const colSafe = (c, n) => typeof c === 'string' ? (HEXRE.test(c) ? c.toLowerCase() : 0) : ixOf(c, n);
+function lookOf(p) { p = p || {}; return { color: colSafe(p.color, PAINTS.length), trim: colSafe(p.trim, TRIMS.length), visor: colSafe(p.visor, VISORS.length), pat: ixOf(p.pat, PATTERNS.length), trink: ixOf(p.trink, TRINKETS.length), decal: ixOf(p.decal, DECALS.length), dpos: ixOf(p.dpos, DECALPOS.length) }; }
+// a pattern's second color is the trim, unless the trim is too close to the paint to read: then a dark shade of the paint
+function patCol(paint, trim) { const ch = (c, i) => (c >> (16 - i * 8)) & 255; let d = 0; for (let i = 0; i < 3; i++) d += Math.abs(ch(paint, i) - ch(trim, i)); if (d > 110) return trim; let o = 0; for (let i = 0; i < 3; i++) o = o << 8 | Math.round(ch(paint, i) * 0.32); return o; }
+// the look as buildMech takes it: plain numbers
+function lookCfg(p) { const L = lookOf(p); return { color: paintOf(L.color), trim: colOf(L.trim, TRIMS), visor: colOf(L.visor, VISORS), pat: L.pat, trink: L.trink, decal: L.decal, dpos: L.dpos }; }
 // classes: a quick-pick loadout plus one small pilot perk. Everything stays editable after picking
 const CLASSES = {
   assault: { name: 'Assault', la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor', perk: 'Weapons run 15% cooler' },

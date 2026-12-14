@@ -16,7 +16,7 @@ try { const s = JSON.parse(localStorage.getItem(LOADKEY) || 'null'); if (s) CFG 
 for (const [slot, kind] of SLOTS.map(x => [x[0], x[1]])) if (!PARTS[kind][CFG[slot]]) CFG[slot] = Object.keys(PARTS[kind])[0];
 if (!CLASSES[CFG.cls]) CFG.cls = 'assault';
 function saveCfg() { try { localStorage.setItem(LOADKEY, JSON.stringify(CFG)); } catch (e) { } }
-function myInfo() { return { id: NET.myId, name: (CFG.name || 'Pilot').slice(0, 14), color: CFG.color, decal: CFG.decal, cls: CFG.cls, la: CFG.la, ra: CFG.ra, legs: CFG.legs, core: CFG.core }; }
+function myInfo() { return Object.assign({ id: NET.myId, name: (CFG.name || 'Pilot').slice(0, 14), cls: CFG.cls, la: CFG.la, ra: CFG.ra, legs: CFG.legs, core: CFG.core }, lookOf(CFG)); }
 
 // ---------- local player ----------
 function maxHp(p) { const t = G.titanMode && G.titan === p.id ? 5 : 1; const m = maxHp0(p); for (const k in m) m[k] *= t; return m; }
@@ -28,8 +28,9 @@ function makeMe(info, idx) {
 }
 function buildFpArms() {
   for (const s of ['la', 'ra']) { if (G.fpArms[s]) R.cam.remove(G.fpArms[s]); const a = fpArm(G.me.hp[s] > 0 ? G.me[s] : null, s, paintOf(G.me.color)); R.cam.add(a); a.userData.base = a.position.clone(); G.fpArms[s] = a; }
+  cockpitTrinket();
 }
-function sendInfo() { toHost({ t: 'info', p: { id: NET.myId, name: G.me.name, color: G.me.color, decal: G.me.decal, cls: G.me.cls, la: G.me.la, ra: G.me.ra, legs: G.me.legs, core: G.me.core } }); }
+function sendInfo() { toHost({ t: 'info', p: Object.assign({ id: NET.myId, name: G.me.name, cls: G.me.cls, la: G.me.la, ra: G.me.ra, legs: G.me.legs, core: G.me.core }, lookOf(G.me)) }); }
 
 const FWD = new THREE.Vector3(), TMP = new THREE.Vector3(), RAY = new THREE.Raycaster();
 function camFwd(out = FWD) { const me = G.me; out.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch)); return out; }
@@ -125,7 +126,7 @@ function updateMe(dt) {
     a.userData.swing = Math.max(0, (a.userData.swing || 0) - dt * 3.2); const sw = a.userData.swing, swA = sw > 0.6 ? (1 - sw) / 0.4 * 1.1 : sw * -1.6; a.rotation.x = 0.1 + a.userData.kick * 0.25 + (me.held ? 0.6 : 0) + (sw > 0 ? swA : 0); a.rotation.z = G.swX * 0.5;
   }
   // camera: look is never smoothed; the body adds a small bob, a lean into strafes and the landing dip
-  const sh = FX.shake; FX.shake = Math.max(0, FX.shake - dt * 2.2);
+  const sh = CFG.shake === 0 ? 0 : FX.shake; FX.shake = Math.max(0, FX.shake - dt * 2.2);
   const fov = clamp(CFG.fov || 78, 60, 100); if (R.cam.fov !== fov) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); }
   const latV = me.vx * cy - me.vz * sy; G.tilt = lerp(G.tilt || 0, clamp(-latV / Math.max(L.speed, 1), -1.2, 1.2) * (me.legs === 'hover' ? 0.03 : 0.012), Math.min(1, dt * 6));
   R.cam.rotation.order = 'YXZ';
@@ -369,8 +370,11 @@ function onClient(m) {
     case 'boom': explosion(m.x, m.y, m.z, m.s); break;
     case 'dust': dust(m.x, m.z, m.n || 12, m.s || 3); if (m.shake && me) FX.shake = Math.max(FX.shake, m.shake / (1 + Math.hypot(m.x - me.x, m.z - me.z) / 25)); if (m.snd) sfxAt('step', m.x, m.z, 1.2); break;
     case 'limb': { const E = G.ev.get(m.id); if (E) dropLimb(E, m.side); break; }
-    case 'edie': { const E = G.ev.get(m.id); if (E) { explosion(E.x, E.y + 2 * E.s, E.z, E.s * 1.1); for (const c of E.M.core.children.slice(0, 4)) { debris(E.x, E.y + 3 * E.s, E.z, 0x333333, E.s); } disposeMech(E.M); G.ev.delete(m.id); } break; }
+    case 'edie': { const E = G.ev.get(m.id); if (E && m.by === NET.myId) killConfirm(E.type === 'boss' ? 'JUGGERNAUT' : (ENEMIES[E.type] || {}).name); if (E) { explosion(E.x, E.y + 2 * E.s, E.z, E.s * 1.1); for (const c of E.M.core.children.slice(0, 4)) { debris(E.x, E.y + 3 * E.s, E.z, 0x333333, E.s); } disposeMech(E.M); G.ev.delete(m.id); } break; }
     case 'kill': feed(m.txt); break;
+    case 'kc': if (m.to === NET.myId) killConfirm(String(m.n || '').slice(0, 14), 1); break;
+    case 'png': toHost({ t: 'pong', c: m.c }); break;
+    case 'pings': G.pings = m.p && typeof m.p === 'object' ? m.p : {}; break;
     case 'pk+': { const v = pickupModel(m.slot, m.part); v.position.set(m.x, groundAt(m.x, m.z, 30), m.z); R.scene.add(v); G.kv.set(m.id, { id: m.id, slot: m.slot, part: m.part, x: m.x, z: m.z, m: v, ammo: m.ammo }); break; }
     case 'pk-': { const K = G.kv.get(m.id); if (K) { R.scene.remove(K.m); G.kv.delete(m.id); } if (G.scavPick && G.scavPick.id === m.id) G.scavPick = null; if (m.by === NET.myId && me) applyPart(m.slot, m.part, m.ammo); break; }
     case 'supdrop': supDropMsg(m); break;
@@ -508,7 +512,7 @@ function updateRemoteInfo(p) {
   if (p.id === NET.myId) return;
   let v = G.rv.get(p.id);
   if (v) { supRemoteDrop(v, p); disposeMech(v.M); }
-  const M = buildMech({ la: p.la, ra: p.ra, legs: p.legs, core: p.core, color: paintOf(p.color), decal: p.decal });
+  const M = buildMech(Object.assign({ la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookCfg(p)));
   R.scene.add(M.root);
   if (!v) { const tag = document.createElement('div'); $('tags').appendChild(tag); v = { id: p.id, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tag, fl: 7 }; G.rv.set(p.id, v); }
   Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = paintCss(p.color);

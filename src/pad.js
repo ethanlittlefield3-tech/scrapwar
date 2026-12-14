@@ -181,6 +181,8 @@ function padMenu(root, b, dn, dt, gp) {
   if ((dn(PB.LB) || dn(PB.RB)) && (G.mode === 'menu' || G.mode === 'lobby')) { const ks = Object.keys(CLASSES), i = ks.indexOf(CFG.cls); pickClass(ks[(i + (dn(PB.RB) ? 1 : -1) + ks.length) % ks.length]); sfx('clank', 0.3); }
   // right stick scrolls a long panel
   const ry = gp.axes[3] || 0; if (Math.abs(ry) > 0.2) { const pn = root.closest('#panel') || root.querySelector('.box') || root; pn.scrollTop += ry * 900 * dt; }
+  // and turns the mech on its pedestal, sideways
+  const rx = gp.axes[2] || 0; if (Math.abs(rx) > 0.25 && (G.mode === 'menu' || G.mode === 'lobby')) { MENU.rot += rx * 2.8 * dt; MENU.spin = 0; MENU.dragT = MENU.t; $('spinhint').classList.add('gone'); }
   padFocusShow();
 }
 function padDir(root, d) {

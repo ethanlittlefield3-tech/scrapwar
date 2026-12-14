@@ -13,6 +13,7 @@ function netSupported() { return QS.get('net') === 'local' || (typeof RTCPeerCon
 
 // send from this client to the host (host delivers to itself)
 function toHost(m) {
+  if (m.t === 'hit') dmgNums(m.h); // floating damage numbers for your own hits (ui.js)
   if (NET.host) { NET.onMsg && NET.onMsg(NET.myId, m); return; }
   if (NET.bc) NET.bc.postMessage({ to: 'host', from: NET.myId, m });
   else if (NET.hostConn && NET.hostConn.open) NET.hostConn.send(m);

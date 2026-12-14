@@ -33,7 +33,11 @@ Every part is open from the start. Pick a **class** for a ready-made loadout and
 | Scout | Grapple Hook, Autocannon, Hover Skids, Overclock Core | Boost recharges 30% faster |
 | Engineer | Arc Coil, Scatter Cannon, Strider Legs, Patch Core | Bolts on parts and reboots twice as fast |
 
-Each part shows bars for what it does, and the loadout card adds them up: firepower, range, armor, speed, jump, and how long you can fire both arms before overheating. Paint with a preset or pick any color.
+Each part shows bars for what it does, and the loadout card adds them up: firepower, range, armor, speed, jump, and how long you can fire both arms before overheating. Paint with a preset or pick any color. Cycling a part shows what changes against the one it replaces, in green and red.
+
+The look is all free and everyone in the room sees it: a paint and a trim color (presets or any color), a pattern (hazard, camo, digital, rust-worn, chevrons), the visor glow, a decal and where it sits, and a cockpit trinket (a bobblehead, fuzzy dice, a plushie or a hula dancer) that sways on your dash as you walk, turn and take hits. Drag the mech (or push the right stick) to turn it on its pedestal. Randomize the look or everything, and save up to three named presets in this browser.
+
+Settings add an enemy color for colorblind pilots (magenta or white instead of red), a HUD size, screen shake on or off, and floating damage numbers on or off.
 
 New parts: the **Flamer** (a short cone that hits everything in front), the **Arc Coil** (lightning that jumps to two more enemies), the **Riot Shield** (hold its fire button to raise it; it blocks 80% of hits from the front and can be shot off), **Hover Skids** (fast, glide and drift, Shift boosts) and the **Patch Core** (slowly repairs every standing limb when you are out of fire).
 
