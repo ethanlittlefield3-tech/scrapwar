@@ -197,7 +197,7 @@ function menuInit() {
 }
 function menuMechs(list) {
   MENU.sig = '';
-  for (const p of MENU.peds) { disposeMech(p.M); MENU.scene.remove(p.ped); }
+  const was = MENU.peds.map(p => p.sig); for (const p of MENU.peds) { disposeMech(p.M); MENU.scene.remove(p.ped); }
   MENU.peds = [];
   const n = list.length, gap = 7;
   list.forEach((c, i) => {
@@ -205,7 +205,8 @@ function menuMechs(list) {
     const x = (i - (n - 1) / 2) * gap; M.root.position.set(x, 0.6, 0); MENU.scene.add(M.root);
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3, 0.6, 24), mat(0x2a2c30, { metalness: 0.7 })); ped.position.set(x, 0.3, 0); ped.receiveShadow = true; MENU.scene.add(ped);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.08, 6, 40), glow(paintOf(c.color))); ring.rotation.x = Math.PI / 2; ring.position.y = 0.62; ped.add(ring); ring.position.set(0, 0.31, 0);
-    MENU.peds.push({ M, ped });
+    const sig = [c.la, c.ra, c.legs, c.core].join(); if (was[i] && was[i] !== sig) mechFlex(M); // a part changed: the mech flexes it
+    MENU.peds.push({ M, ped, sig });
   });
   MENU.span = Math.max(1, n);
 }

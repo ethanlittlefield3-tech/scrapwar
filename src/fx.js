@@ -36,7 +36,8 @@ function makePsys(n, blending, size, kind = 0, k = 2.4) {
 function fxInit(m) {
   FX.sys = [makePsys(1600, THREE.AdditiveBlending, 0.45, 0), makePsys(900, THREE.NormalBlending, 3.2, 1), makePsys(700, THREE.AdditiveBlending, 1.4, 2, 1.25)];
   FX.sys.forEach(s => R.scene.add(s.pts));
-  FX.debris = []; FX.tracers = []; FX.lights = []; FX.projs = new Map(); BALLS.length = 0;
+  if (FX.dead) for (const c of FX.dead) disposeMech(c.M);
+  FX.debris = []; FX.tracers = []; FX.lights = []; FX.projs = new Map(); FX.dead = []; BALLS.length = 0;
   for (let i = 0; i < (QCUR === 'high' ? 3 : 2); i++) { const l = new THREE.PointLight(0xff9040, 0, 26, 2); l.position.y = -50; R.scene.add(l); FX.lights.push({ l, t: 0, max: 0 }); }
   const tg = new THREE.BoxGeometry(1, 1, 1); tg.translate(0, 0, -0.5);
   for (let i = 0; i < 50; i++) { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0xffc24a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; R.scene.add(m); FX.tracers.push({ m, t: 0 }); }
@@ -125,7 +126,7 @@ function fxUpdate(dt) {
   for (const b of BALLS) if (b.t > 0) { b.t -= dt; const f = 1 - b.t / b.max; b.s.scale.setScalar(b.size * (0.4 + f * 0.9)); b.s.material.opacity = Math.max(0, 1 - f * f); b.s.material.color.setRGB(1, 0.75 - f * 0.4, 0.35 - f * 0.3).multiplyScalar(2.2 - f * 1.2); if (b.t <= 0) b.s.visible = false; }
   for (const T of FX.tracers) if (T.t > 0) { T.t -= dt; T.m.material.opacity = Math.max(0, T.t / T.max); if (T.t <= 0) T.m.visible = false; }
   for (const L of FX.lights) if (L.t > 0) { L.t -= dt; L.l.intensity = Math.max(0, L.t / L.max) * L.int; if (L.t <= 0) L.l.intensity = 0; }
-  fxPoolsUpdate(dt); fxAmb(dt); ckUpdate(dt);
+  fxPoolsUpdate(dt); fxAmb(dt); ckUpdate(dt); corpseUpdate(dt); if ((FX.skT = (FX.skT || 0) + dt) > 4) { FX.skT = 0; skelSweep(); }
 }
 // ---------- visual effects pass: pooled sprites and decals, damage states, ambience, time of day, cockpit glass ----------
 const FXV = new THREE.Vector3(), FXV2 = new THREE.Vector3(), FXM = new THREE.Matrix4(), FXQT = new THREE.Quaternion(), FXE = new THREE.Euler(), FXS = new THREE.Vector3(), FXC = new THREE.Color();
@@ -192,6 +193,100 @@ function stump(x, y, z, s) {
   emit(2, x + rnd(-0.15, 0.15) * s, y, z + rnd(-0.15, 0.15) * s, 0, 0.15, 0, 1, 0.42, 0.12, rnd(0.18, 0.26), 0, 0.42 * s, 0.32 * s); // hot metal glow
   if (Math.random() < 0.18) emit(0, x, y, z, rnd(-1.5, 1.5), rnd(0, 2), rnd(-1.5, 1.5), 1, 0.7, 0.3, rnd(0.3, 0.6), 22);
   if (Math.random() < 0.22) emit(1, x, y + 0.2, z, rnd(-0.2, 0.2), rnd(1, 1.8), rnd(-0.2, 0.2), 0.2, 0.19, 0.18, rnd(0.9, 1.5), -0.3, 0.2 * s, 0.7 * s);
+}
+// ---------- what moving mechs kick up: footfalls (a puff, or a stomp with dust and a shake for the big ones), tread dirt, a hard landing, a legless crawl's scrape.
+// Read from the walk's events (M.an.ev, see animMech). Nothing past 90 m
+function mechSteps(V, M, s) {
+  const A = M.an; if (!A || !A.ev || !R.cam) return; const cp = R.cam.position, d = Math.hypot(V.x - cp.x, V.z - cp.z); if (d > 90) return;
+  const gy = V.y;
+  if (A.ev & 1) {
+    if (s > 1.6) { dust(A.fpx, A.fpz, 10, 1.4 * s / 2); for (let i = 0; i < 8; i++) { const a = rnd(6.283), sp = rnd(3, 6); emit(1, A.fpx, gy + 0.3, A.fpz, Math.cos(a) * sp, rnd(0.2, 0.8), Math.sin(a) * sp, 0.44, 0.36, 0.28, rnd(0.6, 1.1), 0, 0.5, 1.4); } sfxAt('step', A.fpx, A.fpz, 1.5); FX.shake = Math.max(FX.shake, 0.45 / (1 + d / 20)); }
+    else if (s > 0.9) { emit(1, A.fpx, gy + 0.2, A.fpz, rnd(-0.8, 0.8), rnd(0.4, 1), rnd(-0.8, 0.8), 0.45, 0.37, 0.29, rnd(0.5, 0.9), -0.3, 0.4 * s, 1.1 * s); if (d < 26 && Math.random() < 0.5) sfxAt('step', A.fpx, A.fpz, 0.3); }
+    else if (Math.random() < 0.6) emit(1, A.fpx, gy + 0.15, A.fpz, rnd(-0.5, 0.5), rnd(0.3, 0.8), rnd(-0.5, 0.5), 0.45, 0.37, 0.29, rnd(0.4, 0.7), -0.3, 0.3, 0.8);
+  }
+  if (A.ev & 4) { const y = M.root.rotation.y, c = Math.cos(y), sn = Math.sin(y); for (const sx of [-1, 1]) { const lx = sx * 1.0 * s, lz = 1.5 * s; emit(1, V.x + lx * c + lz * sn, gy + 0.3, V.z - lx * sn + lz * c, rnd(-0.6, 0.6), rnd(0.5, 1.4), rnd(-0.6, 0.6), 0.45, 0.37, 0.29, rnd(0.6, 1.1), -0.3, 0.5 * s, 1.3 * s); } if (s > 2) { if (Math.random() < 0.5) sfxAt('tread', V.x, V.z, 1.2); FX.shake = Math.max(FX.shake, 0.22 / (1 + d / 18)); } }
+  if (A.ev & 2) { shockRing(V.x, gy, V.z, 3.5 * s); for (let i = 0; i < 12; i++) { const a = rnd(6.283), sp = rnd(4, 9) * Math.sqrt(s); emit(1, V.x + Math.cos(a) * s, gy + 0.3, V.z + Math.sin(a) * s, Math.cos(a) * sp, rnd(0.3, 1.2), Math.sin(a) * sp, 0.44, 0.36, 0.28, rnd(0.7, 1.3), 0, 0.6 * s, 1.6 * s); } sparks(V.x, gy + 0.4, V.z, 8, 6); }
+  if (A.ev & 8) { dust(A.fpx, A.fpz, 2, 0.6 * s); if (Math.random() < 0.5) sparks(A.fpx, gy + 0.3, A.fpz, 4, 3); }
+}
+// dropping in from the sky: retro thrusters burn under the feet, brighter as the ground comes up, and a streak marks the way down when it is first seen
+function dropFx(E, dt) {
+  const M = E.M, A = M.an; if (!A || M.drone || !R.cam) return; if (!(A.vy < -5)) return;
+  if (!E.dropT) { E.dropT = 1; tracer(E.x, E.y + 70, E.z, E.x, E.y + 4 * E.s, E.z, 0xffb070, 0.35 * E.s, 0.45); }
+  const s = E.s, y = M.root.rotation.y, c = Math.cos(y), sn = Math.sin(y), n = QCUR === 'low' ? 1 : 2;
+  for (const sx of [-1, 1]) { const lx = sx * 0.8 * s, x = E.x + lx * c, z = E.z - lx * sn; for (let i = 0; i < n; i++) emit(2, x + rnd(-0.2, 0.2) * s, E.y + 0.3 * s, z + rnd(-0.2, 0.2) * s, rnd(-1, 1), rnd(-14, -8), rnd(-1, 1), 1, rnd(0.5, 0.75), 0.25, rnd(0.15, 0.3), 0, 1.1 * s, 0.3 * s); }
+  if (Math.random() < 0.25) flash(E.x, E.y, E.z, 3 * s, 0.08, 0xff9a40);
+}
+// a shot lands. What it hits decides the burst: metal throws hot sparks, dirt a puff and clods, glass glittering shards, stone grey grit, wood splinters
+function impact(x, y, z, kind, big) {
+  const k = big ? 2 : 1;
+  if (kind === 'metal') { sparks(x, y, z, 6 * k, 7 + k, [1, 0.72, 0.36]); emit(0, x, y, z, 0, 0, 0, 1, 0.9, 0.7, 0.06, 0, 2.4 * k, 0.6); }
+  else if (kind === 'glass') { for (let i = 0; i < 10 * k; i++) emit(0, x, y, z, rnd(-4, 4), rnd(0, 5), rnd(-4, 4), 0.7, 0.95, 1, rnd(0.3, 0.8), 30, 0.7, 0.5); sparks(x, y, z, 2, 4, [0.9, 1, 1]); }
+  else if (kind === 'wood') { for (let i = 0; i < 4 * k; i++) emit(1, x, y, z, rnd(-3, 3), rnd(1, 4), rnd(-3, 3), 0.42, 0.3, 0.17, rnd(0.4, 0.7), 22, 0.16, 0.12); emit(1, x, y, z, 0, 0.6, 0, 0.5, 0.42, 0.32, 0.6, -0.4, 0.3, 0.9); }
+  else if (kind === 'dirt') { for (let i = 0; i < 2 * k; i++) emit(1, x + rnd(-0.2, 0.2), y + 0.1, z + rnd(-0.2, 0.2), rnd(-1.2, 1.2), rnd(1.5, 3.2), rnd(-1.2, 1.2), 0.44, 0.35, 0.26, rnd(0.6, 1), 3, 0.3 * k, 1 * k); for (let i = 0; i < 4 * k; i++) emit(1, x, y + 0.1, z, rnd(-2.5, 2.5), rnd(3, 6), rnd(-2.5, 2.5), 0.22, 0.17, 0.12, rnd(0.4, 0.7), 24, 0.14, 0.11); }
+  else { for (let i = 0; i < 3 * k; i++) emit(1, x, y, z, rnd(-1.5, 1.5), rnd(0.5, 2.5), rnd(-1.5, 1.5), 0.56, 0.54, 0.5, rnd(0.5, 0.9), 6, 0.25 * k, 0.9 * k); sparks(x, y, z, 2 * k, 5, [0.9, 0.8, 0.6]); }
+}
+// the surface a ray hit: the breakable walls and glass know their kind, props theirs, the ground is dirt, the rest metal or stone by its material
+function surfKind(r) {
+  const wid = typeof wkPick === 'function' ? wkPick(r) : undefined; if (wid !== undefined) { const k = WK.all[wid].k; return k === 'glass' ? 'glass' : k === 'wall' ? 'stone' : 'metal'; }
+  for (let o = r.object; o; o = o.parent) if (o.userData.pid !== undefined) { const P = G.pv.get(o.userData.pid); return P && P.type === 'crate' ? 'wood' : P && P.type === 'pillar' ? 'stone' : 'metal'; }
+  if (r.face && Math.abs(r.face.normal.y) > 0.7 && r.point.y < 0.6) return 'dirt';
+  const m = r.object.material; return m && m.metalness > 0.45 ? 'metal' : 'stone';
+}
+// ---------- deaths: a walker buckles and topples, treads and hover skids slump, a drone spins down trailing smoke; it burns a beat, then blows,
+// and the wreck it leaves (hidden till then) drops into place. A torn-off arm jerks, bursts and flies off trailing smoke, and the mech staggers
+function mechDeath(E) {
+  const M = E.M; if (!M || !M.root.parent) return; const D = FX.dead || (FX.dead = []), A = M.an || (M.an = animState());
+  let fx = A.fl > 0.05 ? A.fx : rnd(-0.5, 0.5), fz = A.fl > 0.05 ? A.fz : rnd(0.4, 1); const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
+  if (M.el) { for (const r of M.el.rings) r.visible = false; for (const k of ['halo', 'aura', 'shield', 'vh']) if (M.el[k]) M.el[k].visible = false; }
+  M.root.rotation.order = 'YXZ'; A.k.la = A.k.ra = 0;
+  const kind = M.drone ? 'fly' : M.crawl || M.cfg.legs === 'tread' || M.cfg.legs === 'hover' ? 'slump' : 'fall';
+  D.push({ M, x: E.x, y: E.y, z: E.z, s: E.s, t: 0, boom: E.type === 'boss' ? 1.7 : kind === 'fly' ? 1.4 : 1.05, fx, fz, kind, vy: 0, hit: 0, wk: null, boss: E.type === 'boss' });
+  if (D.length > 8) corpseBoom(D[0]);
+  M.core.getWorldPosition(FXV); sparks(FXV.x, FXV.y, FXV.z, 18, 9); flash(FXV.x, FXV.y, FXV.z, 3 * E.s, 0.18, 0xff7030); sfxAt('smash', E.x, E.z, 1);
+}
+function corpseUpdate(dt) {
+  const D = FX.dead; if (!D) return;
+  for (let i = D.length - 1; i >= 0; i--) {
+    const c = D[i], M = c.M, r = M.root, u = c.t += dt, s = c.s; M.an.dying = Math.min(1, u * 2.5);
+    if (c.kind === 'fall') { const th = Math.min(1.4, 0.25 * u + 2.6 * u * u); r.rotation.x = th * c.fz; r.rotation.z = -th * c.fx; r.position.y = c.y - Math.min(0.5, u * 0.5) * s; if (th >= 1.4 && !c.hit) { c.hit = 1; const hx = c.x + c.fx * 3.5 * s, hz = c.z + c.fz * 3.5 * s; dust(hx, hz, 14, 1.5 * s); shockRing(hx, c.y, hz, 4 * s); sfxAt('smash', hx, hz, 1.3); FX.shake = Math.max(FX.shake, 0.35 * s / (1 + (G.me ? Math.hypot(hx - G.me.x, hz - G.me.z) : 99) / 20)); } }
+    else if (c.kind === 'slump') { const k = smooth01(u / 0.6); r.rotation.x = 0.22 * k * c.fz; r.rotation.z = -0.18 * k * c.fx; r.position.y = c.y - 0.35 * k * s; if (k >= 1 && !c.hit) { c.hit = 1; dust(c.x, c.z, 10, 1.4 * s); } }
+    else { c.vy -= 26 * dt; c.y += c.vy * dt; r.position.y = c.y; r.rotation.x += dt * 2; const gy = groundAt(c.x, c.z, c.y + 1); if (c.y < gy + 0.4) c.t = Math.max(c.t, c.boom); }
+    animMech(M, dt, 0, G.t);
+    if (Math.random() < 0.6) { M.core.getWorldPosition(FXV); emit(1, FXV.x, FXV.y + 0.5 * s, FXV.z, rnd(-0.3, 0.3), rnd(1.5, 2.5), rnd(-0.3, 0.3), 0.1, 0.095, 0.09, rnd(1.2, 2), -0.5, 0.4 * s, 1.4 * s); if (Math.random() < 0.35) fxFire(FXV.x, FXV.y, FXV.z, 1, 0.3 * s, 0.8 * Math.sqrt(s)); if (Math.random() < 0.15) sparks(FXV.x, FXV.y, FXV.z, 5, 5); }
+    if (c.boss && u > 0.6 && !c.b1) { c.b1 = 1; M.core.getWorldPosition(FXV); explosion(FXV.x + rnd(-2, 2), FXV.y, FXV.z + rnd(-2, 2), 1); }
+    if (c.t >= c.boom) corpseBoom(c);
+  }
+}
+function corpseBoom(c) {
+  const D = FX.dead, i = D.indexOf(c); if (i < 0) return; D.splice(i, 1); const M = c.M, s = c.s;
+  M.core.getWorldPosition(FXV); explosion(FXV.x, FXV.y, FXV.z, s * 1.1); for (let k = 0; k < 4; k++) debris(FXV.x, FXV.y + s, FXV.z, 0x333333, s);
+  disposeMech(M);
+  if (c.wk && c.wk.m) { c.wk.m.visible = true; c.wk.settle = 1; }
+}
+// the wreck left by a death drops the last bit into place and rocks to rest (game.js calls this after placing a prop)
+function wreckSettle(P, dt) { if (!(P.settle > 0)) return; P.settle = Math.max(0, P.settle - dt * 2.4); const k = P.settle * P.settle; P.m.position.y += k * 1.8; P.m.rotation.z += Math.sin(P.settle * 14) * 0.12 * P.settle; if (!P.settle) dust(P.x, P.z, 8, 1.6); }
+// a dying mech near a wreck that just turned up: hide the wreck until the mech blows
+function corpseWreck(P) { if (!FX.dead || P.type !== 'wreck') return; const c = FX.dead.find(c => !c.wk && Math.hypot(c.x - P.x, c.z - P.z) < 3.5); if (c) { c.wk = P; P.m.visible = false; } }
+function limbFx(E, side, p, c) {
+  mechStagger(E.M, side); sparks(p.x, p.y, p.z, 40, 13); emit(0, p.x, p.y, p.z, 0, 0, 0, 1, 0.85, 0.5, 0.1, 0, 4 * E.s, 1); flash(p.x, p.y, p.z, 4, 0.15, 0xffa040); smoke(p.x, p.y, p.z, 4, 1.5, 0.2, 1.5);
+  const d = FX.debris[FX.debris.length - 1]; if (d && d.m === c) { d.smoke = 3; d.burn = 1.2; d.rx = rnd(-16, 16); d.rz = rnd(-16, 16); }
+}
+// ---------- first person: hot barrels, venting steam, the rail's ready glow, the rocket pod's reload flicker, the hammer's arc ----------
+function fpFx(dt) {
+  const me = G.me; if (!me || !G.fpArms) return; const C = PARTS.core[me.core], hk = clamp(me.heat / (C ? C.heatCap : 100), 0, 1);
+  if (MAT.vheat) MAT.vheat.userData.u.value = lerp(MAT.vheat.userData.u.value, me.od > 0 ? 0 : hk, Math.min(1, dt * 6));
+  const venting = me.lock > 0 && !me.down;
+  for (const side of ['la', 'ra']) {
+    const a = G.fpArms[side], id = me[side]; if (!a || !id || !a.userData.base || me.hp[side] <= 0) continue; const P = PARTS.arm[id], U = a.userData, sx = side === 'la' ? 1 : -1;
+    if ((venting || hk > 0.8) && Math.random() < (venting ? 0.9 : 0.25)) { FXV.set(sx * 0.5, 0.45, -0.6); a.localToWorld(FXV); FXV2.set(sx * 0.6, 1, 0.1).transformDirection(a.matrixWorld); const sp = rnd(2, 4); emit(1, FXV.x, FXV.y, FXV.z, FXV2.x * sp + me.vx, FXV2.y * sp, FXV2.z * sp + me.vz, 0.78, 0.8, 0.82, rnd(0.3, 0.55), -1, 0.12, 0.7); }
+    let g = 0, flick = false;
+    if (id === 'rail') { const f = 1 - clamp(me.cd[side] / P.rate, 0, 1); g = f < 1 ? f * 0.55 : 0.6 + Math.sin(G.t * 6) * 0.08; }
+    else if (id === 'rockets' && me.cd[side] > 0.05) { g = Math.random() < 0.5 ? 0.35 : 0.1; flick = true; }
+    let gs = U.gsp; if (g > 0 && !gs) { gs = U.gsp = halo(P.col, 1, 0.8); gs.raycast = () => { }; gs.renderOrder = 3; gs.position.set(0, id === 'rail' ? 0.1 : 0, id === 'rail' ? -2.85 : -1.0); a.add(gs); }
+    if (gs) { gs.visible = g > 0.02; gs.scale.setScalar((flick ? 1.4 : 0.8) * g + 0.1); }
+    // the hammer's head leaves a streak of hot sparks along its swing
+    if (id === 'hammer' && U.swing > 0.05 && U.swing < 0.75) { FXV.set(0, 0, -2.9); a.localToWorld(FXV); if (U.hp) { for (let i = 0; i < 4; i++) { const f = i / 4; emit(0, lerp(U.hp.x, FXV.x, f), lerp(U.hp.y, FXV.y, f), lerp(U.hp.z, FXV.z, f), me.vx, me.vy, me.vz, 1, 0.75, 0.4, 0.14, 0, 1.6, 0.3); } } else U.hp = new THREE.Vector3(); U.hp.copy(FXV); } else if (U.hp) U.hp = null;
+  }
 }
 // ---------- time of day and weather: picked from the match seed so every client agrees, or forced by the host (start message field tod) ----------
 const TOD = {

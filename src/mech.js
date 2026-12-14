@@ -37,6 +37,12 @@ function vMat(lit) {
   return m;
 }
 function bakeKind(M) { if (M.map || M.transparent || M.side !== THREE.FrontSide || M.vertexColors || M.alphaTest) return M.uuid; return M.isMeshStandardMaterial && !M.isMeshPhysicalMaterial && !M.emissiveMap && !M.roughnessMap && !M.metalnessMap && !M.normalMap ? 'lit' : M.type === 'MeshBasicMaterial' ? 'glow' : M.uuid; }
+// each part's look rides on its vertices: color, roughness and metalness, glow, and the paint pattern code
+function bakeAttrs(geo, e) {
+  const n = geo.attributes.position.count, col = new Float32Array(n * 3), rm = new Float32Array(n * 2), em = new Float32Array(n * 3), pa = new Float32Array(n * 4); let o = 0;
+  for (const it of e.list) { const M = it.m.material, c = it.m.geometry.attributes.position.count, ei = M.emissiveIntensity ?? 0; for (let i = o; i < o + c; i++) { col[i * 3] = M.color.r; col[i * 3 + 1] = M.color.g; col[i * 3 + 2] = M.color.b; if (e.kind === 'lit') { rm[i * 2] = M.roughness; rm[i * 2 + 1] = M.metalness; em[i * 3] = M.emissive.r * ei; em[i * 3 + 1] = M.emissive.g * ei; em[i * 3 + 2] = M.emissive.b * ei; if (it.m.userData.pat) pa.set(it.m.userData.pat, i * 4); } } o += c; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (e.kind === 'lit') { geo.setAttribute('aRM', new THREE.BufferAttribute(rm, 2)); geo.setAttribute('aEm', new THREE.BufferAttribute(em, 3)); geo.setAttribute('aPat', new THREE.BufferAttribute(pa, 4)); }
+}
 function bake(g, keep) {
   const groups = new Map(), rel = new THREE.Matrix4();
   const subs = [], walk = o => { for (const c of o.children) { if (keep && keep.has(c)) continue; if (c.isMesh) { if (!c.userData.solo && !c.children.length) add(c); } else if (!c.isSprite && c.children.length) { subs.push(c); walk(c); } } };
@@ -51,17 +57,45 @@ function bake(g, keep) {
     const v = e.kind === 'lit' || e.kind === 'glow'; if (e.list.length < 2 && !v) continue;
     for (const it of e.list) it.m.parent.remove(it.m);
     const geo = mergeGeo(e.list);
-    if (v) {
-      const n = geo.attributes.position.count, col = new Float32Array(n * 3), rm = new Float32Array(n * 2), em = new Float32Array(n * 3), pa = new Float32Array(n * 4); let o = 0;
-      for (const it of e.list) { const M = it.m.material, c = it.m.geometry.attributes.position.count, ei = M.emissiveIntensity ?? 0; for (let i = o; i < o + c; i++) { col[i * 3] = M.color.r; col[i * 3 + 1] = M.color.g; col[i * 3 + 2] = M.color.b; if (e.kind === 'lit') { rm[i * 2] = M.roughness; rm[i * 2 + 1] = M.metalness; em[i * 3] = M.emissive.r * ei; em[i * 3 + 1] = M.emissive.g * ei; em[i * 3 + 2] = M.emissive.b * ei; if (it.m.userData.pat) pa.set(it.m.userData.pat, i * 4); } } o += c; }
-      geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (e.kind === 'lit') { geo.setAttribute('aRM', new THREE.BufferAttribute(rm, 2)); geo.setAttribute('aEm', new THREE.BufferAttribute(em, 3)); geo.setAttribute('aPat', new THREE.BufferAttribute(pa, 4)); }
-    }
+    if (v) bakeAttrs(geo, e);
     const me = new THREE.Mesh(geo, v ? vMat(e.kind === 'lit') : e.list[0].m.material); me.castShadow = e.cast; if (e.cast) me.userData.csr = e.csr; me.receiveShadow = e.recv; me.matrixAutoUpdate = false; if (e.zone !== undefined) me.userData.zone = e.zone; g.add(me);
   }
   // groups left empty go; the ones still holding something stay put relative to g
   for (let i = subs.length - 1; i >= 0; i--) { const o = subs[i]; if (!o.children.length) o.parent.remove(o); else { o.updateMatrix(); o.matrixAutoUpdate = false; } }
   return g;
 }
+
+// legs are skinned: every part rides one bone (the hip, knee and ankle groups themselves, the legs group as the pelvis), so the whole leg set is one draw call per kind (lit, glowing)
+// and each joint still bends on its own. The parts keep the same vertex look as bake(). M.legSrc keeps the parts per bone so a shot-off leg can tumble away as wreckage
+function vMatS(lit) { const k = lit ? 'vpbrS' : 'vglowS'; if (MAT[k]) return MAT[k]; const b = vMat(lit), m = b.clone(); m.skinning = true; if (lit) m.onBeforeCompile = b.onBeforeCompile; return MAT[k] = m; }
+function skinBake(L, bones, M) {
+  const idx = new Map(bones.map((b, i) => [b, i])), groups = new Map(), rel = new THREE.Matrix4(), src = [];
+  const add = (m, bi) => {
+    const kind = bakeKind(m.material); if (kind !== 'lit' && kind !== 'glow') return;
+    rel.identity(); for (let o = m; o !== L; o = o.parent) { o.updateMatrix(); rel.premultiply(o.matrix); }
+    const z = m.userData.zone, k = kind + '|' + (z || ''); let e = groups.get(k);
+    if (!e) groups.set(k, e = { list: [], kind, zone: z, cast: false, recv: false, csr: 0 });
+    const it = { geometry: m.geometry, matrix: rel.clone(), m, bi }; e.list.push(it); src.push(it); e.cast = e.cast || m.castShadow; e.csr = Math.max(e.csr, m.castShadow ? (m.userData.csr || 9) : 0); e.recv = e.recv || m.receiveShadow;
+  };
+  const walk = (o, bi) => { for (const c of [...o.children]) { if (c.isMesh) { if (!c.userData.solo && !c.children.length) add(c, bi); } else if (!c.isSprite) walk(c, idx.has(c) ? idx.get(c) : bi); } };
+  walk(L, 0);
+  for (const it of src) it.m.parent.remove(it.m);
+  let p = L; while (p.parent) p = p.parent; p.updateMatrixWorld(true);
+  const sk = new THREE.Skeleton(bones), meshes = [];
+  for (const e of groups.values()) {
+    const geo = mergeGeo(e.list); bakeAttrs(geo, e);
+    const n = geo.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); let o = 0;
+    for (const it of e.list) { const c = it.geometry.attributes.position.count; for (let i = o; i < o + c; i++) { si[i * 4] = it.bi; sw[i * 4] = 1; } o += c; }
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); geo.boundingSphere.radius *= 1.2;
+    const me = new THREE.SkinnedMesh(geo, vMatS(e.kind === 'lit')); me.castShadow = e.cast; if (e.cast) me.userData.csr = e.csr; me.receiveShadow = e.recv; if (e.zone !== undefined) me.userData.zone = e.zone;
+    L.add(me); me.updateMatrixWorld(true); me.bind(sk, me.matrixWorld); meshes.push(me);
+  }
+  M.skel = sk; M.legSrc = src; M.bones = bones; SKELS.add(sk); return meshes;
+}
+// a skeleton's bone texture lives on the GPU until disposed: every few seconds the ones no longer in a live scene (a picked-up part, legs shot off) let theirs go.
+// One that shows up again simply gets a new texture
+const SKELS = new Set();
+function skelSweep() { for (const S of SKELS) { let o = S.bones[0]; while (o.parent) o = o.parent; if (o !== R.scene && !(typeof MENU !== 'undefined' && o === MENU.scene)) { S.dispose(); SKELS.delete(S); } } }
 
 // weapon model, barrel points down -z
 function weaponModel(id, paint) {
@@ -144,22 +178,29 @@ function buildMech(cfg) {
   const legType = cfg.legs;
   if (legType === 'hover') {
     M.hipY = 2.1;
-    for (const sx of [-1, 1]) { const t = new THREE.Group(); t.position.set(sx * 0.95, 0, 0); const sk = box(0.8, 0.5, 2.8, pt, 0, 0.75, 0); sk.rotation.x = 0.06; t.add(sk); t.add(box(0.9, 0.18, 3.0, dk, 0, 0.45, 0)); t.add(box(0.6, 0.06, 2.4, glow(0x6ff6ff), 0, 0.34, 0)); t.add(box(0.3, 1.2, 0.5, mid, -sx * 0.25, 1.4, 0)); L.add(t); M.legs.push(t); }
+    for (const sx of [-1, 1]) { const t = new THREE.Group(); t.position.set(sx * 0.95, 0.75, 0); const sk = box(0.8, 0.5, 2.8, pt, 0, 0, 0); sk.rotation.x = 0.06; t.add(sk); t.add(box(0.9, 0.18, 3.0, dk, 0, -0.3, 0)); t.add(box(0.6, 0.06, 2.4, glow(0x6ff6ff), 0, -0.41, 0)); t.add(box(0.3, 1.2, 0.5, mid, -sx * 0.25, 0.65, 0)); L.add(t); M.legs.push(t); }
+    M.rig = { kind: 'hover', parts: M.legs.slice() };
     L.add(box(1.7, 0.5, 1.1, mid, 0, 1.95, 0)); const fan = cyl(0.55, 0.55, 0.3, dk, 14); fan.position.set(0, 1.95, 0.75); fan.rotation.x = Math.PI / 2; L.add(fan); L.add(box(0.7, 0.08, 0.08, glow(0x6ff6ff), 0, 1.95, 0.92)); tagMesh(L, 'legs');
   } else if (legType === 'tread') {
     M.hipY = 1.9;
-    for (const sx of [-1, 1]) { const t = new THREE.Group(); t.position.set(sx * 1.0, 0, 0); t.add(box(0.9, 1.3, 3, dk, 0, 0.65, 0)); t.add(box(1.0, 0.3, 3.2, mat(0x151515), 0, 0.15, 0)); t.add(box(0.6, 0.8, 1.6, pt, 0, 1.4, 0)); L.add(t); M.legs.push(t); }
-    L.add(box(1.6, 0.6, 1.2, mid, 0, 1.7, 0));
+    for (const sx of [-1, 1]) { const t = new THREE.Group(); t.position.set(sx * 1.0, 0, 0); t.add(box(0.9, 1.3, 3, dk, 0, 0.65, 0)); t.add(box(1.0, 0.3, 3.2, mat(0x151515), 0, 0.15, 0)); t.add(box(0.6, 0.8, 1.6, pt, 0, 1.4, 0)); for (const z of [-1.1, 0, 1.1]) { const w = cyl(0.36, 0.36, 0.08, mat(0x2a2a2a, { metalness: 0.7, roughness: 0.5 }), 10); w.rotation.z = Math.PI / 2; w.position.set(sx * 0.47, 0.62, z); t.add(w); } L.add(t); M.legs.push(t); }
+    L.add(box(1.6, 0.6, 1.2, mid, 0, 1.7, 0)); M.rig = { kind: 'tread', parts: M.legs.slice() };
   } else {
-    const rev = legType === 'sprinter', thin = rev ? 0.75 : 1;
+    // thigh, shin and foot each on their own joint (hip, knee, ankle), so animMech can plant the foot and bend the knee. The sprinter's knee bends backward
+    const rev = legType === 'sprinter', thin = rev ? 0.75 : 1; M.rig = { kind: 'walk', rev, legs: [] };
     for (const sx of [-1, 1]) {
-      const hip = new THREE.Group(); hip.position.set(sx * 0.8, 2.4, 0); L.add(hip);
+      const hip = new THREE.Group(); hip.position.set(sx * 0.8, 2.4, 0); hip.rotation.order = 'ZXY'; L.add(hip);
       const th = box(0.55 * thin, 1.3, 0.6 * thin, pt, 0, -0.6, rev ? 0.25 : -0.1); th.rotation.x = rev ? -0.35 : 0.15; hip.add(th);
+      hip.add(box(0.7 * thin, 0.42, 0.42, dk, 0, -0.02, 0));
       const knee = new THREE.Group(); knee.position.set(0, -1.2, rev ? 0.45 : -0.2); hip.add(knee);
-      const sh = box(0.45 * thin, 1.3, 0.5 * thin, mid, 0, -0.6, rev ? -0.3 : 0.1); sh.rotation.x = rev ? 0.45 : -0.15; knee.add(sh);
-      knee.add(box(0.85 * thin, 0.25, 1.3, dk, 0, -1.15, -0.15));
-      if (legType === 'hopper') { const j = cyl(0.22, 0.3, 0.6, dk, 8); j.position.set(0, -0.4, 0.45); knee.add(j); const f = cyl(0.18, 0.05, 0.4, glow(0xff8a2a), 8); f.position.set(0, -0.85, 0.45); f.rotation.x = Math.PI; knee.add(f); }
+      const sh = box(0.45 * thin, 1.3, 0.5 * thin, mid, 0, -0.6, rev ? -0.3 : 0.1); sh.rotation.x = rev ? 0.45 : -0.15; knee.add(sh); knee.add(box(0.62 * thin, 0.34, 0.34, dk, 0, 0, 0));
+      const ank = new THREE.Group(); ank.position.set(0, -1.1, rev ? -0.15 : 0); knee.add(ank);
+      ank.add(box(0.85 * thin, 0.25, 1.3, dk, 0, -0.05, rev ? 0 : -0.15)); ank.add(box(0.5 * thin, 0.18, 0.5, mid, 0, 0.12, rev ? -0.1 : -0.25));
+      let jet = null;
+      if (legType === 'hopper') { const j = cyl(0.22, 0.3, 0.6, dk, 8); j.position.set(0, -0.4, 0.45); knee.add(j); jet = new THREE.Group(); jet.position.set(0, -0.68, 0.45); knee.add(jet); const f = cyl(0.18, 0.05, 0.4, glow(0xff8a2a), 8); f.position.set(0, -0.17, 0); f.rotation.x = Math.PI; jet.add(f); }
       M.legs.push(hip); tagMesh(hip, 'legs');
+      const kp = knee.position, ap = ank.position;
+      M.rig.legs.push({ sx, hip, knee, ank, jet, l1: Math.hypot(kp.y, kp.z), l2: Math.hypot(ap.y, ap.z), a1r: Math.atan2(-kp.z, -kp.y), a2r: Math.atan2(-ap.z, -ap.y), hx: sx * 0.8, hy: 2.4, ay: 2.4 + kp.y + ap.y, az: kp.z + ap.z });
     }
     L.add(box(1.5, 0.5, 1, mid, 0, 2.5, 0));
   }
@@ -182,8 +223,8 @@ function buildMech(cfg) {
   if (cfg.enemy && cfg.scale > 2) { for (const sx of [-1, 1]) { const sp = box(0.3, 1.6, 0.3, mat(0x1a1a1a), sx * 0.9, 1.9, 0.5); sp.rotation.z = sx * 0.3; C.add(sp); C.add(box(0.2, 0.2, 0.2, glow(eye), sx * 1.15, 2.7, 0.5)); } C.add(box(cw + 0.6, 0.5, 0.6, mat(0x2a2a2a), 0, 1.3, -0.9)); }
   if (cfg.enemy && cfg.core === 'bulwark' && cfg.scale <= 2) { for (let i = 0; i < 3; i++) C.add(box(0.15, 0.5, 0.15, mat(0x1a1a1a), -0.6 + i * 0.6, 1.35, -0.6)); }
   // weak point vent: glowing chest grille
-  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; vent.userData.solo = true; C.add(vent); M.vent = vent; const vh = halo(0xff7a1a, 1.6, 0.55); vh.position.set(0, -0.1, -1.2); vh.raycast = () => { }; C.add(vh);
-  const gh = halo(eye, 1.4, 0.35); gh.position.set(0, 0.72, -1.2); gh.raycast = () => { }; C.add(gh);
+  const vent = box(0.7, 0.35, 0.12, glow(0xff7a1a), 0, -0.1, -1.03); vent.userData.zone = 'vent'; vent.userData.solo = true; C.add(vent); M.vent = vent; const vh = halo(0xff7a1a, 1.6, 0.55); vh.position.set(0, -0.1, -1.2); vh.raycast = () => { }; C.add(vh); M.vh = vh;
+  const gh = halo(eye, 1.4, 0.35); gh.position.set(0, 0.72, -1.2); gh.raycast = () => { }; C.add(gh); M.gh = gh;
   // antenna / head lamp
   C.add(box(0.08, 1, 0.08, dk, cw / 2 - 0.3, 1.6, 0.6));
   // decal: dark on light paint, light on dark paint, where the pilot put it
@@ -204,9 +245,12 @@ function buildMech(cfg) {
   C.traverse(m => { if (m.isMesh && m.userData.zone === undefined) m.userData.zone = 'core'; });
   // the pattern rides on the painted parts' vertices (see PATGLSL): its code and the trim as the second color
   if (!cfg.enemy && cfg.pat) { const pm = new Set([pt, mat(paint)]), tc = lin(patCol(paint, trim)), code = [tc.r, tc.g, tc.b, cfg.pat | 0]; root.traverse(m => { if (m.isMesh && pm.has(m.material)) m.userData.pat = code; }); }
-  const keep = new Set([L, C, ...M.legs, ...Object.values(M.arms)]);
+  const keep = new Set([C, ...Object.values(M.arms)]);
   for (const g of keep) bake(g, keep);
-  return M;
+  const bones = [L]; for (const l of M.legs) l.traverse(o => { if (!o.isMesh && (o === l || (M.rig.legs && M.rig.legs.some(q => q.knee === o || q.ank === o || q.jet === o)))) bones.push(o); });
+  skinBake(L, bones, M);
+  for (const s2 of ['la', 'ra']) if (M.arms[s2]) M.arms[s2].userData.bp = M.arms[s2].position.clone();
+  M.an = animState(); return M;
 }
 // cockpit trinkets: small, about 0.3 tall, standing on y = 0 (the dice hang from y = 0). userData.sw is the part that sways, about its own origin
 function trinketModel(i, paint, trim) {
@@ -319,8 +363,9 @@ function dropLegsM(M) {
   if (M.crawl) return; M.crawl = true;
   const L = M.legG; const p = new THREE.Vector3(); M.root.getWorldPosition(p);
   M.body.remove(L);
-  for (const part of M.legs.length ? M.legs : [L]) {
-    const c = part.clone(); c.scale.multiplyScalar(M.scale); const q = new THREE.Vector3(); part.getWorldPosition(q);
+  // each leg tumbles away whole: its parts are put back together from the skinning's source list, in the leg's own rest space
+  for (const part of M.legs) {
+    const c = legPiece(M, part); c.scale.multiplyScalar(M.scale); const q = new THREE.Vector3(); part.getWorldPosition(q);
     c.position.set(0, 0, 0); c.rotation.set(0, M.root.rotation.y, 0);
     debris(p.x + (q.x - p.x) * 1.2, 1.2 * M.scale, p.z + (q.z - p.z) * 1.2, 0, 1, rnd(-5, 5), 6, rnd(-5, 5), c);
   }
@@ -328,31 +373,168 @@ function dropLegsM(M) {
   // stumps
   const st = new THREE.Group(); for (const sx of [-0.6, 0.6]) st.add(box(0.5, 0.6, 0.5, mat(0x1a1a1a), sx, M.hipY - 0.2, 0)); M.body.add(bake(st));
 }
-function animMech(M, dt, speed, t) {
-  if (M.crawl) { M.phase += dt * speed * 1.4; M.body.position.y = -(M.hipY - 0.55) + Math.abs(Math.sin(M.phase)) * 0.15; M.body.rotation.z = Math.sin(M.phase) * 0.08 * Math.min(speed, 1); M.body.rotation.x = 0.12; return; }
-  M.phase += dt * speed * 0.9;
-  const a = Math.min(speed / 8, 1) * 0.55, ph = M.phase;
-  if (M.cfg.legs === 'tread') { M.body.position.y = Math.sin(t * 30) * 0.02 * Math.min(speed, 1); }
-  else if (M.cfg.legs === 'hover') { M.body.position.y = 0.25 + Math.sin(t * 2.6) * 0.1; M.body.rotation.x = -Math.min(speed / 14, 1) * 0.08; }
-  else {
-    M.legs.forEach((l, i) => { l.rotation.x = Math.sin(ph + i * Math.PI) * a; });
-    M.body.position.y = Math.abs(Math.cos(ph)) * 0.18 * Math.min(speed / 6, 1);
-  }
-  if (M.core) M.core.rotation.z = Math.sin(ph) * 0.03 * Math.min(speed / 6, 1);
+function legPiece(M, part) {
+  const g = new THREE.Group(), inv = new THREE.Matrix4().makeTranslation(part.position.x, part.position.y, part.position.z).invert(), sub = new Set(); part.traverse(o => sub.add(o));
+  for (const it of M.legSrc || []) { if (!sub.has(M.bones[it.bi])) continue; const m = new THREE.Mesh(it.geometry, it.m.material); m.matrix.multiplyMatrices(inv, it.matrix); m.matrix.decompose(m.position, m.quaternion, m.scale); g.add(m); }
+  return bake(g);
 }
+// ---------- animation: walk cycles, aiming arms, recoil, hit reactions, idles. State lives in M.an (animState); a view sets an.aimP / an.aimY (arm pitch, torso twist),
+// an.raise (shield up), an.chg (a rail charging) and calls mechFire / mechHit / mechStagger. animMech reads the mech's own motion from how its root moved
+const smooth01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// per leg type: stride at full speed (the mech's own units), cadence limits (steps a second), foot lift, body bob, crouch, side sway and roll
+const LEGK = {
+  strider: { S: 1.7, c0: 1.0, c1: 2.3, lift: 0.5, bob: 0.1, cr: 0.17, sway: 0.11, roll: 0.035 },
+  sprinter: { S: 2.1, c0: 1.5, c1: 3.4, lift: 0.45, bob: 0.06, cr: 0.12, sway: 0.06, roll: 0.022 },
+  hopper: { S: 1.6, c0: 1.2, c1: 2.5, lift: 0.7, bob: 0.17, cr: 0.2, sway: 0.08, roll: 0.03 },
+};
+// arm recoil per weapon: how far it kicks back, how much the muzzle climbs, how fast it settles, and chatter (shake while it settles)
+const RECOIL = { autocannon: { back: 0.24, climb: 0.07, d: 15, ch: 0.06 }, rail: { back: 0.75, climb: 0.34, d: 2.4, gl: 1 }, rockets: { back: 0.36, climb: 0.15, d: 4.5, ch: 0.05 }, scatter: { back: 0.55, climb: 0.24, d: 4, pump: 1 }, flamer: { back: 0.06, climb: 0.02, d: 10, ch: 0.04 }, arc: { back: 0.1, climb: 0.04, d: 8, ch: 0.07 }, grapple: { back: 0.26, climb: 0.1, d: 6 }, hammer: { back: 0, climb: 0, d: 2 }, shield: { back: 0, climb: 0, d: 5 }, jcannon: { back: 0.95, climb: 0.32, d: 2, gl: 1 }, mortar: { back: 0.6, climb: 0.36, d: 2.4 } };
+function animState() { return { px: null, pz: 0, py: 0, yaw: 0, vf: 0, vs: 0, vy: 0, yr: 0, ph: 0, amp: 0, cr: 0.1, land: 0, air: 0, lean: 0, acc: 0, bk: 0, pt: 0, aimP: 0, aimY: 0, ap: 0, ay: 0, k: { la: 0, ra: 0 }, sw: { la: 0, ra: 0 }, pump: { la: 0, ra: 0 }, gl: { la: 0, ra: 0 }, raise: { la: 0, ra: 0 }, chg: 0, fl: 0, fx: 0, fz: 0, st: 0, ss: 1, flex: 0, ev: 0, fpx: 0, fpz: 0, s0: [0, 1], lodT: 0, seed: Math.random() * 10, dying: 0 }; }
+function mechFire(M, side) {
+  const A = M.an; if (!A || !M.arms[side]) return; const id = M.cfg[side], K = RECOIL[id] || RECOIL.autocannon;
+  if (id === 'hammer') { if (A.sw[side] <= 0.05) A.sw[side] = 1; return; }
+  A.k[side] = 1; if (K.pump) A.pump[side] = 1; if (K.gl) A.gl[side] = 1;
+}
+// a hit: a flinch away from where it came from (dx, dz: the shot's direction in the world), bigger for heavier hits
+function mechHit(M, amt, dx, dz) { const A = M.an; if (!A) return; const y = M.root.rotation.y, c = Math.cos(y), s = Math.sin(y), L = Math.hypot(dx, dz) || 1; A.fx = (dx * c - dz * s) / L; A.fz = (dx * s + dz * c) / L; A.fl = Math.min(1.2, A.fl + amt); }
+function mechStagger(M, side) { const A = M.an; if (!A) return; A.st = 1; A.ss = side === 'la' ? 1 : -1; A.fl = Math.min(1.2, A.fl + 0.6); }
+function animMech(M, dt, speed, t) {
+  const A = M.an || (M.an = animState()), r = M.root, s = r.scale.x || 1;
+  A.ev = 0;
+  const menu = typeof MENU !== 'undefined' && r.parent === MENU.scene;
+  // far away: the pose is updated a few times a second, and not at all past 160 m
+  if (!menu && typeof R !== 'undefined' && R.cam && r.parent) {
+    const cd = Math.hypot(r.position.x - R.cam.position.x, r.position.z - R.cam.position.z);
+    if (cd > 60 && !A.dying) { A.lodT += dt; if (cd > 160 || A.lodT < (cd > 110 ? 0.25 : 0.1)) return; dt = A.lodT; }
+    A.lodT = 0;
+  }
+  if (A.px === null) { A.px = r.position.x; A.pz = r.position.z; A.py = r.position.y; A.yaw = r.rotation.y; }
+  const idt = 1 / Math.max(dt, 1e-3), y = r.rotation.y, sy = Math.sin(y), cy = Math.cos(y), dx = (r.position.x - A.px) * idt / s, dz = (r.position.z - A.pz) * idt / s, vy = (r.position.y - A.py) * idt / s;
+  const k = Math.min(1, dt * 8), vf0 = A.vf;
+  A.vf = lerp(A.vf, -dx * sy - dz * cy, k); A.vs = lerp(A.vs, dx * cy - dz * sy, k); A.vy = lerp(A.vy, vy, Math.min(1, dt * 10)); A.yr = menu ? 0 : lerp(A.yr, clamp(angDiff(A.yaw, y) * idt, -4, 4), k);
+  A.acc = lerp(A.acc, (A.vf - vf0) * idt, Math.min(1, dt * 4));
+  A.px = r.position.x; A.pz = r.position.z; A.py = r.position.y; A.yaw = y;
+  // in the air (dropping in, jumping, a hopper's hop): falling or rising fast. Landing hard dips the body
+  const air = Math.abs(A.vy) > 3.5 / Math.sqrt(s) && !menu;
+  if (A.air > 0.6 && !air && A.vy0 < -4) { A.land = Math.min(1, -A.vy0 / 14); A.ev |= 2; }
+  A.vy0 = A.vy; A.air = lerp(A.air, air ? 1 : 0, Math.min(1, dt * (air ? 6 : 12))); A.land = Math.max(0, A.land - dt * 2.6);
+  A.lean = 0;
+  if (M.drone) animDrone(M, A, dt, t);
+  else if (M.crawl) animCrawl(M, A, dt, t);
+  else if (M.rig && M.rig.kind === 'walk') animWalk(M, A, dt, t);
+  else if (M.rig && M.rig.kind === 'hover') animHover(M, A, dt, t);
+  else if (M.rig) animTread(M, A, dt, t);
+  if (!M.drone) animUpper(M, A, dt, t);
+  // idles: the visor flickers now and then, the vent breathes
+  if (M.gh) M.gh.scale.setScalar(1.4 * (0.92 + 0.08 * Math.sin(t * 3 + A.seed) - (Math.sin(t * 0.7 + A.seed * 3) > 0.985 ? 0.5 : 0)));
+  if (M.vh) M.vh.scale.setScalar(1.6 * (0.84 + 0.16 * Math.sin(t * 1.7 + A.seed)));
+  A.fl = Math.max(0, A.fl - dt * 3.2); A.st = Math.max(0, A.st - dt * 1.5); A.flex = Math.max(0, A.flex - dt);
+}
+// two joints, one plane: the hip rolls the leg toward the foot, then the thigh and shin pitch so the ankle lands on the target, the foot set to pitch fp
+function legIK(Lg, rev, tx, ty, tz, fp) {
+  const dx = tx - Lg.hx, dy = ty - Lg.hy, dz = tz, g = Math.atan2(dx, -dy), v = Math.hypot(dx, dy), b = Math.atan2(-dz, v);
+  const d = clamp(Math.hypot(v, dz), 0.4, (Lg.l1 + Lg.l2) * 0.999), l1 = Lg.l1, l2 = Lg.l2;
+  const a1 = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), a2 = Math.acos(clamp((l2 * l2 + d * d - l1 * l1) / (2 * l2 * d), -1, 1));
+  const t1 = rev ? b - a1 : b + a1, t2 = rev ? b + a2 : b - a2;
+  Lg.hip.rotation.set(t1 - Lg.a1r, 0, g); Lg.knee.rotation.x = (t2 - t1) - (Lg.a2r - Lg.a1r); Lg.ank.rotation.set(fp - (t2 - Lg.a2r), 0, -g);
+}
+function animWalk(M, A, dt, t) {
+  const K = LEGK[M.cfg.legs] || LEGK.strider, B = M.body, rev = M.rig.rev, sp = Math.hypot(A.vf, A.vs), ve = Math.hypot(sp, A.yr * 1.1);
+  A.amp = lerp(A.amp, A.air > 0.5 ? 0 : smooth01((ve - 0.25) / 1.2), Math.min(1, dt * 6));
+  const c = clamp(ve / K.S, K.c0, K.c1); if (A.amp > 0.02) A.ph += dt * Math.PI * c;
+  A.cr = lerp(A.cr, K.cr * (0.55 + 0.45 * A.amp) + A.land * 0.55 + A.dying * 0.9, Math.min(1, dt * 9));
+  const ph = A.ph, fr = (ph / Math.PI) % 1, am = A.amp, ak = A.air;
+  const bx = -K.sway * am * Math.sin(ph), by = -A.cr - K.bob * am * Math.cos(6.2832 * (fr - 0.1)) + Math.sin(t * 1.3 + A.seed) * 0.02 * (1 - am);
+  B.position.set(bx, by, 0); B.rotation.z = K.roll * am * Math.sin(ph) - A.vs * 0.012;
+  A.lean = clamp(-A.vf * 0.008, -0.07, 0.07) - A.acc * 0.006;
+  for (let i = 0; i < 2; i++) {
+    const Lg = M.rig.legs[i], sph = (ph / Math.PI + i) % 2;
+    // the stride is how far the foot moves under the body while it is down: the body's velocity plus the turn, over one step
+    let Sx = (A.vs + A.yr * Lg.az) / c, Sz = (-A.vf - A.yr * Lg.hx) / c; const Sl = Math.hypot(Sx, Sz), Sm = K.S * 1.25; if (Sl > Sm) { Sx *= Sm / Sl; Sz *= Sm / Sl; }
+    let o, lift = 0, fp;
+    if (sph < 1) { o = 0.5 - sph; fp = sph < 0.12 ? 0.22 * (1 - sph / 0.12) : -0.55 * smooth01((sph - 0.68) / 0.32); }
+    else { const w = sph - 1, e = smooth01(w); o = -0.5 + e; lift = K.lift * Math.pow(Math.sin(Math.PI * w), 0.8); fp = lerp(-0.55, 0.22, smooth01(w / 0.85)); }
+    fp *= am; lift *= am; const heel = fp < 0 ? 0.55 * Math.sin(-fp) : 0;
+    let tx = Lg.hx + Sx * o * am - bx, ty = Lg.ay + lift + heel - by, tz = Lg.az + Sz * o * am;
+    if (ak > 0.01) { tx = lerp(tx, Lg.hx * 1.08 - bx, ak); ty = lerp(ty, Lg.ay + 0.95 - by, ak); tz = lerp(tz, Lg.az - 0.4, ak); fp = lerp(fp, 0.35, ak); }
+    legIK(Lg, rev, tx, ty, tz, fp);
+    if (Lg.jet) { const j = 0.55 + 1.7 * ak + 0.6 * Math.max(0, Math.sin(ph * 2)) * am + Math.sin(t * 47 + i) * 0.12; Lg.jet.scale.set(1, j, 1); }
+    // a foot comes down: where, for the dust and the stomp
+    if (sph < A.s0[i] && am > 0.35) { A.ev |= 1; const sc = M.root.scale.x, lx = (Lg.hx + Sx * 0.5) * sc, lz = (Lg.az + Sz * 0.5) * sc, y = M.root.rotation.y; A.fpx = M.root.position.x + lx * Math.cos(y) + lz * Math.sin(y); A.fpz = M.root.position.z - lx * Math.sin(y) + lz * Math.cos(y); }
+    A.s0[i] = sph;
+  }
+}
+function animHover(M, A, dt, t) {
+  const B = M.body, P = M.rig.parts, sp = Math.hypot(A.vf, A.vs);
+  A.bk = lerp(A.bk, clamp(-A.vs * 0.035 - A.yr * 0.12, -0.3, 0.3), Math.min(1, dt * 4)); A.pt = lerp(A.pt, clamp(-A.vf * 0.012 - A.acc * 0.01, -0.14, 0.1), Math.min(1, dt * 4));
+  B.position.set(0, 0.25 + Math.sin(t * 2.6 + A.seed) * 0.1 - A.land * 0.5 - A.dying * 0.6, 0); B.rotation.x = A.pt; B.rotation.z = A.bk;
+  for (let i = 0; i < P.length; i++) { P[i].rotation.x = Math.sin(t * 2.1 + i * 1.7 + A.seed) * 0.035 - A.pt * 0.4; P[i].rotation.z = A.bk * 0.35 + Math.sin(t * 1.6 + i) * 0.02; }
+  A.amp = Math.min(1, sp / 6);
+}
+function animTread(M, A, dt, t) {
+  const B = M.body, P = M.rig.parts, sp = Math.hypot(A.vf, A.vs) + Math.abs(A.yr) * 1.5, m = Math.min(sp / 3, 1);
+  B.position.set(0, Math.sin(t * 30) * 0.02 * m + Math.sin(t * 7.3 + A.seed) * 0.015 * m - A.land * 0.3 - A.dying * 0.25, 0); B.rotation.z = clamp(-A.yr * 0.025, -0.04, 0.04) + Math.sin(t * 5.1) * 0.008 * m;
+  for (let i = 0; i < P.length; i++) P[i].rotation.x = Math.sin(t * 9 + i * 2.3) * 0.012 * m;
+  A.lean = clamp(A.acc * 0.012, -0.09, 0.09); A.amp = m;
+  // treads churn up dirt while they roll
+  A.td = (A.td || 0) + sp * dt; if (A.td > 2.2 && sp > 1) { A.td = 0; A.ev |= 4; }
+}
+function animDrone(M, A, dt, t) {
+  A.bk = lerp(A.bk, clamp(-A.vs * 0.045 - A.yr * 0.16, -0.55, 0.55), Math.min(1, dt * 5)); A.pt = lerp(A.pt, clamp(-A.vf * 0.03, -0.35, 0.2), Math.min(1, dt * 5));
+  M.body.position.y = Math.sin(t * 3.1 + A.seed) * 0.18 - A.dying * 1.5; M.body.rotation.z = A.bk + A.dying * t * 9 % 6.283; M.core.rotation.x = A.pt;
+}
+function animCrawl(M, A, dt, t) {
+  const B = M.body, sp = Math.hypot(A.vf, A.vs) + Math.abs(A.yr);
+  A.amp = lerp(A.amp, smooth01((sp - 0.2) / 1.2), Math.min(1, dt * 5)); if (A.amp > 0.03) A.ph += dt * (2.2 + sp * 0.6);
+  const ph = A.ph, pull = Math.max(0, Math.sin(ph)), am = A.amp;
+  B.position.set(0, -(M.hipY - 0.55) + Math.abs(Math.sin(ph)) * 0.12 * am, -0.25 * pull * am); B.rotation.z = Math.sin(ph) * 0.08 * am; B.rotation.x = 0.12 + 0.07 * pull * am;
+  if (Math.sin(ph) > 0 && A.s0[0] <= 0 && am > 0.3) { A.ev |= 8; A.fpx = M.root.position.x - Math.sin(M.root.rotation.y) * 2 * M.root.scale.x; A.fpz = M.root.position.z - Math.cos(M.root.rotation.y) * 2 * M.root.scale.x; }
+  A.s0[0] = Math.sin(ph);
+}
+// the torso twists to its target and leans with the gait, the arms pitch to aim, kick on each shot, swing the hammer, raise the shield, and flinch with hits
+function animUpper(M, A, dt, t) {
+  const C = M.core; if (!C) return; const am = A.amp, ph = A.ph, crawl = M.crawl ? am : 0;
+  A.ay = lerp(A.ay, clamp(A.aimY, -0.7, 0.7), Math.min(1, dt * 5)); A.ap = lerp(A.ap, clamp(A.aimP, -0.6, 0.6), Math.min(1, dt * 7));
+  const f2 = A.fl * A.fl * 0.7, sg = Math.sin((1 - A.st) * 20) * A.st * 0.16 * A.ss, fx = A.flex > 0 ? Math.sin((1 - A.flex / 1.4) * Math.PI) : 0;
+  C.rotation.set(A.lean + f2 * 0.28 * A.fz + A.dying * 0.3 - fx * 0.12, A.ay + 0.05 * Math.sin(ph) * am + (A.flex > 0 ? Math.sin((1 - A.flex / 1.4) * 9.4) * 0.3 * fx : 0), -M.body.rotation.z * 0.5 - f2 * 0.28 * A.fx + sg);
+  for (const side of ['la', 'ra']) {
+    const Ar = M.arms[side]; if (!Ar || !Ar.userData.bp) continue; const bp = Ar.userData.bp, sx = side === 'la' ? -1 : 1, id = M.cfg[side], K = RECOIL[id] || RECOIL.autocannon;
+    const kk = A.k[side], kp = kk * kk, rz = A.raise[side];
+    A.k[side] = Math.max(0, kk - dt * K.d); A.pump[side] = Math.max(0, A.pump[side] - dt * 2.4); A.sw[side] = Math.max(0, A.sw[side] - dt / 0.62);
+    let rx = A.ap + K.climb * kp + Math.sin(t * 0.9 + A.seed + sx) * 0.018 + Math.sin(ph + (sx > 0 ? Math.PI : 0)) * 0.05 * am * (1 - crawl), pz = bp.z + K.back * kp, py = bp.y + 0.2 * rz, px = bp.x * (1 - 0.45 * rz);
+    if (A.sw[side] > 0) { const u = 1 - A.sw[side]; rx += u < 0.35 ? 1.15 * smooth01(u / 0.35) : u < 0.55 ? lerp(1.15, -1.05, smooth01((u - 0.35) / 0.2)) : -1.05 * (1 - smooth01((u - 0.55) / 0.45)); pz += u < 0.35 ? 0.3 * smooth01(u / 0.35) : u < 0.6 ? -0.5 : -0.5 * (1 - smooth01((u - 0.6) / 0.4)); }
+    if (A.pump[side] > 0) { const u = 1 - A.pump[side]; if (u > 0.3) py -= Math.sin((u - 0.3) / 0.7 * Math.PI) * 0.14; }
+    if (crawl) rx -= crawl * (0.55 + 0.45 * Math.sin(ph + (sx > 0 ? Math.PI : 0)));
+    rx -= rz * A.ap; if (fx) rx += fx * (sx > 0 ? 0.9 : 0.5);
+    Ar.position.set(px, py - A.dying * 0.4, pz - 0.8 * rz); Ar.rotation.set(rx, rz * sx * 0.1, K.ch ? (Math.random() - 0.5) * K.ch * kk : 0);
+    // a rail glows down its barrel as it charges and after the shot
+    const g = Math.max(A.gl[side], id === 'rail' && A.chg > 0 ? 0.25 + 0.75 * A.chg + Math.sin(t * 40) * 0.1 : 0); A.gl[side] = Math.max(0, A.gl[side] - dt * 1.3);
+    let gs = Ar.userData.gsp; if (g > 0.02 && !gs && K.gl) { gs = Ar.userData.gsp = halo(PARTS.arm[id] ? PARTS.arm[id].col : 0x9ff0ff, 1, 0.9); gs.raycast = () => { }; gs.position.set(0, -0.1, id === 'jcannon' ? -4.5 : -3.1); Ar.add(gs); }
+    if (gs) { gs.visible = g > 0.02; gs.scale.setScalar(0.4 + 2.6 * g); }
+  }
+}
+// the garage pedestal: a short flex when a part changes
+function mechFlex(M) { if (M.an) M.an.flex = 1.4; }
 function casterCut() { return QCUR === 'high' ? 0.5 : 0.85; }
 function bigCaster(m, s) {
   if (m.material && m.material.isMeshBasicMaterial) return false; const g = m.geometry; if (!g) return false; if (!g.boundingSphere) g.computeBoundingSphere();
   const k = Math.max(m.scale.x, m.scale.y, m.scale.z) * s; m.userData.csr = g.boundingSphere.radius * k; return m.userData.csr > casterCut();
 }
-function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); }
+function disposeMech(M) { M.root.parent && M.root.parent.remove(M.root); M.root.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); if (M.skel) { M.skel.dispose(); SKELS.delete(M.skel); } }
 
+// first-person arms: the barrels glow dull red to orange as the heat rises (uHeat 0..1, set by fpFx), most toward the muzzle (down -z), least on rough plating
+function heatMat() {
+  if (MAT.vheat) return MAT.vheat; const b = vMat(true), m = b.clone(), u = { value: 0 }; m.userData.u = u;
+  m.onBeforeCompile = sh => { b.onBeforeCompile(sh); sh.uniforms.uHeat = u; sh.fragmentShader = 'uniform float uHeat;\n' + sh.fragmentShader.replace('totalEmissiveRadiance = vEm;', 'totalEmissiveRadiance = vEm + uHeat * uHeat * vec3(2.4, 0.6, 0.12) * (1.0 - smoothstep(-2.6, -0.5, vPP.z)) * (1.0 - 0.6 * smoothstep(0.45, 0.65, vRM.x));'); };
+  return MAT.vheat = m;
+}
 // first-person arm on the camera rig
 function fpArm(id, side, paint) {
   const g = new THREE.Group(); if (!id) return g;
   const w = weaponModel(id, 0x3e4146), sup = PARTS.arm[id] && PARTS.arm[id].sup; g.add(w); w.add(box(0.12, 0.72, 0.5, mat(paint), side === 'la' ? 0.36 : -0.36, 0, 0.2)); g.userData.plate = w.userData.plate; g.userData.mz = w.userData.mz;
   g.scale.setScalar(sup ? 0.68 : 0.8); g.position.set(side === 'la' ? (sup ? -2.0 : -1.8) : (sup ? 2.0 : 1.8), sup ? -1.5 : -1.38, -3.3); g.rotation.set(0.1, side === 'la' ? -0.1 : 0.1, 0);
   const pl = w.userData.plate, keep = pl ? new Set([pl]) : null; bake(w, keep); if (pl) bake(pl);
+  w.traverse(m => { if (m.material === MAT.vpbr) m.material = heatMat(); });
   g.traverse(m => { if (m.isMesh) { m.castShadow = false; m.renderOrder = 2; } });
   return g;
 }

@@ -129,6 +129,7 @@ function updateMe(dt) {
     if (a.userData.plate) a.userData.plate.rotation.y = sg * 1.15 * (1 - up);
     a.userData.swing = Math.max(0, (a.userData.swing || 0) - dt * 3.2); const sw = a.userData.swing, swA = sw > 0.6 ? (1 - sw) / 0.4 * 1.1 : sw * -1.6; a.rotation.x = 0.1 + a.userData.kick * 0.25 + (me.held ? 0.6 : 0) + (sw > 0 ? swA : 0); a.rotation.z = G.swX * 0.5;
   }
+  fpFx(dt); // hot barrels, venting steam, the rail's ready glow, rocket reload flicker, the hammer's arc (fx.js)
   // camera: look is never smoothed; the body adds a small bob, a lean into strafes and the landing dip
   const sh = CFG.shake === 0 ? 0 : FX.shake; FX.shake = Math.max(0, FX.shake - dt * 2.2);
   const fov = clamp(CFG.fov || 78, 60, 100); if (R.cam.fov !== fov) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); }
@@ -144,7 +145,7 @@ function updateMe(dt) {
   if (me.heat > C.heatCap * 0.85 && me.alarmT <= 0 && !me.down) { sfx('alarm', 0.6); me.alarmT = 1.8; } // low armor has its own beep and heartbeat (mixTick in audio.js)
   // send state
   G.sendT -= dt;
-  if (G.sendT <= 0) { G.sendT = 0.05; toHost({ t: 'st', s: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +me.yaw.toFixed(3), +me.pitch.toFixed(3), me.dead ? 2 : me.down ? 1 : 0, me.held || 0, me.od > 0 ? 1 : 0, (me.hp.la > 0 ? 1 : 0) | (me.hp.ra > 0 ? 2 : 0) | (me.hp.legs > 0 ? 4 : 0) | (me.shieldUp === 'la' ? 8 : me.shieldUp === 'ra' ? 16 : 0), +hs.toFixed(1), +(me.hp.core / me.max.core).toFixed(2)] }); }
+  if (G.sendT <= 0) { G.sendT = 0.05; toHost({ t: 'st', s: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +me.yaw.toFixed(3), +me.pitch.toFixed(3), me.dead ? 2 : me.down ? 1 : 0, me.held || 0, me.od > 0 ? 1 : 0, (me.hp.la > 0 ? 1 : 0) | (me.hp.ra > 0 ? 2 : 0) | (me.hp.legs > 0 ? 4 : 0) | (me.shieldUp === 'la' ? 8 : me.shieldUp === 'ra' ? 16 : 0) | (G.fireT && G.t - (G.fireT.la ?? -9) < 0.12 ? 32 : 0) | (G.fireT && G.t - (G.fireT.ra ?? -9) < 0.12 ? 64 : 0), +hs.toFixed(1), +(me.hp.core / me.max.core).toFixed(2)] }); }
   fcTail(dt);
 }
 
@@ -174,7 +175,7 @@ function muzzle(side) { const a = G.fpArms[side]; const v = new THREE.Vector3(0,
 
 function fireArm(side) {
   const me = G.me, id = me[side], P = PARTS.arm[id];
-  me.cd[side] = P.rate / (me.od > 0 ? 1.6 : 1);
+  me.cd[side] = P.rate / (me.od > 0 ? 1.6 : 1); (G.fireT || (G.fireT = {}))[side] = G.t; // the crew sees this arm fire (state flag bits 32, 64)
   if (me.od <= 0) me.heat += P.heat * (me.cls === 'assault' ? 0.85 : 1);
   if (P.sup) return fireSup(side, P, id);
   const arm = G.fpArms[side]; if (arm) arm.userData.kick = P.kind === 'flame' ? 0.15 : 1;
@@ -205,8 +206,8 @@ function fireArm(side) {
         if (P.pierce && hi.zone !== 'shield' && ++pierced < 3) continue;
         end = r.point; break;
       }
-      if (hi.p !== undefined) { const k = 'p' + hi.p; hits[k] = (hits[k] || 0) + P.dmg; any = true; sparks(r.point.x, r.point.y, r.point.z, 4, 6); end = r.point; if (wid !== undefined) wkShotMark(r, id === 'rail'); break; }
-      end = r.point; sparks(r.point.x, r.point.y, r.point.z, 3, 5, [0.9, 0.8, 0.6]); dust(r.point.x, r.point.z, 1, 0.3); wkShotMark(r, id === 'rail'); break;
+      if (hi.p !== undefined) { const k = 'p' + hi.p; hits[k] = (hits[k] || 0) + P.dmg; any = true; impact(r.point.x, r.point.y, r.point.z, surfKind(r), id === 'rail'); end = r.point; if (wid !== undefined) wkShotMark(r, id === 'rail'); break; }
+      end = r.point; const sk = surfKind(r); impact(r.point.x, r.point.y, r.point.z, sk, id === 'rail'); if (id === 'rail' && sk === 'dirt') scorch(r.point.x, r.point.y, r.point.z, 0.9); wkShotMark(r, id === 'rail'); break; // sparks, dirt, glass or grit by what it hit (fx.js)
     }
     // aim assist for keyboard and laptop players: a near miss on an enemy counts as a body hit
     if (!hitE) {
@@ -370,13 +371,13 @@ function onClient(m) {
     case 'chat': case 'mk': commsMsg(m); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
-    case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k === 'pmortar' || m.k === 'emortar') { if (!me || m.k === 'emortar' || Math.hypot(m.x - me.x, m.z - me.z) > 6) { sfxAt('mortar', m.x, m.z, 1); smoke(m.x, m.y, m.z, 6, 2, 0.3, 1.5); flash(m.x, m.y, m.z, 4, 0.15, PARTS.arm.mortar.col); } } else if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
-    case 'px': { const v = G.jv.get(m.id); if (v) { R.scene.remove(v.m); G.jv.delete(m.id); } if (m.b) explosion(m.x, m.y, m.z, m.b); else sparks(m.x, m.y, m.z, 6, 6); break; }
+    case 'pj': if (G.mode === 'game') { if (ESPEED[m.k]) foeShot(m); const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k === 'pmortar' || m.k === 'emortar') { if (!me || m.k === 'emortar' || Math.hypot(m.x - me.x, m.z - me.z) > 6) { sfxAt('mortar', m.x, m.z, 1); smoke(m.x, m.y, m.z, 6, 2, 0.3, 1.5); flash(m.x, m.y, m.z, 4, 0.15, PARTS.arm.mortar.col); } } else if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;
+    case 'px': { const v = G.jv.get(m.id); if (v) { R.scene.remove(v.m); G.jv.delete(m.id); } if (m.b) explosion(m.x, m.y, m.z, m.b); else impact(m.x, m.y, m.z, m.y - groundAt(m.x, m.z, m.y + 0.5) < 0.6 ? 'dirt' : 'metal'); break; }
     case 'tr': if (m.from !== NET.myId) { const a = m.a; if (m.k === 'j') supTrace(a, false); else if (m.k === 'f') { for (let i = 0; i < 14; i++) { const f = rnd(0.25, 1), L = Math.hypot(a[3] - a[0], a[4] - a[1], a[5] - a[2]) || 1, sp = rnd(13, 20); emit(i % 3 ? 0 : 1, a[0], a[1], a[2], (a[3] - a[0]) / L * sp + rnd(-2.5, 2.5), (a[4] - a[1]) / L * sp + rnd(-1, 2), (a[5] - a[2]) / L * sp + rnd(-2.5, 2.5), 1, rnd(0.35, 0.65), 0.1, rnd(0.4, 0.7) * f + 0.2, -2); } if (Math.random() < 0.6) sfxAt('flamer', a[0], a[2], 0.45); } else { tracer(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], 0.07); sfxAt('autocannon', a[0], a[2], 0.3); } } break;
     case 'boom': explosion(m.x, m.y, m.z, m.s); wallScorch(m.x, m.y, m.z, m.s); break;
     case 'dust': dust(m.x, m.z, m.n || 12, m.s || 3); if (m.shake && me) FX.shake = Math.max(FX.shake, m.shake / (1 + Math.hypot(m.x - me.x, m.z - me.z) / 25)); if (m.snd) sfxAt('step', m.x, m.z, 1.2); break;
     case 'limb': { const E = G.ev.get(m.id); if (E) dropLimb(E, m.side); break; }
-    case 'edie': { const E = G.ev.get(m.id); if (E && m.by === NET.myId) killConfirm(E.type === 'boss' ? 'JUGGERNAUT' : (ENEMIES[E.type] || {}).name); if (E) { explosion(E.x, E.y + 2 * E.s, E.z, E.s * 1.1); for (const c of E.M.core.children.slice(0, 4)) { debris(E.x, E.y + 3 * E.s, E.z, 0x333333, E.s); } disposeMech(E.M); G.ev.delete(m.id); } break; }
+    case 'edie': { const E = G.ev.get(m.id); if (E && m.by === NET.myId) killConfirm(E.type === 'boss' ? 'JUGGERNAUT' : (ENEMIES[E.type] || {}).name); if (E) { mechDeath(E); G.ev.delete(m.id); } break; } // it topples, burns a beat and blows (fx.js)
     case 'kill': feed(m.txt); break;
     case 'kc': if (m.to === NET.myId) killConfirm(String(m.n || '').slice(0, 14), 1); break;
     case 'png': toHost({ t: 'pong', c: m.c }); break;
@@ -458,8 +459,8 @@ function respawnVs() {
 }
 function dropLimb(E, side) {
   const A = E.M.arms[side]; if (!A || !A.visible) return; const p = new THREE.Vector3(); A.getWorldPosition(p);
-  A.visible = false; const c = A.clone(); c.visible = true; c.scale.setScalar(E.s);
-  debris(p.x, p.y, p.z, 0, 1, rnd(-6, 6), 8, rnd(-6, 6), c); sparks(p.x, p.y, p.z, 25, 10); sfxAt('smash', p.x, p.z, 1);
+  A.visible = false; const c = A.clone(); c.visible = true; c.scale.setScalar(E.s); c.rotation.set(A.rotation.x, E.yaw, 0); const sx = side === 'la' ? -1 : 1, cy = Math.cos(E.yaw), sy = Math.sin(E.yaw);
+  debris(p.x, p.y, p.z, 0, 1, cy * sx * rnd(5, 8) + rnd(-2, 2), rnd(7, 10), -sy * sx * rnd(5, 8) + rnd(-2, 2), c); limbFx(E, side, p, c); sfxAt('smash', p.x, p.z, 1); // it spins off trailing smoke, the mech staggers (fx.js)
 }
 
 // ---------- applying the host's snapshot ----------
@@ -468,7 +469,7 @@ function addPropView(p) {
   const m = propModel(type, id * 7 + 3); m.position.set(x, y, z); m.rotation.y = ry; m.userData.pid = id; R.scene.add(m);
   const P = { id, type, x, y, z, m, held: 0, tx: x, ty: y, tz: z, rx: 0, ry, rz: 0 };
   if (type === 'pillar' && !NET.host) P.col = addCol(x, z, 2.6, 2.6, 0, 9, { pid: id });
-  G.pv.set(id, P);
+  G.pv.set(id, P); corpseWreck(P);
 }
 function applySnap(m) {
   // enemies
@@ -532,8 +533,7 @@ function viewsUpdate(dt) {
     E.x = lerp(E.x, E.tx, k); E.y = lerp(E.y, E.ty, k); E.z = lerp(E.z, E.tz, k); E.yaw += angDiff(E.yaw, E.tyaw) * k;
     E.M.root.position.set(E.x, E.y, E.z); E.M.root.rotation.y = E.yaw;
     const sp = Math.hypot(E.x - ox, E.z - oz) / Math.max(dt, 1e-3);
-    animMech(E.M, dt, sp / E.s, G.t);
-    if (E.M.cfg.legs !== 'tread' && !E.M.drone && sp > 2) { E.st = (E.st || 0) + sp * dt; if (E.st > 3.5 * E.s) { E.st = 0; if (E.s > 2) { sfxAt('step', E.x, E.z, 1.5); FX.shake = Math.max(FX.shake, 0.4 / (1 + Math.hypot(E.x - G.me.x, E.z - G.me.z) / 20)); dust(E.x, E.z, 6, 2); } else if (Math.random() < 0.5) dust(E.x, E.z, 1, 0.6); } }
+    foeAim(E); animMech(E.M, dt, sp / E.s, G.t); mechSteps(E, E.M, E.s); dropFx(E, dt); // walk, aim and hit reactions (mech.js); footfalls and drop-in burn (fx.js)
     E.M.vent.material = E.hpf < 0.35 && (G.t * 6 | 0) % 2 ? glow(0xffee88) : glow(0xff7a1a);
     dmgFx(E, dt, E.hpf, E.flags, E.s, E.M); // smoke, sparks, fire and hot stumps by damage (fx.js)
     if (E.el || E.M.drone || E.M.tube) foeView(E, dt);
@@ -552,21 +552,23 @@ function viewsUpdate(dt) {
       }
     }
     P.x = lerp(P.x, P.tx, k); P.y = lerp(P.y, P.ty, k); P.z = lerp(P.z, P.tz, k);
-    P.m.position.set(P.x, P.y, P.z); P.m.rotation.set(P.rx, P.ry, P.rz);
+    P.m.position.set(P.x, P.y, P.z); P.m.rotation.set(P.rx, P.ry, P.rz); if (P.settle) wreckSettle(P, dt);
   }
   for (const v of G.rv.values()) {
     v.x = lerp(v.x, v.tx, k); v.y = lerp(v.y, v.ty, k); v.z = lerp(v.z, v.tz, k); v.yaw += angDiff(v.yaw, v.tyaw) * k;
     v.M.root.position.set(v.x, v.y, v.z); v.M.root.rotation.set(v.down ? 0.5 : 0, v.yaw, 0); v.M.root.scale.setScalar(G.titanMode && G.titan === v.id ? TITAN_S : 1);
     if (!(v.fl & 4) && !v.M.crawl && !v.down) dropLegsM(v.M); else if ((v.fl & 4) && v.M.crawl) updateRemoteInfo(v.info);
     if (v.M.arms.la) v.M.arms.la.visible = !!(v.fl & 1); if (v.M.arms.ra) v.M.arms.ra.visible = !!(v.fl & 2);
-    for (const s of ['la', 'ra']) { const A = v.M.arms[s]; if (!A) continue; const U = A.userData; if (!U.bp) U.bp = A.position.clone(); U.r = lerp(U.r || 0, v.fl & (s === 'la' ? 8 : 16) ? 1 : 0, Math.min(1, dt * 10)); if (U.r > 0.001 || U.r0) { A.position.set(U.bp.x * (1 - 0.45 * U.r), U.bp.y + 0.2 * U.r, U.bp.z - 0.8 * U.r); U.r0 = U.r > 0.001; } }
-    animMech(v.M, dt, v.down ? 0 : (v.spd || 0), G.t);
+    // a raised shield and each shot (flag bits 32 and 64: that arm fired in the last moment) go to the arm animation; the arms pitch with the pilot's look
+    const VA = v.M.an; if (VA) { VA.aimP = v.down ? -0.4 : v.pitch || 0; if (v.php !== undefined && v.hpf < v.php - 0.005) mechHit(v.M, Math.min(1, (v.php - v.hpf) * 6 + 0.2), Math.sin(v.yaw), Math.cos(v.yaw)); v.php = v.hpf; }
+    for (const s of ['la', 'ra']) { const A = v.M.arms[s]; if (!A || !VA) continue; const U = A.userData, P = PARTS.arm[v.M.cfg[s]]; U.r = lerp(U.r || 0, v.fl & (s === 'la' ? 8 : 16) ? 1 : 0, Math.min(1, dt * 10)); VA.raise[s] = U.r; if (v.fl & (s === 'la' ? 32 : 64) && P && G.t - (U.ft || 0) > Math.max(0.09, P.rate * 0.9)) { U.ft = G.t; mechFire(v.M, s); } }
+    animMech(v.M, dt, v.down ? 0 : (v.spd || 0), G.t); mechSteps(v, v.M, v.M.root.scale.x);
     dmgFx(v, dt, v.down ? 0.15 : v.hpf, v.fl, v.M.root.scale.x, v.M);
     if (v.down && Math.random() < 0.2) { smoke(v.x, v.y + 2, v.z, 1, 0.5, 0.15, 1.5); if (Math.random() < 0.2) sparks(v.x, v.y + 2.5, v.z, 3, 4); }
   }
   for (const [id, J] of G.jv) {
     J.vy -= J.g * dt; J.m.position.x += J.vx * dt; J.m.position.y += J.vy * dt; J.m.position.z += J.vz * dt;
-    if (J.k === 'rockets' || J.k === 'prock' || J.k === 'pmortar') { if (Math.random() < 0.7) smoke(J.m.position.x, J.m.position.y, J.m.position.z, 1, 0.2, 0.35, 0.8); emit(0, J.m.position.x, J.m.position.y, J.m.position.z, 0, 0, 0, 1, 0.6, 0.2, 0.15, 0); }
+    if (J.k === 'rockets' || J.k === 'prock' || J.k === 'pmortar') { const q = J.m.position; emit(2, q.x, q.y, q.z, -J.vx * 0.06, -J.vy * 0.06, -J.vz * 0.06, 1, 0.55, 0.15, 0.13, 0, 0.9, 0.25); if (Math.random() < 0.75) emit(1, q.x, q.y, q.z, rnd(-0.3, 0.3), rnd(0.2, 0.6), rnd(-0.3, 0.3), 0.4, 0.38, 0.36, rnd(0.9, 1.5), -0.3, 0.22, 1.2); emit(0, q.x, q.y, q.z, 0, 0, 0, 1, 0.6, 0.2, 0.15, 0); } // a hot exhaust and a smoke trail that spreads
     if ((J.life = (J.life || 0) + dt) > 6) { R.scene.remove(J.m); G.jv.delete(id); }
   }
   for (const K of G.kv.values()) { K.m.userData.inner.rotation.y += dt * 1.5; K.m.userData.inner.position.y = 1.4 + Math.sin(G.t * 2 + K.id) * 0.25; }
@@ -574,6 +576,19 @@ function viewsUpdate(dt) {
   worldUpdate(dt);
 }
 // ---------- elites, drones and mortar walkers: what the crew sees and hears ----------
+// an enemy's torso turns to its nearest pilot and its arms pitch to them; a lancer's rail glows as it charges; a drop in its core share is a hit to flinch from
+function foeAim(E) {
+  const A = E.M.an; if (!A) return; const T = nearestPlayerView(E);
+  if (T) { const dx = T.x - E.x, dz = T.z - E.z, d = Math.hypot(dx, dz); A.aimP = d < 100 ? Math.atan2(T.y + 2.6 - E.y - (E.M.crawl ? 1.6 : 3.3) * E.s, d) : 0; A.aimY = d < 100 ? angDiff(E.yaw, Math.atan2(-dx, -dz)) : 0; }
+  A.chg = E.charge > 0 ? clamp(1 - E.charge / 1.1, 0, 1) : 0;
+  if (E.php !== undefined && E.hpf < E.php - 0.004) mechHit(E.M, Math.min(1, (E.php - E.hpf) * 6 + 0.25), T ? E.x - T.x : 0, T ? E.z - T.z : 1);
+  E.php = E.hpf;
+}
+// the host sends where each enemy shell starts: the enemy it came from kicks that arm
+function foeShot(m) {
+  let best = null, bd = 4; for (const E of G.ev.values()) { const d = Math.hypot(m.x - E.x, m.z - E.z) / E.s; if (d < bd) { bd = d; best = E; } }
+  if (best) mechFire(best.M, (m.x - best.x) * Math.cos(best.yaw) - (m.z - best.z) * Math.sin(best.yaw) < 0 ? 'la' : 'ra');
+}
 function foeAdd(id, type, x, y, z, yaw, sc, el) {
   const M = enemyModel(type, sc, el); M.root.userData.eid = id; M.root.position.set(x, y, z); R.scene.add(M.root);
   const E = { id, type, M, x, y, z, yaw, s: sc, tx: x, ty: y, tz: z, tyaw: yaw, flags: 7, hpf: 1, charge: 0, el }; G.ev.set(id, E);
