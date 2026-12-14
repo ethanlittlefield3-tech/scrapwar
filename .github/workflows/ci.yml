@@ -1,0 +1,47 @@
+# Tests every push and pull request; publishes to GitHub Pages only when a push to main passes.
+# The test is tests/smoke.mjs: a host and 2 friends on a local broker, join, start, move, first wave, solo.
+# Needs Settings > Pages > Build and deployment > Source: "GitHub Actions" (not "Deploy from a branch"),
+# otherwise Pages keeps publishing every push to main whether or not the tests pass.
+name: Test and deploy
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      # Playwright is not a dependency (local machines use their own); CI installs a pinned copy.
+      - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - name: Build index.html from src
+        run: bash tools/build.sh
+      - name: Smoke test
+        run: node tests/smoke.mjs
+        env: { TEST_SLOW: 2 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: test-screenshots, path: tests/out, if-no-files-found: ignore, retention-days: 7 }
+      # publish exactly the file that was tested
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: mkdir -p _site && cp index.html .nojekyll _site/
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    concurrency: { group: pages, cancel-in-progress: false }
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
