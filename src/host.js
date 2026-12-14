@@ -2,7 +2,7 @@
 function hostMsg(from, m) {
   switch (m.t) {
     case 'hello': case 'info': {
-      const p = Object.assign({}, m.p, { id: from }, lookOf(m.p)); // the look is only ever what lookOf lets through
+      const p = Object.assign({}, m.p, { id: from }, lookOf(m.p), partsOf(m.p, G.mode === 'game')); // the look is only ever what lookOf lets through
       const ex = H.pl.get(from);
       if (!ex && G.mode === 'game') { toOne(from, { t: 'full', msg: 'That room is mid-match. Try again when it ends.' }); return; }
       if (!ex && H.pl.size >= 6) { toOne(from, { t: 'full', msg: 'That room is full: 6 pilots max.' }); return; }
@@ -55,6 +55,7 @@ function hostMsg(from, m) {
     case 'jpad': toAll(Object.assign({}, m, { from }), from); if (from !== NET.myId) onClient(Object.assign({}, m, { from })); break;
     case 'dead': { const p = H.pl.get(from); if (p) { p.down = 2; feed2(`<b>${esc(p.name)}</b> is scrapped for good`); dropSup(p, m.sup); } break; }
     case 'rev': { const p = H.pl.get(m.id); if (p && p.down === 1) { stat(from).revives++; p.down = 0; emitAll({ t: 'rev', to: m.id }); const r = H.pl.get(from); feed2(`<b>${esc(r ? r.name : '?')}</b> rebooted <b>${esc(p.name)}</b>`); } break; }
+    default: lobbyMsg(from, m); break; // ready-up, chat and map pings (ui.js)
     case 'down': { const p = H.pl.get(from); if (p && p.down === 2) break; if (p && G.vs) { vsKill(p, m.sup); p.down = 1; setTimeout(() => { p.down = 0; }, 3800); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } break; } if (p) { p.down = 1; stat(from).downs++; feed2(`<b>${esc(p.name)}</b> is down. Reboot them!`); for (const P of H.pr.values()) if (P.held === from) { P.held = 0; P.rest = false; } } break; }
   }
 }
@@ -90,7 +91,7 @@ function dropSup(p, sup) {
 function feed2(txt) { emitAll({ t: 'kill', txt }); }
 function emitAll(m) { toAll(m); onClient(m); }
 function stat(id) { return H.stats[id] || (H.stats[id] = { kills: 0, dmg: 0, downs: 0, swaps: 0, throws: 0, pkills: 0, revives: 0 }); }
-function lobbyBroadcast() { const players = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookOf(p))); emitAll({ t: 'lobby', players, mode: H.mode || 'coop' }); }
+function lobbyBroadcast() { const players = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core, rdy: p.rdy ? 1 : 0 }, lookOf(p))); emitAll(Object.assign({ t: 'lobby', players, mode: H.mode || 'coop' }, lobbyExtra())); }
 
 // ----- props -----
 function hostSpawnProps(seed) {
@@ -142,7 +143,7 @@ function explodeAt(x, y, z, rad, dmg, by, size = 1, wn = 'Explosion') {
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
   for (const p of H.pl.values()) { if (p.down) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = wn; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.35 : 0.7), 'core', x, z); } }
 }
-function hurtPlayer(p, a, zone, sx, sz, kb) { if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (kb) m.kb = [+kb[0].toFixed(1), +kb[1].toFixed(1)]; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
+function hurtPlayer(p, a, zone, sx, sz, kb) { if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (!G.vs) a *= DIFF; if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (kb) m.kb = [+kb[0].toFixed(1), +kb[1].toFixed(1)]; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
 function propsStep(dt) {
   const chk = (H.supT = (H.supT || 0) - dt) <= 0; if (chk) H.supT = 0.2;
   for (const P of H.pr.values()) {
@@ -798,7 +799,7 @@ function wavesStep(dt) {
   }
   if (G.wstate === 'pre' || G.wstate === 'break' || G.wstate === 'clear') {
     G.wtimer -= dt; if (G.wstate !== 'fight') G.wev = null;
-    if (G.wtimer <= 0) { G.wave++; G.wstate = 'fight'; if (G.wave === 1) { H.evGap = 0; H.evLast = null; } H.vb = []; G.wev = waveEvent(G.wave); H.q = waveList(G.wave, H.np, G.wev); H.spawnT = 0.5; const m = { t: 'wave', n: G.wave, st: 'fight' }; if (G.wev) m.ev = G.wev; emitAll(m); }
+    if (G.wtimer <= 0) { G.wave++; G.wstate = 'fight'; if (G.wave === 1) { H.evGap = 0; H.evLast = null; } H.vb = []; G.wev = waveEvent(G.wave); H.q = diffList(waveList(G.wave, H.np, G.wev)); H.spawnT = 0.5; const m = { t: 'wave', n: G.wave, st: 'fight' }; if (G.wev) m.ev = G.wev; emitAll(m); }
   } else if (G.wstate === 'fight') {
     H.spawnT -= dt;
     const cap = WAVE.cap0 + H.np * WAVE.capP + (G.wave > 6 ? WAVE.capLate : 0);

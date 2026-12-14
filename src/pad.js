@@ -33,7 +33,7 @@ const PADKB = {};
 function padHints() {
   const swap = (id, pad) => { const e = $(id); if (!e) return; if (PADKB[id] === undefined) PADKB[id] = e.innerHTML; e.innerHTML = PAD.act ? pad : PADKB[id]; };
   const g = padGlyph;
-  swap('help', `${g('LS')} move · ${g('RS')} aim · ${g('LT')} ${g('RT')} fire arms · ${g('A')} jump<br>${g('X')} grab/throw/bolt-on (hold) · ${g('RB')} or ${g('L3')} boost · ${g('Y')} overdrive<br>${g('B')} bash · ${g('LB')} vent · ${g('▼')} drop · ${g('R3')} horn · ${g('View')} crew · ${g('Menu')} pause`);
+  swap('help', `${g('LS')} move · ${g('RS')} aim · ${g('LT')} ${g('RT')} fire arms · ${g('A')} jump<br>${g('X')} grab/throw/bolt-on (hold) · ${g('RB')} or ${g('L3')} boost · ${g('Y')} overdrive<br>${g('B')} bash · ${g('LB')} vent · ${g('▼')} drop · ${g('▶')} ping (hold: quick chat) · ${g('R3')} horn · ${g('View')} crew · ${g('Menu')} pause`);
   const ob = document.querySelector('#sC .lbl b'); if (ob) ob.innerHTML = PAD.act ? g('Y') : 'Q';
   swap('pmsg', `The match keeps running for your crew. ${g('A')} picks, ${g('◀')} ${g('▶')} change a slider, ${g('B')} or ${g('Menu')} goes back to the cockpit.`);
 }
@@ -88,7 +88,10 @@ function padGame(gp, b, dn, dt) {
   if (me.dead && !G.vs) { if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
   else { if (tl !== PAD.trig.l) G.mouse.l = tl; if (tr !== PAD.trig.r) G.mouse.r = tr; }
   PAD.trig.l = tl; PAD.trig.r = tr;
-  padKey('Space', b(PB.A)); padKey('KeyV', b(PB.B)); padKey('KeyE', b(PB.X)); padKey('KeyQ', b(PB.Y)); padKey('KeyR', b(PB.LB)); padKey('KeyH', b(PB.R3)); padKey('Tab', b(PB.VIEW)); padKey('KeyG', b(PB.LEFT));
+  // the quick-chat wheel (hold the d-pad right) takes the face buttons while it is open
+  if (COM.wheel) { [PB.A, PB.B, PB.X, PB.Y].forEach((k, i) => { if (dn(k)) quickLine(i); }); padKey('Space', false); padKey('KeyV', false); padKey('KeyE', false); padKey('KeyQ', false); }
+  else { padKey('Space', b(PB.A)); padKey('KeyV', b(PB.B)); padKey('KeyE', b(PB.X)); padKey('KeyQ', b(PB.Y)); }
+  padKey('KeyZ', b(PB.RIGHT)); padKey('KeyR', b(PB.LB)); padKey('KeyH', b(PB.R3)); padKey('Tab', b(PB.VIEW)); padKey('KeyG', b(PB.LEFT));
   // boost: hold RB, or click L3 to sprint until the stick comes back to the middle
   if (dn(PB.L3)) PAD.latch = !PAD.latch; if (PAD.latch && Math.hypot(lx, ly) < 0.25) PAD.latch = false;
   padKey('ShiftLeft', b(PB.RB) || PAD.latch);
@@ -128,7 +131,7 @@ function padScroll(el) {
   else try { padRing(el).scrollIntoView({ block: 'nearest' }); } catch (e) { }
 }
 function padDefault(root) {
-  const pref = { garage: 'bSolo', lobby: NET.host ? 'bStart' : 'bLeave', pause: 'bResume', over: 'bAgain' }[root.id], e = pref && $(pref);
+  const pref = { garage: 'bSolo', lobby: 'bReady', pause: 'bResume', over: 'bAgain' }[root.id], e = pref && $(pref);
   return e && padVisible(e) ? e : padFocusables(root)[0] || null;
 }
 // spatial move: the nearest control that way, weighing distance across the move more than along it

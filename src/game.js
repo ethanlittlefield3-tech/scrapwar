@@ -10,16 +10,20 @@ const G = {
   sendT: 0, heldMiss: 0, hint: null, hold: null, banner: 0, feedN: 0, crack: -1, hurtT: 0, lastHurt: 0, dash: 0, fpArms: {},
 };
 const H = { pl: new Map(), en: new Map(), pr: new Map(), pk: new Map(), pj: new Map(), q: [], spawnT: 0, snapT: 0, fullT: 0, stats: {}, allDownT: 0, over: false, np: 1 };
+// difficulty: one number for the whole match, from the start message (Relaxed 0.75, Normal 1, Brutal 1.35). Enemy damage to pilots and wave sizes scale with it
+let DIFF = 1;
+function diffList(L) { if (DIFF === 1 || !L.length) return L; const boss = L.filter(k => String(k).split('|')[0] === 'boss'), rest = L.filter(k => String(k).split('|')[0] !== 'boss'), n = Math.max(1, Math.round(rest.length * DIFF)), out = []; for (let i = 0; i < n; i++) out.push(rest[Math.floor(i * rest.length / n)]); boss.forEach((b, i) => out.splice(Math.min(out.length, 3 + i * 4), 0, b)); return out; }
 const LOADKEY = 'scrapwar.v1';
 let CFG = { sens: 1, inv: 0, fov: 78, name: '', color: 0, decal: 0, cls: 'assault', la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor' };
 try { const s = JSON.parse(localStorage.getItem(LOADKEY) || 'null'); if (s) CFG = Object.assign(CFG, s); } catch (e) { }
+try { Object.assign(CFG, partsOf(CFG, false)); } catch (e) { }
 for (const [slot, kind] of SLOTS.map(x => [x[0], x[1]])) if (!PARTS[kind][CFG[slot]]) CFG[slot] = Object.keys(PARTS[kind])[0];
 if (!CLASSES[CFG.cls]) CFG.cls = 'assault';
 function saveCfg() { try { localStorage.setItem(LOADKEY, JSON.stringify(CFG)); } catch (e) { } }
 function myInfo() { return Object.assign({ id: NET.myId, name: (CFG.name || 'Pilot').slice(0, 14), cls: CFG.cls, la: CFG.la, ra: CFG.ra, legs: CFG.legs, core: CFG.core }, lookOf(CFG)); }
 
 // ---------- local player ----------
-function maxHp(p) { const t = G.titanMode && G.titan === p.id ? 5 : 1; const m = maxHp0(p); for (const k in m) m[k] *= t; return m; }
+function maxHp(p) { const t = G.titanMode && G.titan === p.id ? 5 * (G.titanHp || 1) : 1; const m = maxHp0(p); for (const k in m) m[k] *= t; return m; }
 function maxHp0(p) { return { la: p.la ? PARTS.arm[p.la].armor : 0, ra: p.ra ? PARTS.arm[p.ra].armor : 0, legs: PARTS.legs[p.legs].armor, core: PARTS.core[p.core].armor }; }
 function makeMe(info, idx) {
   const me = Object.assign({}, info, { x: -8 + (idx % 3) * 8, y: 0, z: 22 + Math.floor(idx / 3) * 7, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.05, down: false, held: null, od: 0, heat: 0, ult: 0, cd: { la: 0, ra: 0 }, lock: 0, ground: true, stepD: 0, fuel: 100, boostCd: 0, dashT: 0, ventT: 0, bob: 0, alarmT: 0, rams: new Set() });
@@ -137,7 +141,7 @@ function updateMe(dt) {
   updateInteract(dt);
   // alarms
   me.alarmT -= dt;
-  if ((me.hp.core / me.max.core < 0.3 || me.heat > C.heatCap * 0.85) && me.alarmT <= 0 && !me.down) { sfx('alarm', 0.6); me.alarmT = 1.8; }
+  if (me.heat > C.heatCap * 0.85 && me.alarmT <= 0 && !me.down) { sfx('alarm', 0.6); me.alarmT = 1.8; } // low armor has its own beep and heartbeat (mixTick in audio.js)
   // send state
   G.sendT -= dt;
   if (G.sendT <= 0) { G.sendT = 0.05; toHost({ t: 'st', s: [+me.x.toFixed(2), +me.y.toFixed(2), +me.z.toFixed(2), +me.yaw.toFixed(3), +me.pitch.toFixed(3), me.dead ? 2 : me.down ? 1 : 0, me.held || 0, me.od > 0 ? 1 : 0, (me.hp.la > 0 ? 1 : 0) | (me.hp.ra > 0 ? 2 : 0) | (me.hp.legs > 0 ? 4 : 0) | (me.shieldUp === 'la' ? 8 : me.shieldUp === 'ra' ? 16 : 0), +hs.toFixed(1), +(me.hp.core / me.max.core).toFixed(2)] }); }
@@ -362,7 +366,8 @@ function vent() { const me = G.me; if (me.ventT > G.t || me.heat < 5) return; me
 function onClient(m) {
   const me = G.me;
   switch (m.t) {
-    case 'lobby': G.roster = m.players; G.lobbyMode = m.mode; renderLobby(); break;
+    case 'lobby': G.roster = m.players; G.lobbyMode = m.mode; G.lobbyOpts = m.opts; G.lobbyCd = m.cd | 0; renderLobby(); break;
+    case 'chat': case 'mk': commsMsg(m); break;
     case 'start': startMatch(m); break;
     case 's': if (G.mode === 'game') applySnap(m); break;
     case 'pj': if (G.mode === 'game') { const v = projMesh(m.k); v.position.set(m.x, m.y, m.z); TMP.set(m.vx, m.vy, m.vz); v.lookAt(m.x + m.vx, m.y + m.vy, m.z + m.vz); R.scene.add(v); if (m.k === 'pmortar' || m.k === 'emortar') { if (!me || m.k === 'emortar' || Math.hypot(m.x - me.x, m.z - me.z) > 6) { sfxAt('mortar', m.x, m.z, 1); smoke(m.x, m.y, m.z, 6, 2, 0.3, 1.5); flash(m.x, m.y, m.z, 4, 0.15, PARTS.arm.mortar.col); } } else if (m.k !== 'prock') { emit(0, m.x, m.y, m.z, 0, 0, 0, 1, 0.5, 0.2, 0.12, 0); if (Math.random() < 0.4) flash(m.x, m.y, m.z, 1.2, 0.06, 0xff6030); } G.jv.set(m.id, { m: v, vx: m.vx, vy: m.vy, vz: m.vz, k: m.k, g: m.g || 0 }); if (m.k !== 'prock') sfxAt(m.k === 'rail' ? 'rail' : m.k === 'rockets' ? 'rockets' : 'ebolt', m.x, m.z, 0.6); } break;

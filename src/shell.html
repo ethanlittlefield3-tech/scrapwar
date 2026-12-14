@@ -270,6 +270,49 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
 .otab td{background:#1b1d20;padding:7px 8px;text-align:center;font-variant-numeric:tabular-nums}.otab td:first-child{text-align:left;border-radius:6px 0 0 6px;border-left:4px solid var(--pc,#888)}.otab td:last-child{border-radius:0 6px 6px 0}
 .otab tr.me td{background:#23262b}.otab td.top{color:var(--hz);font-weight:700}.otab .crown{color:var(--hz);margin-left:6px;font-size:12px}
 @media (max-width:620px){#mvp{grid-template-columns:96px minmax(0,1fr)}#mvp .snap{width:96px;height:96px}}
+
+/* ---------- lobby: match options, ready-up, chat ---------- */
+#lopts{margin:10px 0 2px}#lopts label.hide{display:none}#lopts select:disabled,#soloopts select:disabled{opacity:1;color:var(--cy);border-color:#2a2d31}
+#lcd{font-family:"Russo One";font-size:30px;color:var(--cy);text-align:center;margin:10px 0 0;letter-spacing:.06em;text-shadow:0 0 18px #6ff6ff66}
+#lcd small{display:block;font-family:"Chakra Petch";font-size:13px;color:var(--dim);letter-spacing:0;text-shadow:none}
+#lcd.pulse{animation:lcdp .5s}@keyframes lcdp{0%{transform:scale(1.25);opacity:.4}100%{transform:scale(1);opacity:1}}
+#bReady.on{background:#16301a;color:var(--ok);box-shadow:inset 0 0 0 2px var(--ok)}
+#plist .rd{font-size:11px;letter-spacing:.08em;padding:2px 6px;border-radius:4px;background:#2a2d31;color:var(--dim);flex:none;font-style:normal}
+#plist .rd.on{background:#16301a;color:var(--ok)}
+#plist .emo{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px 9px 9px 2px;background:var(--cy);color:#06181a;font-size:12px;font-weight:700;animation:emo .3s}
+@keyframes emo{0%{transform:scale(.4);opacity:0}100%{transform:scale(1);opacity:1}}
+#lchatlog{list-style:none;margin:6px 0;padding:6px 8px;background:#0c0d0e;border-radius:6px;min-height:56px;max-height:150px;overflow:auto;font-size:13.5px}
+#lchatlog li{margin:2px 0;overflow-wrap:anywhere}#lchatlog b{font-weight:700}#lchatlog .em{color:var(--cy);font-weight:700}#lchatlog .sys{color:var(--dim)}
+.chatrow{flex-wrap:nowrap}.chatrow input{flex:1;min-width:0}.chatrow .big{width:auto;margin:0;padding:9px 14px;font-size:15px}
+.emos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.emos button{background:#0c0d0e;border:2px solid #3a3e44;color:var(--cy);border-radius:6px;padding:6px 4px;font:inherit;font-size:13px;font-weight:700}.emos button:hover{border-color:var(--cy)}
+/* ---------- how to play ---------- */
+.hw{margin-top:0}
+#howto{background:#0c0d0e;border-radius:8px;padding:6px 12px 10px;margin-top:8px;font-size:13.5px;color:#d8cfc5;line-height:1.4}
+#howto h3{margin:10px 0 3px;color:var(--hz);font-size:13px;letter-spacing:.08em}#howto p{margin:0 0 4px}#howto kbd{font:inherit;color:var(--hz);font-weight:700}#howto b{color:var(--cy);font-weight:600}
+/* ---------- in-match comms: map pings and the quick-chat wheel ---------- */
+#marks{position:absolute;inset:0}
+.mk{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;font-size:12px;font-weight:700;text-shadow:0 1px 3px #000;white-space:nowrap}
+.mk b{width:20px;height:20px;border:2px solid var(--mc);transform:rotate(45deg);background:#000a;display:grid;place-items:center;box-shadow:0 0 12px var(--mc)}
+.mk b i{transform:rotate(-45deg);font-style:normal;font-size:12px;line-height:1;color:#fff}
+.mk span{margin-top:7px;background:#000b;padding:1px 6px;border-radius:4px;color:#fff;border-left:3px solid var(--mc)}
+.mk span small{color:var(--cy);font-weight:600;margin-left:5px}
+.mk.edge span{display:none}.mk.edge b{opacity:.85}
+.mk.new b{animation:mkp .55s}@keyframes mkp{0%{transform:rotate(45deg) scale(2.4);opacity:0}100%{transform:rotate(45deg) scale(1);opacity:1}}
+#qwheel{position:absolute;left:50%;top:46%;width:300px;height:230px;transform:translate(-50%,-50%)}
+#qwheel div{position:absolute;transform:translate(-50%,-50%);background:#000c;border:2px solid var(--hz);border-radius:8px;padding:6px 12px;font-size:15px;color:#fff;white-space:nowrap}
+#qwheel div kbd{font:inherit;color:var(--hz);font-weight:700;margin-right:6px}#qwheel div kbd.gp{color:#fff}#qwheel div kbd.gp.gy{color:#1a1306}
+#qwheel .q0{left:50%;top:94%}#qwheel .q1{left:94%;top:50%}#qwheel .q2{left:6%;top:50%}#qwheel .q3{left:50%;top:6%}
+#qwheel .qt{left:50%;top:50%;border:0;background:#000b;color:var(--cy);font-size:12px;letter-spacing:.1em;border-radius:20px}
+/* ---------- training ---------- */
+#tut{position:absolute;left:clamp(14px,3vw,40px);top:24%;width:min(340px,42vw);background:linear-gradient(#1b1d20ee,#121315f2);border-left:3px solid var(--hz);border-radius:8px;padding:10px 14px 12px;box-shadow:0 8px 24px #0008}
+#tut .tt{font-family:"Russo One";color:var(--hz);font-size:13px;letter-spacing:.1em;display:flex;justify-content:space-between}
+#tut .tx{font-size:17px;color:var(--cy);margin:6px 0 8px;line-height:1.35}#tut .tx small{display:block;font-size:13px;color:#d8cfc5;margin-top:3px}
+#tut .tx kbd{font:inherit;color:var(--hz);font-weight:700}#tut .tx kbd.gp{color:#fff}#tut .tx kbd.gp.gy{color:#1a1306}
+#tut .pips{display:flex;gap:4px}#tut .pips i{flex:1;height:4px;background:#2a2d31;border-radius:2px}#tut .pips i.d{background:var(--hz)}#tut .pips i.c{background:var(--cy);animation:pip 1s infinite alternate}
+@keyframes pip{0%{opacity:.45}100%{opacity:1}}
+#tut .sk{font-size:12px;color:var(--dim);margin-top:8px}#tut .sk kbd{font:inherit;color:var(--hz)}
+#tut.ok .tx{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -285,6 +328,8 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
   </div>
   <div id="panel">
     <div id="garage">
+      <div class="two2 hw"><button class="big alt" id="bHow" aria-expanded="false">How to play</button><button class="big alt" id="bTrain">Training</button></div>
+      <div id="howto" class="hide"></div>
       <h2>PILOT</h2>
       <input type="text" id="name" maxlength="14" placeholder="Pilot name" autocomplete="off">
       <h2>CLASS</h2>
@@ -308,13 +353,15 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
       <h2>PRESETS</h2>
       <input type="text" id="pname" maxlength="16" placeholder="Name for your next save" autocomplete="off">
       <div id="presets"></div>
+      <h2>SOLO MATCH</h2>
+      <div class="sets" id="soloopts"><label>Weather<select id="sWx"></select></label><label>Difficulty<select id="sDiff"></select></label></div>
       <h2>SETTINGS</h2>
-      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label><span>Invert look Y</span><input type="checkbox" id="inv"></label><label>Stick speed<input type="range" id="psens" min="0.4" max="2.5" step="0.05"></label><label><span>Pad rumble</span><input type="checkbox" id="rumb"></label><label><span>Field of view <small id="fovv"></small></span><input type="range" id="fov" min="60" max="100" step="1"></label><label>Sound<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label><label>Graphics<select id="qual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><label>Enemy color<select id="ecol"><option value="0">Red</option><option value="1">Magenta (colorblind)</option><option value="2">White (colorblind)</option></select></label><label><span>HUD size <small id="hscv"></small></span><input type="range" id="hsc" min="0.8" max="1.3" step="0.05"></label><label><span>Screen shake</span><input type="checkbox" id="shk"></label><label><span>Damage numbers</span><input type="checkbox" id="dnum"></label></div>
+      <div class="sets"><label>Mouse speed<input type="range" id="sens" min="0.3" max="2.5" step="0.05"></label><label><span>Invert look Y</span><input type="checkbox" id="inv"></label><label>Stick speed<input type="range" id="psens" min="0.4" max="2.5" step="0.05"></label><label><span>Pad rumble</span><input type="checkbox" id="rumb"></label><label><span>Field of view <small id="fovv"></small></span><input type="range" id="fov" min="60" max="100" step="1"></label><label>Master volume<input type="range" id="vol" min="0" max="1.5" step="0.05"></label><label>Effects<input type="range" id="sfxv" min="0" max="1.5" step="0.05"></label><label>Music<input type="range" id="mus" min="0" max="1.5" step="0.05"></label><label>Interface<input type="range" id="uiv" min="0" max="1.5" step="0.05"></label><label>Graphics<select id="qual"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><label>Enemy color<select id="ecol"><option value="0">Red</option><option value="1">Magenta (colorblind)</option><option value="2">White (colorblind)</option></select></label><label><span>HUD size <small id="hscv"></small></span><input type="range" id="hsc" min="0.8" max="1.3" step="0.05"></label><label><span>Screen shake</span><input type="checkbox" id="shk"></label><label><span>Damage numbers</span><input type="checkbox" id="dnum"></label></div>
       <button class="big alt" id="bFull">Fullscreen (F)</button>
       <h2>CONTROLS</h2>
       <dl id="keys"></dl>
       <h3 class="sub">CONTROLLER</h3>
-      <dl id="padkeys"><dt><kbd class="gp gs">LS</kbd></dt><dd>Walk. Click it to sprint until you let go</dd><dt><kbd class="gp gs">RS</kbd></dt><dd>Aim. Slows a little over a target</dd><dt><kbd class="gp gt">LT</kbd> <kbd class="gp gt">RT</kbd></dt><dd>Fire left / right arm. Hold for a shield</dd><dt><kbd class="gp ga">A</kbd></dt><dd>Jump</dd><dt><kbd class="gp gt">RB</kbd></dt><dd>Leg boost</dd><dt><kbd class="gp gx">X</kbd></dt><dd>Grab, throw. Hold to bolt on, reboot or open</dd><dt><kbd class="gp gb">B</kbd></dt><dd>Shoulder bash</dd><dt><kbd class="gp gy">Y</kbd></dt><dd>Overdrive</dd><dt><kbd class="gp gt">LB</kbd></dt><dd>Heat vent</dd><dt><kbd class="gp gs">▼</kbd></dt><dd>Drop what you hold</dd><dt><kbd class="gp gs">▲</kbd></dt><dd>Free camera while scrapped</dd><dt><kbd class="gp gs">R3</kbd> <kbd class="gp gs">View</kbd></dt><dd>Horn / crew status</dd><dt><kbd class="gp gs">Menu</kbd></dt><dd>Pause and settings</dd><dt>Menus</dt><dd><kbd class="gp ga">A</kbd> pick · <kbd class="gp gb">B</kbd> back · <kbd class="gp gt">LB</kbd> <kbd class="gp gt">RB</kbd> class</dd></dl>
+      <dl id="padkeys"><dt><kbd class="gp gs">LS</kbd></dt><dd>Walk. Click it to sprint until you let go</dd><dt><kbd class="gp gs">RS</kbd></dt><dd>Aim. Slows a little over a target</dd><dt><kbd class="gp gt">LT</kbd> <kbd class="gp gt">RT</kbd></dt><dd>Fire left / right arm. Hold for a shield</dd><dt><kbd class="gp ga">A</kbd></dt><dd>Jump</dd><dt><kbd class="gp gt">RB</kbd></dt><dd>Leg boost</dd><dt><kbd class="gp gx">X</kbd></dt><dd>Grab, throw. Hold to bolt on, reboot or open</dd><dt><kbd class="gp gb">B</kbd></dt><dd>Shoulder bash</dd><dt><kbd class="gp gy">Y</kbd></dt><dd>Overdrive</dd><dt><kbd class="gp gt">LB</kbd></dt><dd>Heat vent</dd><dt><kbd class="gp gs">▼</kbd></dt><dd>Drop what you hold</dd><dt><kbd class="gp gs">▲</kbd></dt><dd>Free camera while scrapped</dd><dt><kbd class="gp gs">R3</kbd> <kbd class="gp gs">View</kbd></dt><dd>Horn / crew status</dd><dt><kbd class="gp gs">▶</kbd></dt><dd>Ping. Hold for quick chat, then <kbd class="gp ga">A</kbd> <kbd class="gp gb">B</kbd> <kbd class="gp gx">X</kbd> <kbd class="gp gy">Y</kbd></dd><dt><kbd class="gp gs">Menu</kbd></dt><dd>Pause and settings</dd><dt>Menus</dt><dd><kbd class="gp ga">A</kbd> pick · <kbd class="gp gb">B</kbd> back · <kbd class="gp gt">LB</kbd> <kbd class="gp gt">RB</kbd> class</dd></dl>
       <div id="play">
         <div class="two"><button class="big" id="bSolo">Play solo</button><button class="big" id="bHost">Host room</button></div>
         <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input type="text" id="code" maxlength="5" placeholder="Room code" autocomplete="off" style="text-transform:uppercase"><button class="big alt" id="bJoin" style="width:auto;margin:0;padding:10px 16px">Join</button></div>
@@ -328,10 +375,18 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
       <h2>CREW <span id="pcount"></span></h2>
       <ul id="plist"></ul>
       <div id="lmsg" style="color:var(--dim);font-size:14px"></div>
-      <p id="lmode" style="font-size:14px;margin:10px 0 0"></p>
+      <h2>MATCH</h2>
+      <p id="lmode" style="font-size:14px;margin:0"></p>
       <button class="big alt" id="bMode">Mode: Waves</button>
-      <button class="big" id="bStart">Start match</button>
+      <div id="lopts" class="sets"><label id="lwx">Weather<select id="oWx"></select></label><label id="ldiff">Difficulty<select id="oDiff"></select></label><label id="lvt">Match length<select id="oVt"></select></label><label id="lth">Titan armor<select id="oTh"></select></label></div>
+      <div id="lcd" class="hide"></div>
+      <button class="big" id="bReady" aria-pressed="false">Ready</button>
+      <button class="big alt" id="bStart">Start now</button>
       <button class="big alt" id="bLeave">Leave</button>
+      <h2>CHAT</h2>
+      <ul id="lchatlog" aria-live="polite"></ul>
+      <div class="row chatrow"><input type="text" id="lchat" maxlength="80" placeholder="Say something to the crew" autocomplete="off"><button class="big alt" id="bSay">Send</button></div>
+      <div class="emos" id="emos"></div>
       <h2>CLASS</h2>
       <div id="cls2"></div>
       <h2>LOADOUT</h2>
@@ -345,6 +400,7 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
 <div id="hud" class="hide">
   <canvas id="glass"></canvas>
   <div id="tags"></div>
+  <div id="marks"></div>
   <div id="steam"></div>
   <div id="vign"></div>
   <div id="od"></div>
@@ -362,10 +418,12 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
   <div id="dnums"></div>
   <div id="kc"><b>SCRAPPED</b><span id="kcn"></span></div>
   <div id="feed"></div>
-  <div id="help"><kbd>Mouse</kbd> aim · <kbd>L/R click</kbd> fire arms · <kbd>WASD</kbd> move<br><kbd>E</kbd> grab/throw/bolt-on · <kbd>Shift</kbd> boost · <kbd>Q</kbd> overdrive<br><kbd>V</kbd> bash · <kbd>F</kbd> fullscreen · <kbd>R</kbd> vent · <kbd>Space</kbd> jump · <kbd>H</kbd> horn · <kbd>Tab</kbd> crew</div>
+  <div id="help"><kbd>Mouse</kbd> aim · <kbd>L/R click</kbd> fire arms · <kbd>WASD</kbd> move<br><kbd>E</kbd> grab/throw/bolt-on · <kbd>Shift</kbd> boost · <kbd>Q</kbd> overdrive<br><kbd>V</kbd> bash · <kbd>F</kbd> fullscreen · <kbd>R</kbd> vent · <kbd>Space</kbd> jump · <kbd>H</kbd> horn · <kbd>Tab</kbd> crew<br><kbd>Z</kbd> or <kbd>Middle click</kbd> ping · hold <kbd>Z</kbd> or <kbd>1</kbd>-<kbd>4</kbd> quick chat</div>
   <div id="ammo"><div class="am off" id="amL"></div><div class="am off" id="amR"></div></div>
   <div id="prompt" class="hide"><span id="ptx"></span><div id="prog"><i id="pbar"></i></div></div>
   <div id="banner"></div>
+  <div id="qwheel" class="hide"></div>
+  <div id="tut" class="hide"></div>
   <div id="dash">
     <div class="scr" id="sL"><svg viewBox="0 0 60 80" id="limbs">
       <rect id="lC" x="18" y="14" width="24" height="26" rx="3"/>
@@ -384,7 +442,7 @@ h3.sub{margin:12px 0 0;font-size:14px;color:var(--dim);font-weight:600;letter-sp
   </div>
   <div id="hdir"></div>
   <div id="boss" class="hide"><b>JUGGERNAUT</b><div class="bar"><i id="bossbar"></i></div></div>
-  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p id="pmsg">The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Field of view <small id="fovv2"></small><input type="range" id="fov2" min="60" max="100" step="1"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="inv2" style="width:20px;height:20px;margin:0"> Invert look Y</label><label>Stick look speed <input type="range" id="psens2" min="0.4" max="2.5" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rumb2" style="width:20px;height:20px;margin:0"> Controller rumble</label><label>Sound <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><label>Enemy color <select id="ecol2"><option value="0">Red</option><option value="1">Magenta (colorblind)</option><option value="2">White (colorblind)</option></select></label><label>HUD size <small id="hscv2"></small><input type="range" id="hsc2" min="0.8" max="1.3" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="shk2" style="width:20px;height:20px;margin:0"> Screen shake</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dnum2" style="width:20px;height:20px;margin:0"> Damage numbers</label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
+  <div id="pause" class="hide"><div class="box"><h2 class="disp">PAUSED AIM</h2><p id="pmsg">The match keeps running for your crew. Click below to grab the mouse again.</p><label>Mouse speed <input type="range" id="sens2" min="0.3" max="2.5" step="0.05"></label><label>Field of view <small id="fovv2"></small><input type="range" id="fov2" min="60" max="100" step="1"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="inv2" style="width:20px;height:20px;margin:0"> Invert look Y</label><label>Stick look speed <input type="range" id="psens2" min="0.4" max="2.5" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rumb2" style="width:20px;height:20px;margin:0"> Controller rumble</label><label>Master volume <input type="range" id="vol2" min="0" max="1.5" step="0.05"></label><label>Effects <input type="range" id="sfxv2" min="0" max="1.5" step="0.05"></label><label>Music <input type="range" id="mus2" min="0" max="1.5" step="0.05"></label><label>Interface <input type="range" id="uiv2" min="0" max="1.5" step="0.05"></label><label>Graphics <select id="qual2"><option value="auto">Auto</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label><label>Enemy color <select id="ecol2"><option value="0">Red</option><option value="1">Magenta (colorblind)</option><option value="2">White (colorblind)</option></select></label><label>HUD size <small id="hscv2"></small><input type="range" id="hsc2" min="0.8" max="1.3" step="0.05"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="shk2" style="width:20px;height:20px;margin:0"> Screen shake</label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dnum2" style="width:20px;height:20px;margin:0"> Damage numbers</label><button class="big alt" id="bFull2">Fullscreen (F)</button><button class="big alt hide" id="bSkipTut">Skip training</button><button class="big" id="bResume">Back to the cockpit</button><button class="big alt" id="bQuit">Leave match</button></div></div>
   <div id="downed" class="hide"><div>SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small></div><p id="fchint" class="hide"></p></div>
   <div id="tab" class="hide"></div>
   <div id="boot"></div>

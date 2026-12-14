@@ -80,7 +80,12 @@ function patCol(paint, trim) { const ch = (c, i) => (c >> (16 - i * 8)) & 255; l
 // the look as buildMech takes it: plain numbers
 function lookCfg(p) { const L = lookOf(p); return { color: paintOf(L.color), trim: colOf(L.trim, TRIMS), visor: colOf(L.visor, VISORS), pat: L.pat, trink: L.trink, decal: L.decal, dpos: L.dpos }; }
 // classes: a quick-pick loadout plus one small pilot perk. Everything stays editable after picking
-const CLASSES = {
+function partsOf(m, inGame) {
+  m = m || {}; const C = typeof m.cls === 'string' && Object.prototype.hasOwnProperty.call(CLASSES, m.cls) ? m.cls : 'assault', D = CLASSES[C];
+  const ok = (T, id, def, arm) => { if (arm && inGame && id === null) return null; if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(T, id)) return def; if (isSup(id) && !inGame) return def; return id; };
+  return { cls: C, la: ok(PARTS.arm, m.la, D.la, 1), ra: ok(PARTS.arm, m.ra, D.ra, 1), legs: ok(PARTS.legs, m.legs, D.legs), core: ok(PARTS.core, m.core, D.core) };
+}
+var CLASSES = {
   assault: { name: 'Assault', la: 'autocannon', ra: 'rockets', legs: 'strider', core: 'reactor', perk: 'Weapons run 15% cooler' },
   brawler: { name: 'Brawler', la: 'hammer', ra: 'flamer', legs: 'sprinter', core: 'overclock', perk: 'Hammer and bash hit 20% harder' },
   sniper: { name: 'Sniper', la: 'autocannon', ra: 'rail', legs: 'hopper', core: 'reactor', perk: '+20% damage on hits past 40 m' },

@@ -10,7 +10,11 @@ No accounts and no installs. Best on a laptop with a mouse, in Chrome, Edge or F
 
 1. One person opens the link, builds a mech, and presses **Host co-op room**. They get a 5-letter room code.
 2. Everyone else opens the same link, types the code and presses **Join** (or the host sends the invite link, which fills in the code).
-3. When the crew is in the lobby, the host presses **Start match**.
+3. In the lobby everyone presses **Ready up**. When the whole crew is ready a 5-second countdown starts the match (anyone can cancel their ready to stop it). The host can also press **Start now**.
+
+The host picks the match options in the lobby and everyone sees them: the **weather** (random, dusk, night, dust storm or morning), the **difficulty** for Waves (Relaxed, Normal or Brutal: fewer or more enemies, softer or harder hits), the **match length** for Versus (10, 20 or 30 minutes) and the **Titan's armor** (x0.75 to x2). Solo runs use the weather and difficulty set under **Solo match** in the garage.
+
+The lobby has a short text chat and quick emotes (Ready!, Wait, GG, Let's go). In a match, press **Z** or the middle mouse button (d-pad right on a controller) to ping what you aim at for the whole crew: an enemy, a car, a part, a downed crewmate, or a spot on the ground. The ping shows in the world, on the compass and on the radar. Hold the ping key for the quick-chat wheel, or press **1** to **4**: Need help! (also pings where you are), On my way, Fall back, Nice one!
 
 The host's browser runs the match, so pick the person with the best connection. If the host leaves, the match ends. Talk on Discord or a call: there is no voice chat.
 
@@ -21,8 +25,16 @@ The host's browser runs the match, so pick the person with the best connection. 
   - **Elites** show up from wave 6, more every wave, each with a glowing ring at its feet, a halo and a name tag in its color, and a sound as it drops in. **Armored** (steel blue): plates take 55% off every hit except on the bare, framed vent. **Berserker** (red): faster, spiked, rears back and roars, then lunges and knocks you back. **Shielded** (blue): a frontal energy shield soaks everything from the front until it breaks (it comes back at half after 9 s), so flank it or break it; flamers, arcs and hammers are blocked from the front too. **Volatile** (amber): blows up a beat after it dies, with a blinking ring around the blast, and takes its friends with it. **Repairer** (green): a cross on its back and a green circle around it; it mends every enemy inside, and hurt enemies fall back to it. Past wave 16 an elite can carry two.
   - **Late waves get meaner, not just longer**: the count grows slower after wave 9 while enemy damage keeps climbing, and from wave 5 a growing share of enemies swing wide and come at the crew from the sides, single out a pilot who is hurt or cut off from the crew, close in on a pilot low on armor, and fire a little faster and straighter (all capped by wave 16).
   - **Wave events**, announced with a banner: **Blackout** (the lamps die and the sky goes black: watch for visors), **Scrap Rain** (parts fall near the crew all wave, and kills drop more), **Elite Pack** (fewer enemies, every one elite), **Drone Swarm** (three extra swarms), and on every tenth wave a Juggernaut variant: the **Warlord** (with a shielded escort) or **Twin Juggernauts**.
-- **Versus Scrapyard**: the host switches the mode in the lobby. Free-for-all, 20-minute match, most scraps wins (ties are a draw), and every kill drops one of the victim's parts.
+- **Versus Scrapyard**: the host switches the mode in the lobby. Free-for-all, a 20-minute match (or 10 or 30, the host's pick), most scraps wins (ties are a draw), and every kill drops one of the victim's parts.
 - **Versus Titan**: one pilot is a giant Titan with five times the armor. Scrap the Titan for 3 points and you become it.
+
+## Learning to play
+
+The first time you press **Play solo**, a short training walks you through moving, looking, firing each arm, lifting and throwing a car, bolting on a part, venting heat, Overdrive and a hazard console. Each step ticks off when you do it, with the key (or controller button) to press, and the first wave waits a little longer. Pause and press **Skip training** to stop it. The **Training** button in the garage runs it again, and holds the first wave until you finish. **How to play** in the garage has the short version.
+
+## Sound
+
+Settings has a small mixer: master, effects, music and interface. Far-off gunfire and explosions are quieter, muffled and panned to the side they come from. The music stays in the background: a calm loop between waves, drums when a wave drops, a heavier line when a Juggernaut or the Titan is near, and short cues when a wave is cleared and when the match ends. Low on armor, one warning beep and then a soft heartbeat.
 
 ## Garage
 
@@ -94,6 +106,8 @@ Each match picks its weather from the match seed, so everyone in the room sees t
 | Q | Overdrive when the meter is full: no heat, faster fire, half damage taken |
 | R | Emergency heat vent |
 | H / Tab | Horn / crew status |
+| Z or middle click | Ping what you aim at. Hold Z for the quick-chat wheel |
+| 1 to 4 | Quick chat: Need help!, On my way, Fall back, Nice one! |
 | Arrows, J, K | Keyboard-only aim and fire |
 
 ### Controller
@@ -113,6 +127,7 @@ An Xbox controller (or any pad the browser reports with the standard layout) wor
 | LB | Emergency heat vent |
 | D-pad down | Drop what you hold |
 | D-pad up | Free camera while scrapped (RT steps to the next pilot or back) |
+| D-pad right | Ping what you aim at. Hold it for the quick-chat wheel, then A / B / X / Y picks a line |
 | R3 / View | Horn / crew status |
 | Menu | Pause and settings |
 
