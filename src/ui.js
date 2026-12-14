@@ -61,6 +61,7 @@ function radar() {
   const ec = ecss(); for (const E of G.ev.values()) dot(E.x, E.z, ec, 3 + E.s * 1.5);
   for (const v of G.rv.values()) dot(v.x, v.z, paintCss(v.color), 4);
   worldRadar(x, me, sc, W);
+  for (const M of COM.mk.values()) { const dx = clamp((M.x - me.x) * sc, -W / 2 + 6, W / 2 - 6), dz = clamp((M.z - me.z) * sc, -W / 2 + 6, W / 2 - 6); x.save(); x.translate(dx, dz); x.rotate(-me.yaw + Math.PI / 4); x.fillStyle = M.col; x.fillRect(-4, -4, 8, 8); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.strokeRect(-4, -4, 8, 8); x.restore(); x.strokeStyle = M.col; x.globalAlpha = 1 - (G.t * 1.2 % 1); x.beginPath(); x.arc(dx, dz, 6 + (G.t * 1.2 % 1) * 10, 0, 7); x.stroke(); x.globalAlpha = 1; }
   x.restore();
   x.fillStyle = paintCss(me.color); x.beginPath(); x.moveTo(W / 2, W / 2 - 7); x.lineTo(W / 2 - 5, W / 2 + 5); x.lineTo(W / 2 + 5, W / 2 + 5); x.fill();
 }
@@ -111,10 +112,11 @@ function compass() {
     else if (d % 45 === 0) { x.font = '600 11px Oxanium,"Chakra Petch",sans-serif'; x.fillStyle = '#9fe'; x.fillText(['NE', 'SE', 'SW', 'NW'][(d - 45) / 90], X, 12); }
     else { x.fillStyle = '#6aa'; x.fillRect(X - 0.5, 8, 1, 8); }
   }
-  const mark = (wx, wz, col, r, shape) => { const b = Math.atan2(wx - me.x, -(wz - me.z)), a = angDiff(hd, b); if (Math.abs(a) > half) return; const X = px(a); x.globalAlpha = 1 - Math.pow(Math.abs(a) / half, 3) * 0.7; x.fillStyle = col; x.beginPath(); if (shape) { x.moveTo(X, 23); x.lineTo(X - r, 23 + r * 1.6); x.lineTo(X + r, 23 + r * 1.6); } else x.arc(X, 27, r, 0, 7); x.fill(); };
+  const mark = (wx, wz, col, r, shape) => { const b = Math.atan2(wx - me.x, -(wz - me.z)), a = angDiff(hd, b); if (Math.abs(a) > half) return; const X = px(a); x.globalAlpha = 1 - Math.pow(Math.abs(a) / half, 3) * 0.7; x.fillStyle = col; x.beginPath(); if (shape === 2) { x.moveTo(X, 17); x.lineTo(X + r, 17 + r); x.lineTo(X, 17 + r * 2); x.lineTo(X - r, 17 + r); } else if (shape) { x.moveTo(X, 23); x.lineTo(X - r, 23 + r * 1.6); x.lineTo(X + r, 23 + r * 1.6); } else x.arc(X, 27, r, 0, 7); x.fill(); };
   for (const K of G.kv.values()) if (Math.hypot(K.x - me.x, K.z - me.z) < 90) mark(K.x, K.z, '#ffc21a', 2.5);
   const ec = ecss(); for (const E of G.ev.values()) if (Math.hypot(E.x - me.x, E.z - me.z) < 120) mark(E.x, E.z, ec, E.s > 2 ? 6 : 3.5, 1);
   for (const v of G.rv.values()) if (!v.dead) mark(v.x, v.z, paintCss(v.color), 4);
+  for (const M of COM.mk.values()) mark(M.x, M.z, M.col, 6, 2);
   x.globalAlpha = 1;
 }
 // ---------- floating damage numbers: one number per target, adding up while the hits keep coming ----------
@@ -191,6 +193,7 @@ function menuInit() {
   MENU.cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200); R.menuCam = MENU.cam;
 }
 function menuMechs(list) {
+  MENU.sig = '';
   for (const p of MENU.peds) { disposeMech(p.M); MENU.scene.remove(p.ped); }
   MENU.peds = [];
   const n = list.length, gap = 7;
@@ -286,18 +289,29 @@ function cycle(slot, d) { const kind = SLOTKIND[slot], ks = Object.keys(PARTS[ki
 function pickClass(k) { const C = CLASSES[k]; if (!C) return; G.cmp = null; CFG.cls = k; for (const [slot] of SLOTS) CFG[slot] = C[slot]; cfgChanged(); }
 function renderLobby() {
   if (G.mode !== 'lobby') return;
-  $('plist').innerHTML = G.roster.map(p => { const L = lookOf(p); return `<li><i class="chipc" style="background:linear-gradient(135deg,${paintCss(L.color)} 55%,${colCss(L.trim, TRIMS)} 55%);--v:${colCss(L.visor, VISORS)}"></i><span>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}${Object.prototype.hasOwnProperty.call(CLASSES, p.cls) ? ` <em>${CLASSES[p.cls].name}</em>` : ''}<span class="lks">${PATTERNS[L.pat]}${L.trink ? ' · ' + TRINKETS[L.trink] : ''}</span></span><small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small></li>`; }).join('');
-  $('pcount').textContent = `${G.roster.length} / 6`;
+  const RO = G.roster || [], ids = new Set(RO.map(p => p.id)), now = performance.now();
+  // who came and went, as quiet lines in the chat
+  if (LOB.seen) { for (const p of RO) if (!LOB.seen.has(p.id) && p.id !== NET.myId) chatLine(`<span class="sys">${esc(p.name)} joined</span>`); for (const [id, n] of LOB.seen) if (!ids.has(id)) chatLine(`<span class="sys">${esc(n)} left</span>`); }
+  LOB.seen = new Map(RO.map(p => [p.id, p.name]));
+  $('plist').innerHTML = RO.map(p => { const L = lookOf(p), E = LOB.emo[p.id]; return `<li><i class="chipc" style="background:linear-gradient(135deg,${paintCss(L.color)} 55%,${colCss(L.trim, TRIMS)} 55%);--v:${colCss(L.visor, VISORS)}"></i><span>${esc(p.name)}${p.id === NET.myId ? ' (you)' : ''}${Object.prototype.hasOwnProperty.call(CLASSES, p.cls) ? ` <em>${CLASSES[p.cls].name}</em>` : ''}${E && now - E.t < 3200 ? `<span class="emo">${esc(E.x)}</span>` : ''}<span class="lks">${PATTERNS[L.pat]}${L.trink ? ' · ' + TRINKETS[L.trink] : ''}</span></span><small>${esc(partName('la', p.la))} · ${esc(partName('ra', p.ra))}<br>${esc(partName('legs', p.legs))} · ${esc(partName('core', p.core))}</small><em class="rd${p.rdy ? ' on' : ''}">${p.rdy ? 'READY' : 'NOT READY'}</em></li>`; }).join('');
+  $('pcount').textContent = `${RO.length} / 6`;
   $('bStart').classList.toggle('hide', !NET.host); $('bMode').classList.toggle('hide', !NET.host);
-  const mode = G.lobbyMode || 'coop'; $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = MODES[mode][1];
-  $('lmsg').textContent = NET.host ? 'Share the code or the invite link. Start when your crew is in.' : 'Waiting for the host to start the match.';
-  menuMechs(G.roster.length ? G.roster : [CFG]);
+  const mode = G.lobbyMode || 'coop', o = NET.host ? myOpts() : cleanOpts(G.lobbyOpts);
+  $('bMode').textContent = 'Mode: ' + MODES[mode][0]; $('lmode').textContent = (NET.host ? '' : MODES[mode][0] + '. ') + MODES[mode][1].replace('20 minutes', o.vt + ' minutes');
+  syncOpts();
+  const me = RO.find(p => p.id === NET.myId), rdy = !!(me && me.rdy), nr = RO.filter(p => p.rdy).length, cd = G.lobbyCd | 0, lc = $('lcd');
+  $('bReady').textContent = rdy ? 'Ready! (press to cancel)' : 'Ready up'; $('bReady').classList.toggle('on', rdy); $('bReady').setAttribute('aria-pressed', rdy);
+  lc.classList.toggle('hide', !cd); if (cd && cd !== LOB.shown) { lc.innerHTML = `STARTING IN ${cd}<small>Everyone is ready. Cancel your ready to stop the clock</small>`; lc.classList.remove('pulse'); void lc.offsetWidth; lc.classList.add('pulse'); uiSnd('tick'); } LOB.shown = cd;
+  $('lmsg').textContent = `${nr} of ${RO.length} ready. ` + (NET.host ? 'Share the code or the invite link. The match starts when everyone is ready, or press Start now.' : 'The host picks the mode and the options.');
+  // the pedestals only rebuild when a mech or its look changes, not on every ready or countdown tick
+  const sig = JSON.stringify(RO.map(p => [p.id, p.la, p.ra, p.legs, p.core, lookOf(p)]));
+  if (sig !== MENU.sig || !RO.length) { menuMechs(RO.length ? RO : [CFG]); MENU.sig = sig; }
 }
 function msg(t) { $('msg').textContent = t; }
-function toLobby() { $('lookaway').appendChild($('lookbox')); G.mode = 'lobby'; $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderLobby(); }
+function toLobby() { $('lookaway').appendChild($('lookbox')); G.mode = 'lobby'; MENU.sig = ''; $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderLobby(); }
 function toMenu() {
   $('pause').classList.add('hide'); G.wasLocked = false;
-  netLeave(); G.mode = 'menu'; $('lookhome').appendChild($('lookbox')); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
+  netLeave(); G.mode = 'menu'; LOB.seen = null; LOB.emo = {}; LOB.end = LOB.cd = 0; G.lobbyOpts = null; G.lobbyCd = 0; $('lchatlog').innerHTML = ''; $('lcd').classList.add('hide'); $('lookhome').appendChild($('lookbox')); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
   if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   cleanupMatch(); renderGarage();
 }
@@ -328,8 +342,11 @@ function wireMenu() {
   cv.addEventListener('pointerdown', e => { if (!menuOn()) return; MENU.drag = { x: e.clientX, t: performance.now() }; MENU.spin = 0; $('spinhint').classList.add('gone'); try { cv.setPointerCapture(e.pointerId); } catch (er) { } });
   cv.addEventListener('pointermove', e => { const D = MENU.drag; if (!D) return; const now = performance.now(), da = (e.clientX - D.x) * 0.011; MENU.rot += da; MENU.spin = lerp(MENU.spin, da / Math.max(0.008, (now - D.t) / 1000), 0.5); D.x = e.clientX; D.t = now; MENU.dragT = MENU.t; });
   const up = () => { if (MENU.drag && performance.now() - MENU.drag.t > 90) MENU.spin = 0; MENU.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm. Hold to raise a shield'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp, jets or hover boost'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
-  $('bSolo').onclick = () => { H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
+  $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm. Hold to raise a shield'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp, jets or hover boost'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Z / Middle click', 'Ping what you aim at. Hold Z for quick chat'], ['1 - 4', 'Quick chat lines'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
+  $('bHow').onclick = () => { const h = $('howto'), open = h.classList.contains('hide'); if (open) h.innerHTML = howtoHtml(); h.classList.toggle('hide', !open); $('bHow').textContent = open ? 'Hide how to play' : 'How to play'; $('bHow').setAttribute('aria-expanded', open); };
+  const solo = want => { TUT.want = want; H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
+  // the first solo run teaches the controls (once); Training does it on purpose, and the first drop waits for you
+  $('bSolo').onclick = () => solo(tutSeen() ? '' : 'first'); $('bTrain').onclick = () => solo('train');
   $('bHost').onclick = () => {
     audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
     msg('Opening a room...'); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.onPeerLeave = id => { H.pl.delete(id); if (G.mode === 'game') emitAll({ t: 'gone', id }); else lobbyBroadcast(); };
@@ -343,7 +360,7 @@ function wireMenu() {
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
-  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'coop' }[H.mode || 'coop']; lobbyBroadcast(); };
+  $('bMode').onclick = () => { if (!NET.host) return; H.mode = { coop: 'vs', vs: 'titan', titan: 'coop' }[H.mode || 'coop']; lobbyOptChanged('Mode: ' + MODES[H.mode][0]); };
   $('bLeave').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   $('bCopy').onclick = () => { const url = location.href.split('#')[0] + '#' + NET.code; try { navigator.clipboard.writeText(url).then(() => $('bCopy').textContent = 'Copied invite link', () => $('bCopy').textContent = url); } catch (e) { $('bCopy').textContent = url; } };
   $('bAgain').onclick = () => {
@@ -360,12 +377,14 @@ function hostStart() {
   const roster = [...H.pl.values()].map(p => Object.assign({ id: p.id, name: p.name, cls: p.cls, la: p.la, ra: p.ra, legs: p.legs, core: p.core }, lookOf(p)));
   H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
   buildArena(seed); hostSpawnProps(seed);
-  const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: todPick(seed) };
+  // the host's match options ride along: the weather (or the seed's pick), the difficulty as one number, the versus length and the Titan's armor
+  const o = myOpts(), D = DIFFS.find(d => d[0] === o.diff); for (const p of H.pl.values()) p.rdy = 0; LOB.end = LOB.cd = 0;
+  const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: TOD[o.wx] ? o.wx : todPick(seed), wx: o.wx, diff: D ? D[2] : 1, vt: o.vt, th: o.th };
   toAll(m); startMatch(m, true);
 }
 function cleanupMatch() {
   for (const s of ['la', 'ra']) if (G.fpArms[s]) G.fpArms[s].visible = true; G.spec = null;
-  for (const b of EBARS) b.style.display = 'none'; dnClear(); if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; } KC.t = -9; $('kc').classList.remove('on'); G.pings = {};
+  for (const b of EBARS) b.style.display = 'none'; dnClear(); markClear(); if (TUT.on) { TUT.on = false; $('tut').classList.add('hide'); $('bSkipTut').classList.add('hide'); } if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; } KC.t = -9; $('kc').classList.remove('on'); G.pings = {};
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
   G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null;
@@ -374,7 +393,8 @@ function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed);
   fxInit(m);
-  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {}; if (G.vs) G.wtimer = VS_TIME;
+  G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {};
+  DIFF = Number.isFinite(+m.diff) ? clamp(+m.diff, 0.5, 2) : 1; G.titanHp = Number.isFinite(+m.th) ? clamp(+m.th, 0.5, 3) : 1; G.vsMin = VTIMES.includes(+m.vt) ? +m.vt : VS_TIME / 60; if (G.vs) G.wtimer = G.vsMin * 60;
   for (const p of m.props) addPropView(p);
   const idx = m.roster.findIndex(p => p.id === NET.myId);
   const mine = m.roster[idx] || myInfo();
@@ -386,7 +406,8 @@ function startMatch(m, already) {
   G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
   seedCracks(); R.fit(); warmShaders(); bootSequence();
   if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
-  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner('SCRAPYARD', '20 minutes. Most scraps wins. Kills drop parts', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
+  if (TUT.want && !NET.online && !G.vs) tutStart(TUT.want === 'train'); TUT.want = '';
+  setTimeout(() => { if (G.mode === 'game') { if (G.titanMode) banner('TITAN', 'One giant mech against everyone. Scrap the Titan to become it', 3); else if (G.vs) banner('SCRAPYARD', `${G.vsMin} minutes. Most scraps wins. Kills drop parts`, 2.5); else if (TUT.on) banner('TRAINING', TUT.hold ? 'Follow the steps on the left. The first drop waits for you' : 'Follow the steps on the left before the first drop', 2.5); else banner('FIRST DROP IN 7s', 'Grab a car. Shoot the glowing chest vents', 2.5); } }, 1900);
 }
 function warmShaders() {
   try {
@@ -423,7 +444,8 @@ function gameOver(m) {
   $('owait').textContent = NET.online && !NET.host ? 'Or wait here: when the host heads back to the lobby, you go with them.' : '';
   G.mode = 'over'; if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   $('otitle').textContent = m.vs ? (m.winner ? m.winner.toUpperCase() + ' WINS' : 'DRAW') : m.win ? 'YARD HELD' : 'SCRAPPED';
-  $('osub').textContent = m.vs ? (m.winner ? 'Most scraps when the 20 minutes ran out.' : 'Tied on scraps when the 20 minutes ran out.') : `${NET.online ? 'Your crew' : 'You'} held out until wave ${m.wave}.`;
+  stinger(m.vs ? (m.winner && G.me && m.winner === G.me.name ? 'win' : 'lose') : m.win ? 'win' : 'lose');
+  $('osub').textContent = m.vs ? (m.winner ? `Most scraps when the ${G.vsMin || 20} minutes ran out.` : `Tied on scraps when the ${G.vsMin || 20} minutes ran out.`) : `${NET.online ? 'Your crew' : 'You'} held out until wave ${m.wave}.`;
   $('awards').innerHTML = (m.aw || []).map(a => `<div><b>${esc(a.title)}</b>${esc(a.who)}<br><small>${esc(a.what)}</small></div>`).join('');
   // the MVP: the winner in versus, otherwise most scraps, then most damage. Their card shows a snapshot of their mech
   const rows = Array.isArray(m.rows) ? m.rows : [], ids = Array.isArray(m.ids) ? m.ids : [], num = v => Number.isFinite(+v) ? Math.round(+v) : 0;
@@ -438,6 +460,229 @@ function gameOver(m) {
   }
   $('ostats').innerHTML = `<table class="otab"><tr><th>Pilot</th><th>Scraps</th><th>Damage</th><th>Thrown</th><th>Parts</th><th>Downs</th></tr>${rows.map((r, i) => { const best = k => rows.every(q => num(q[k]) <= num(r[k])) && num(r[k]) > 0; return `<tr class="${ids[i] === NET.myId ? 'me' : ''}" style="--pc:${pc(i)}"><td>${esc(r[0])}${ids[i] === NET.myId ? ' <small style="color:var(--dim)">(you)</small>' : ''}${i === mi && show ? '<span class="crown">MVP</span>' : ''}</td>${[1, 2, 3, 4, 5].map(k => `<td class="${k < 5 && best(k) && rows.length > 1 ? 'top' : ''}">${num(r[k])}</td>`).join('')}</tr>`; }).join('')}</table>`;
   $('over').classList.remove('hide');
+}
+
+// ---------- lobby: match options (the host picks, everyone sees them), ready-up with a countdown, chat and emotes ----------
+const WEATHERS = [['random', 'Random'], ['dusk', 'Dusk'], ['night', 'Night'], ['storm', 'Dust storm'], ['morning', 'Morning']];
+const DIFFS = [['relaxed', 'Relaxed', 0.75, 'fewer, softer enemies'], ['normal', 'Normal', 1, 'as designed'], ['brutal', 'Brutal', 1.35, 'more enemies, harder hits']];
+const VTIMES = [10, 20, 30], TITANHP = [[0.75, 'Light (x0.75)'], [1, 'Standard'], [1.5, 'Heavy (x1.5)'], [2, 'Colossal (x2)']];
+const EMOTES = ['Ready!', 'Wait', 'GG', "Let's go"], QUICK = ['Need help!', 'On my way', 'Fall back', 'Nice one!'];
+const LOB = { end: 0, cd: 0, emo: {}, seen: null, shown: 0, sayT: [] };
+GLYPH.ping = ['Z', '▶'];
+function cleanOpts(o) { o = o && typeof o === 'object' ? o : {}; return { wx: WEATHERS.some(w => w[0] === o.wx) ? o.wx : 'random', diff: DIFFS.some(d => d[0] === o.diff) ? o.diff : 'normal', vt: VTIMES.includes(+o.vt) ? +o.vt : 20, th: TITANHP.some(t => t[0] === +o.th) ? +o.th : 1 }; }
+function myOpts() { return CFG.lopts = cleanOpts(CFG.lopts); }
+// text a player typed: no control, zero-width or direction characters, one space between words, 80 characters at most. It is only ever shown escaped
+function chatClean(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80); }
+// the host adds these to every lobby message (lobbyBroadcast in host.js)
+function lobbyExtra() { lobbyCheck(); return { opts: myOpts(), cd: LOB.cd }; }
+// everyone ready: a 5 second countdown starts. Anyone dropping their ready, or a new pilot joining, stops it
+function lobbyCheck() {
+  if (G.mode !== 'lobby' || !NET.host) { LOB.end = 0; LOB.cd = 0; return; }
+  const all = H.pl.size > 0 && [...H.pl.values()].every(p => p.rdy);
+  if (all && !LOB.end) { LOB.end = performance.now() + 5000; LOB.cd = 5; } else if (!all) { LOB.end = 0; LOB.cd = 0; }
+}
+function lobbyTick() {
+  if (G.mode !== 'lobby' || !NET.host || !LOB.end) return;
+  const left = Math.ceil((LOB.end - performance.now()) / 1000);
+  if (left <= 0) { LOB.end = 0; LOB.cd = 0; hostStart(); return; }
+  if (left !== LOB.cd) { LOB.cd = left; lobbyBroadcast(); }
+}
+// the host changed something: everyone gets a line in the chat, and a running countdown starts over so nobody is surprised
+function lobbyOptChanged(txt) { if (LOB.end) { LOB.end = performance.now() + 5000; LOB.cd = 5; } lobbyBroadcast(); emitAll({ t: 'chat', sys: 1, x: txt }); }
+// at the host: ready flags, chat lines and map pings from every pilot (hostMsg hands over what it does not know)
+function lobbyMsg(from, m) {
+  const p = H.pl.get(from); if (!p || !m) return; const now = performance.now();
+  if (m.t === 'rdy') { if (G.mode !== 'lobby') return; p.rdy = m.r ? 1 : 0; lobbyBroadcast(); }
+  else if (m.t === 'chat') {
+    // at most 4 lines in 6 seconds, half a second apart
+    p.chatTs = (p.chatTs || []).filter(t => now - t < 6000); if (p.chatTs.length >= 4 || now - (p.chatTs[p.chatTs.length - 1] || -1e9) < 500) return;
+    let x = '', k = ''; if (Number.isInteger(m.e) && EMOTES[m.e]) { x = EMOTES[m.e]; k = 'e'; } else if (Number.isInteger(m.q) && QUICK[m.q]) { x = QUICK[m.q]; k = 'q'; } else x = chatClean(m.x);
+    if (!x) return; p.chatTs.push(now);
+    emitAll({ t: 'chat', id: from, n: String(p.name || 'Pilot').slice(0, 14), x, k, c: p.color });
+  } else if (m.t === 'mk') {
+    if (G.mode !== 'game' || now - (p.mkT || 0) < 450) return; p.mkT = now;
+    const num = (v, a) => Number.isFinite(+v) ? +clamp(+v, -a, a).toFixed(1) : 0, e = m.e;
+    const ok = e != null && (typeof e === 'string' ? (e[0] === 'r' && H.pl.has(e.slice(1))) || (e[0] === 'p' && H.pr.has(+e.slice(1))) : H.en.has(e));
+    emitAll({ t: 'mk', id: from, n: String(p.name || 'Pilot').slice(0, 14), k: MK[m.k] ? m.k : 'go', x: num(m.x, 400), y: num(m.y, 200), z: num(m.z, 400), e: ok ? e : null, c: p.color });
+  }
+}
+// at every client: chat lines and pings as the host relays them
+function commsMsg(m) {
+  if (m.t === 'mk') return markAdd(m);
+  const x = chatClean(m.x); if (!x) return;
+  if (m.sys) { chatLine(`<span class="sys">${esc(x)}</span>`); return; }
+  const n = chatClean(m.n).slice(0, 14) || 'Pilot', col = paintCss(m.c);
+  if (m.k === 'e') { LOB.emo[m.id] = { x, t: performance.now() }; setTimeout(renderLobby, 3300); }
+  chatLine(`<b style="color:${col}">${esc(n)}</b> ${m.k ? `<span class="em">${esc(x)}</span>` : esc(x)}`);
+  if (G.mode === 'game') feed(`<b style="color:${col}">${esc(n)}</b>: ${esc(x)}`);
+  uiSnd('chat', 0.8); renderLobby();
+}
+function chatLine(html) { const ul = $('lchatlog'); if (!ul) return; const li = document.createElement('li'); li.innerHTML = html; ul.appendChild(li); while (ul.children.length > 30) ul.firstChild.remove(); ul.scrollTop = ul.scrollHeight; }
+function sayChat() {
+  const inp = $('lchat'), x = chatClean(inp.value); if (!x || !NET.online) { inp.value = ''; return; }
+  const now = performance.now(); LOB.sayT = LOB.sayT.filter(t => now - t < 6000); if (LOB.sayT.length >= 4) { chatLine('<span class="sys">Easy there: wait a moment before the next line.</span>'); return; }
+  LOB.sayT.push(now); toHost({ t: 'chat', x }); inp.value = '';
+}
+function optLabel(k, v) { return k === 'wx' ? 'Weather: ' + WEATHERS.find(w => w[0] === v)[1] : k === 'diff' ? 'Difficulty: ' + DIFFS.find(d => d[0] === v)[1] : k === 'vt' ? 'Match length: ' + v + ' minutes' : 'Titan armor: ' + TITANHP.find(t => t[0] === v)[1]; }
+// the option pickers: live for the host (and in the garage for solo), read-only for everyone else
+function syncOpts() {
+  const mine = myOpts(), inLobby = G.mode === 'lobby', o = inLobby && !NET.host ? cleanOpts(G.lobbyOpts) : mine, mode = inLobby ? (G.lobbyMode || 'coop') : 'coop';
+  for (const [id, k] of [['oWx', 'wx'], ['oDiff', 'diff'], ['oVt', 'vt'], ['oTh', 'th']]) { $(id).value = String(o[k]); $(id).disabled = !NET.host; }
+  $('sWx').value = mine.wx; $('sDiff').value = mine.diff;
+  $('ldiff').classList.toggle('hide', mode !== 'coop'); $('lvt').classList.toggle('hide', mode === 'coop'); $('lth').classList.toggle('hide', mode !== 'titan');
+}
+function wireLobby() {
+  const fill = (id, list) => { $(id).innerHTML = list.map(([v, n, , d]) => `<option value="${v}">${n}${d ? ' · ' + d : ''}</option>`).join(''); };
+  fill('oWx', WEATHERS); fill('sWx', WEATHERS); fill('oDiff', DIFFS); fill('sDiff', DIFFS); fill('oVt', VTIMES.map(v => [v, v + ' minutes'])); fill('oTh', TITANHP);
+  for (const [id, k] of [['oWx', 'wx'], ['oDiff', 'diff'], ['oVt', 'vt'], ['oTh', 'th'], ['sWx', 'wx'], ['sDiff', 'diff']]) $(id).addEventListener('change', e => {
+    const lob = id[0] === 'o'; if (lob && !NET.host) return syncOpts();
+    const o = myOpts(); o[k] = k === 'vt' || k === 'th' ? +e.target.value : e.target.value; CFG.lopts = cleanOpts(o); saveCfg(); syncOpts();
+    if (lob && G.mode === 'lobby') lobbyOptChanged(optLabel(k, CFG.lopts[k]));
+  });
+  $('bReady').onclick = () => { const me = (G.roster || []).find(p => p.id === NET.myId), r = !(me && me.rdy); toHost({ t: 'rdy', r: r ? 1 : 0 }); uiSnd(r ? 'ready' : 'unready'); };
+  $('emos').innerHTML = EMOTES.map((t, i) => `<button data-emo="${i}">${esc(t)}</button>`).join('');
+  $('emos').addEventListener('click', e => { const b = e.target.closest('button'); if (b && NET.online) toHost({ t: 'chat', e: +b.dataset.emo }); });
+  $('bSay').onclick = sayChat; $('lchat').addEventListener('keydown', e => { if (e.key === 'Enter') sayChat(); });
+  // every real click on a button ticks on the interface bus (the pad's own presses already make a sound)
+  addEventListener('click', e => { if (!e.isTrusted) return; const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) uiSnd('click'); }, true);
+  syncOpts();
+}
+
+// ---------- in-match comms: map pings on what you aim at, and four quick lines ----------
+// [label, icon, color, seconds it stays]
+const MK = { foe: ['ENEMY HERE', '!', '#ff5a3a', 7], go: ['GO HERE', '▼', '#6ff6ff', 10], help: ['NEED HELP', '+', '#ffc21a', 10], car: ['CAR HERE', 'C', '#9fe8d0', 10], part: ['PART HERE', 'P', '#ffc21a', 12], hz: ['CONSOLE', '◆', '#6ff6ff', 12] };
+const COM = { mk: new Map(), wheel: false, zT: 0, cd: 0, geo: null, rgeo: null, v3: null };
+function markTarget(e) { if (e == null) return null; if (typeof e === 'string') { if (e[0] === 'r') return G.rv.get(e.slice(1)) || null; if (e[0] === 'p') return G.pv.get(+e.slice(1)) || null; } return G.ev.get(e) || null; }
+// what is under the crosshair: an enemy (or a rival in versus), a downed crewmate, a car, a part, or else the ground you look at
+function pingPress() {
+  const me = G.me; if (!me || G.mode !== 'game' || G.t < COM.cd) return; COM.cd = G.t + 0.5;
+  const o = R.cam.position, f = camFwd(new THREE.Vector3()), v = new THREE.Vector3(); let best = null, bs = 1e9;
+  const take = (x, y, z, r, m, bias = 0) => { v.set(x - o.x, y - o.y, z - o.z); const d = v.length(); if (d > 180 || d < 1.5) return; const a = v.normalize().angleTo(f), tol = Math.atan(r / d) + 0.035; if (a > tol) return; const s = a / tol + d / 300 + bias; if (s < bs) { bs = s; best = Object.assign({ x, y: y - r * 0.5, z }, m); } };
+  if (me.down || me.dead) best = { k: 'help', x: me.x, y: me.y, z: me.z };
+  else {
+    for (const E of G.ev.values()) take(E.x, E.y + 2.6 * E.s, E.z, 2.4 * E.s, { k: 'foe', e: E.id, y0: E.y });
+    for (const r of G.rv.values()) { if (G.vs && !r.down) take(r.x, r.y + 2.6, r.z, 2.2, { k: 'foe', e: 'r' + r.id }); else if (!G.vs && r.down && !r.dead) take(r.x, r.y + 1.5, r.z, 2.2, { k: 'help' }); }
+    for (const P of G.pv.values()) if (P.type === 'car' || P.type === 'van') take(P.x, P.y + 1, P.z, 2.4, { k: 'car', e: 'p' + P.id }, 0.15);
+    for (const K of G.kv.values()) take(K.x, (K.m ? K.m.position.y : 0) + 1, K.z, 1.8, { k: 'part' }, 0.1);
+    if (best && best.y0 !== undefined) best.y = best.y0;
+    if (!best) { let t = 60; if (f.y < -0.01) t = Math.min(150, (o.y - 0.5) / -f.y); const x = clamp(o.x + f.x * t, -ARENA, ARENA), z = clamp(o.z + f.z * t, -ARENA, ARENA); best = { k: 'go', x, z, y: groundAt(x, z, 40) }; }
+  }
+  toHost({ t: 'mk', k: best.k, x: +best.x.toFixed(1), y: +(best.y || 0).toFixed(1), z: +best.z.toFixed(1), e: best.e });
+}
+function markBeam(col) {
+  if (!COM.geo) { COM.geo = new THREE.CylinderGeometry(0.16, 0.16, 44, 6, 1, true); COM.geo.translate(0, 22, 0); COM.rgeo = new THREE.RingGeometry(1.1, 1.45, 28); COM.rgeo.rotateX(-Math.PI / 2); }
+  const g = new THREE.Group(), m1 = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), m2 = m1.clone();
+  const r = new THREE.Mesh(COM.rgeo, m2); r.position.y = 0.2; g.add(new THREE.Mesh(COM.geo, m1), r); g.userData.mats = [m1, m2]; return g;
+}
+function markAdd(m) {
+  if (G.mode !== 'game' || !G.me) return; const D = MK[m.k] || MK.go, id = m.id; markDel(id);
+  const n = chatClean(m.n).slice(0, 14), pc = paintCss(m.c), el = document.createElement('div'); el.className = 'mk new'; el.style.setProperty('--mc', D[2]);
+  el.innerHTML = `<b><i>${D[1]}</i></b><span style="border-left-color:${pc}">${n ? `<em style="color:${pc};font-style:normal">${esc(n)}</em> ` : ''}${D[0]}<small></small></span>`; $('marks').appendChild(el);
+  const beam = markBeam(D[2]), x = +m.x || 0, y = +m.y || 0, z = +m.z || 0; beam.position.set(x, y, z); R.scene.add(beam);
+  const T = markTarget(m.e), M = { k: m.k, x, y, z, e: T ? m.e : null, t: G.t, life: m.life || D[3], el, beam, col: D[2], dd: -1 };
+  COM.mk.set(id, M); setTimeout(() => el.classList.remove('new'), 600);
+  if (!m.quiet) uiSnd('ping', id === NET.myId ? 0.6 : 1);
+  if (id !== NET.myId && !m.quiet) feed(`<b style="color:${pc}">${esc(n)}</b> pinged: ${esc(D[0].toLowerCase())}`);
+}
+function markDel(id) { const M = COM.mk.get(id); if (!M) return; M.el.remove(); R.scene.remove(M.beam); for (const m of M.beam.userData.mats) m.dispose(); COM.mk.delete(id); }
+function markClear() { for (const id of [...COM.mk.keys()]) markDel(id); wheelShow(false); COM.zT = 0; }
+function marksUpdate() {
+  if (!COM.mk.size) return; const w = innerWidth, h = innerHeight, me = G.me, v3 = COM.v3 || (COM.v3 = new THREE.Vector3());
+  for (const [id, M] of COM.mk) {
+    const age = G.t - M.t; if (age > M.life) { markDel(id); continue; }
+    // a ping on an enemy, a rival or a car rides along with it; when it is gone the ping fades out a second later
+    if (M.e != null) { const T = markTarget(M.e); if (T) { M.x = T.x; M.y = T.y; M.z = T.z; M.hs = T.s || 1; } else { M.e = null; M.life = Math.min(M.life, age + 1); } }
+    M.beam.position.set(M.x, M.y, M.z); const fade = clamp(M.life - age, 0, 1), pulse = 0.28 + 0.1 * Math.sin(G.t * 6);
+    M.beam.userData.mats[0].opacity = pulse * fade; M.beam.userData.mats[1].opacity = (pulse + 0.25) * fade; M.beam.children[1].scale.setScalar(1 + (age * 1.4) % 1.2);
+    v3.set(M.x, M.y + (M.k === 'foe' ? 5.6 * (M.hs || 1) + 0.8 : 3), M.z).project(R.cam); let sx = v3.x, sy = v3.y; const behind = v3.z > 1; if (behind) { sx = -sx; sy = -sy; }
+    const edge = behind || Math.abs(sx) > 0.92 || Math.abs(sy) > 0.86; if (edge) { const k = Math.max(Math.abs(sx) / 0.92, Math.abs(sy) / 0.86); if (k < 1e-3) { sx = 0; sy = -0.86; } else { sx /= k; sy /= k; } }
+    M.el.style.left = ((sx + 1) / 2 * w) + 'px'; M.el.style.top = ((1 - sy) / 2 * h) + 'px'; M.el.style.opacity = fade; M.el.classList.toggle('edge', edge);
+    const dd = Math.round(Math.hypot(M.x - me.x, M.z - me.z)); if (dd !== M.dd) { M.dd = dd; M.el.querySelector('small').textContent = dd + ' m'; }
+  }
+}
+function wheelShow(on) {
+  COM.wheel = on; const q = $('qwheel'); if (!q) return; q.classList.toggle('hide', !on);
+  if (on) q.innerHTML = QUICK.map((t, i) => `<div class="q${i}">${PAD.act ? padGlyph('ABXY'[i]) : `<kbd>${i + 1}</kbd>`}${esc(t)}</div>`).join('') + '<div class="qt">QUICK CHAT</div>';
+}
+function quickLine(i) {
+  if (!QUICK[i] || G.mode !== 'game' || !G.me) return; const now = performance.now(); if (now < (COM.qT || 0)) return; COM.qT = now + 700;
+  toHost({ t: 'chat', q: i }); if (i === 0) setTimeout(() => G.me && G.mode === 'game' && toHost({ t: 'mk', k: 'help', x: +G.me.x.toFixed(1), y: +G.me.y.toFixed(1), z: +G.me.z.toFixed(1) }), 500);
+  wheelShow(false); COM.zT = 0;
+}
+// tap the ping key (Z, middle click, or the pad's d-pad right) to ping; hold it a moment for the quick-chat wheel, then pick a line
+function wireComms() {
+  addEventListener('keydown', e => {
+    if (G.mode !== 'game' || (e.target && e.target.tagName === 'INPUT')) return;
+    if (e.code === 'KeyZ' && !e.repeat && !COM.zT) COM.zT = performance.now();
+    const d = /^Digit([1-4])$/.exec(e.code); if (d && !e.repeat) quickLine(+d[1] - 1);
+  });
+  addEventListener('keyup', e => { if (e.code !== 'KeyZ') return; const held = COM.zT; COM.zT = 0; if (COM.wheel) wheelShow(false); else if (held && G.mode === 'game') pingPress(); });
+  $('cv').addEventListener('mousedown', e => { if (e.button === 1 && G.mode === 'game') { e.preventDefault(); pingPress(); } });
+}
+function commsTick() { if (COM.zT && !COM.wheel && performance.now() - COM.zT > 280) wheelShow(true); }
+
+// ---------- training: a short walk through the controls, on the first solo run or from the Training button ----------
+const TUTKEY = 'scrapwar.tut', TUT = { on: false, want: '', hold: false, i: 0, okT: 0, drawT: 0 };
+function tutSeen() { try { return !!localStorage.getItem(TUTKEY); } catch (e) { return true; } }
+const loKey = me => [me.la, me.ra, me.legs, me.core].join();
+const tutThrows = () => (H.stats[NET.myId] || {}).throws || 0;
+// open ground near the pilot, ahead if it can be: not under a deck or on a container, not in a hazard
+function tutAhead(d) {
+  const me = G.me;
+  for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, 3.14]) for (const k of [1, 0.6, 1.5]) { const a = me.yaw + da, x = clamp(me.x - Math.sin(a) * d * k, -ARENA + 6, ARENA - 6), z = clamp(me.z - Math.cos(a) * d * k, -ARENA + 6, ARENA - 6); if (groundAt(x, z, 40) < 0.3 && !hazardZone(x, z, 2)) return [x, z]; }
+  return [me.x, me.z];
+}
+function tutMark(k, x, y, z, e) { markAdd({ id: 'tut', k, x, y, z, e, n: 'Training', life: 1e6, quiet: 1 }); }
+const TSTEPS = [
+  { t: () => `${keyGlyph('move')} Walk a few steps`, ok: (T, me) => Math.hypot(me.x - T.x0, me.z - T.z0) > 7 },
+  { t: () => `${keyGlyph('aim')} Look around`, s: 'Click the screen first if the mouse does not turn you', ok: T => T.turn > 2 },
+  { t: () => `${keyGlyph('fire1')} Fire your left arm`, s: 'Each arm is its own weapon', ok: T => T.fl },
+  { t: () => `${keyGlyph('fire2')} Fire your right arm`, s: 'Hold both to fire together', ok: T => T.fr },
+  { t: () => `Walk to the marked car and press ${keyGlyph('use')} to lift it`, s: 'Held up, a car blocks shots from the front', go: () => { const [x, z] = tutAhead(10), id = H.nextProp++, P = { id, type: 'car', x, y: 3, z, rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -5, vz: 0, wx: 0, wz: 0, hp: PROPS.car.hp, held: 0, rest: false, dirty: true }; [P.x, P.z] = pushOut(P.x, P.z, 3, 0, 5); H.pr.set(id, P); emitAll({ t: 'ps', p: [id, 'car', P.x, P.y, P.z, P.ry] }); tutMark('car', P.x, 0, P.z, 'p' + id); }, ok: (T, me) => !!me.held },
+  { t: () => `${keyGlyph('click')} Throw it`, s: 'Thrown cars hit hard, and explode when wrecked', ok: T => tutThrows() > T.th },
+  { t: () => `Hold ${keyGlyph('use')} on the glowing part to bolt it on`, s: 'A new part fully repairs that limb', go: (T, me) => { const p = Object.keys(PARTS.arm).find(k => !PARTS.arm[k].sup && k !== me.la && k !== me.ra && k !== 'shield'), [x, z] = tutAhead(7), K = p && spawnPickup('arm', p, x, z); if (K) tutMark('part', K.x, 0, K.z); }, ok: (T, me) => loKey(me) !== T.lo },
+  { t: () => `${keyGlyph('vent')} Vent your heat`, s: 'Firing builds heat. Too much locks your arms', go: (T, me) => { me.heat = Math.max(me.heat, PARTS.core[me.core].heatCap * 0.7); }, ok: (T, me) => me.ventT > G.t },
+  { t: () => `${keyGlyph('od')} Overdrive is charged: use it`, s: 'Hits fill it. No heat, faster fire, half damage taken', go: (T, me) => { me.ult = 100; }, ok: (T, me) => me.od > 0 },
+  { t: () => `Hold ${keyGlyph('use')} at the marked console`, s: 'Consoles turn the yard\'s hazards on your enemies', go: (T, me) => { const c = CONSOLES.filter(c => c.cd <= 0).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] || CONSOLES[0]; tutMark('hz', c.x, 0, c.z); }, ok: () => CONSOLES.some(c => c.cd > c.max - 4) },
+];
+function tutStart(hold) {
+  Object.assign(TUT, { on: true, hold, i: 0, okT: 0 }); $('tut').classList.remove('hide'); $('bSkipTut').classList.remove('hide');
+  if (!hold && G.wstate === 'pre') G.wtimer = 45; // a first solo run: the first drop waits 45 s, a Training run waits until you are done
+  tutBegin();
+}
+function tutBegin() {
+  const me = G.me; markDel('tut'); if (!me) return;
+  if (TUT.i >= TSTEPS.length) return tutDone(true);
+  Object.assign(TUT, { x0: me.x, z0: me.z, turn: 0, yaw: me.yaw, pitch: me.pitch, fl: 0, fr: 0, cl: me.cd.la, cr: me.cd.ra, th: tutThrows(), lo: loKey(me) });
+  const S = TSTEPS[TUT.i]; if (S.go) try { S.go(TUT, me); } catch (e) { }
+  tutDraw(false);
+}
+function tutDraw(ok) {
+  const S = TSTEPS[TUT.i], n = TSTEPS.length, el = $('tut'); if (!S) return; TUT.drawT = G.t + 0.5; el.classList.toggle('ok', !!ok);
+  el.innerHTML = `<div class="tt"><span>TRAINING</span><span>${TUT.i + 1} / ${n}</span></div><div class="tx">${ok ? '✓ ' : ''}${S.t()}${S.s ? `<small>${esc(S.s)}</small>` : ''}</div><div class="pips">${TSTEPS.map((x, i) => `<i class="${i < TUT.i || (ok && i === TUT.i) ? 'd' : i === TUT.i ? 'c' : ''}"></i>`).join('')}</div><div class="sk">${keyGlyph('pause')} then Skip training to stop</div>`;
+}
+function tutTick() {
+  if (!TUT.on || G.mode !== 'game' || !G.me) return; const me = G.me;
+  if (TUT.hold && G.wstate === 'pre') { G.wtimer = Math.max(G.wtimer, 8); const w = $('ws'), t = 'The first drop waits until training is done'; if (w.textContent !== t) w.textContent = t; }
+  TUT.turn += Math.abs(angDiff(TUT.yaw, me.yaw)) + Math.abs(me.pitch - TUT.pitch); TUT.yaw = me.yaw; TUT.pitch = me.pitch;
+  if (me.cd.la > TUT.cl + 1e-3) TUT.fl = 1; if (me.cd.ra > TUT.cr + 1e-3) TUT.fr = 1; TUT.cl = me.cd.la; TUT.cr = me.cd.ra;
+  if (TUT.okT) { if (G.t - TUT.okT > 0.9) { TUT.okT = 0; TUT.i++; tutBegin(); } return; }
+  if (TSTEPS[TUT.i].ok(TUT, me)) { TUT.okT = G.t; uiSnd('step2'); tutDraw(true); } else if (G.t > TUT.drawT) tutDraw(false);
+}
+function tutDone(done) {
+  if (!TUT.on) return; TUT.on = false; markDel('tut'); $('tut').classList.add('hide'); $('bSkipTut').classList.add('hide');
+  try { localStorage.setItem(TUTKEY, '1'); } catch (e) { }
+  if (G.mode === 'game' && !G.vs && G.wstate === 'pre') G.wtimer = Math.min(G.wtimer, 8);
+  if (done) { banner('TRAINING COMPLETE', 'The first drop is coming. Good hunting', 2.6); stinger('clear'); }
+}
+function howtoHtml() {
+  const k = keyGlyph;
+  return `<h3>THE IDEA</h3><p>Pilot a junkyard mech with up to 5 friends. <b>Waves</b>: hold the yard against endless drops, with a Juggernaut every 5th. <b>Versus</b>: everyone for themselves, most scraps wins. <b>Titan</b>: one giant mech against everyone. Scrap it to become it.</p>
+<h3>FIGHTING</h3><p>${k('fire1')} ${k('fire2')} fire each arm. Hit the glowing chest vents for triple damage. Firing builds heat: ${k('vent')} vents it. Hits charge Overdrive, ${k('od')}.</p>
+<h3>SCRAP</h3><p>Shot-off limbs drop as glowing parts. Hold ${k('use')} on one to bolt it on: it fully repairs that limb. Juggernauts drop super weapons with limited shots.</p>
+<h3>THE YARD</h3><p>${k('use')} lifts cars and barrels as a shield, ${k('click')} throws them. Consoles slam the compactor, swing the crane or set off the molten pit. Jump pads throw you onto the decks.</p>
+<h3>CREW</h3><p>A downed crewmate comes back if you hold ${k('use')} beside them. ${k('ping')} pings what you aim at; hold it for quick chat. ${k('crew')} shows the crew.</p>
+<p style="color:var(--dim);margin-top:8px">New here? <b>Training</b> walks you through it in about two minutes.</p>`;
 }
 
 // ---------- input ----------
@@ -474,7 +719,8 @@ function wireInput() {
   addEventListener('contextmenu', e => { if (G.mode === 'game') e.preventDefault(); });
   document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; $('pause').classList.toggle('hide', G.locked || G.mode !== 'game' || !G.wasLocked); if (G.locked) G.wasLocked = true; });
   $('sens').value = CFG.sens || 1; $('sens2').value = CFG.sens || 1;
-  for (const [a, b, k, d] of [['vol', 'vol2', 'vol', 1], ['mus', 'mus2', 'music', 0.6]]) { $(a).value = $(b).value = CFG[k] ?? d; for (const id of [a, b]) $(id).addEventListener('input', e => { CFG[k] = +e.target.value; $(a).value = $(b).value = CFG[k]; saveCfg(); }); }
+  // the mixer: master, effects, music (subtle by default) and interface
+  for (const [a, b, k, d] of [['vol', 'vol2', 'vol', 1], ['sfxv', 'sfxv2', 'sfxv', 1], ['mus', 'mus2', 'music', 0.5], ['uiv', 'uiv2', 'uiv', 1]]) { $(a).value = $(b).value = CFG[k] ?? d; for (const id of [a, b]) $(id).addEventListener('input', e => { CFG[k] = +e.target.value; $(a).value = $(b).value = CFG[k]; saveCfg(); if (k === 'uiv') { mixTick(0); uiSnd('click'); } }); }
   for (const id of ['sens', 'sens2']) $(id).addEventListener('input', e => { CFG.sens = +e.target.value; $('sens').value = $('sens2').value = CFG.sens; saveCfg(); });
   const fovT = () => { $('fovv').textContent = $('fovv2').textContent = CFG.fov + '°'; };
   $('fov').value = $('fov2').value = CFG.fov; fovT(); for (const id of ['fov', 'fov2']) $(id).addEventListener('input', e => { CFG.fov = +e.target.value; $('fov').value = $('fov2').value = CFG.fov; fovT(); saveCfg(); });
@@ -490,6 +736,7 @@ function wireInput() {
   }
   applyHud();
   $('bResume').onclick = () => { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
+  $('bSkipTut').onclick = () => { tutDone(false); banner('TRAINING SKIPPED', 'How to play in the garage has the short version', 2); try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } };
   $('bQuit').onclick = () => { if (!NET.host) toHost({ t: 'bye' }); toMenu(); };
   addEventListener('mousemove', e => { if (!G.locked || !G.me || G.mode !== 'game') return; const s = 0.0022 * (CFG.sens || 1); if (FC.on) { FC.yaw -= e.movementX * s; FC.pitch = clamp(FC.pitch - e.movementY * s, -1.45, 1.45); return; } G.me.yaw -= e.movementX * s; G.me.pitch = clamp(G.me.pitch - e.movementY * s * (CFG.inv ? -1 : 1), -1.1, 1.1); });
 }
@@ -520,13 +767,13 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   padPoll(dt);
   if (G.mode === 'game' && G.t > 3) autoQuality(dt);
-  MUS.on = G.mode === 'game'; musicTick(); if (AU.master) AU.master.gain.value = 0.55 * (CFG.vol ?? 1);
+  MUS.on = G.mode === 'game'; mixTick(dt); lobbyTick(); commsTick();
   if (G.mode === 'game' || G.mode === 'over') {
     G.t += dt;
     if (G.me && G.mode === 'game') updateMe(dt);
     if (NET.host) { hostStep(dt); if (G.mode === 'game') pingTick(); }
     viewsUpdate(dt); fxUpdate(dt);
-    if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); }
+    if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); marksUpdate(); tutTick(); }
     post(R.scene, R.cam);
   } else menuRender(dt);
 }
@@ -551,7 +798,7 @@ function bgTicker() {
 function boot() {
   splash(); bgTicker();
   NET.onClientMsg = onClient; NET.onMsg = hostMsg;
-  wireMenu(); wireInput();
+  wireMenu(); wireInput(); wireLobby(); wireComms();
   try { initRenderer(); menuInit(); applyQuality(!CFG.q || CFG.q === 'auto' ? 'med' : CFG.q); }
   catch (e) { $('panel').insertAdjacentHTML('afterbegin', '<p style="background:#5a1a10;padding:10px;border-radius:6px">This browser could not start 3D graphics (WebGL). Try Chrome or Edge, and turn on hardware acceleration in its settings.</p>'); $('bSolo').disabled = $('bHost').disabled = $('bJoin').disabled = true; return; }
   renderGarage();
