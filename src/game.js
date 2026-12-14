@@ -490,7 +490,7 @@ function respawnVs() {
   const me = G.me; if (!me || G.mode !== 'game') return;
   const best = vsSpawnPick(); // far from everyone; in teams, clear of the enemy and near a teammate (versus.js)
   me.x = best[0]; me.z = best[1]; me.y = groundAt(me.x, me.z, 10); me.yaw = Math.atan2(me.x, me.z); me.down = false; me.up = {}; me.max = maxHp(me); me.hp = Object.assign({}, me.max); me.heat = 0; me.lock = 0;
-  $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1); vsRespawned(me);
+  $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1); vsRespawned(me); frankRespawn(me);
 }
 function dropLimb(E, side) {
   const A = E.M.arms[side]; if (!A || !A.visible) return; const p = new THREE.Vector3(); A.getWorldPosition(p);

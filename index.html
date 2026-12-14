@@ -4711,7 +4711,7 @@ function respawnVs() {
   const me = G.me; if (!me || G.mode !== 'game') return;
   const best = vsSpawnPick(); // far from everyone; in teams, clear of the enemy and near a teammate (versus.js)
   me.x = best[0]; me.z = best[1]; me.y = groundAt(me.x, me.z, 10); me.yaw = Math.atan2(me.x, me.z); me.down = false; me.up = {}; me.max = maxHp(me); me.hp = Object.assign({}, me.max); me.heat = 0; me.lock = 0;
-  $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1); vsRespawned(me);
+  $('downed').classList.add('hide'); buildFpArms(); sfx('boot'); banner('BACK IN', 'Get them back', 1); vsRespawned(me); frankRespawn(me);
 }
 function dropLimb(E, side) {
   const A = E.M.arms[side]; if (!A || !A.visible) return; const p = new THREE.Vector3(); A.getWorldPosition(p);
@@ -7155,7 +7155,7 @@ function frankWreck(p, sup, fw, kk) {
 function frankHostStep(dt) {
   if (!H.fw || !H.fw.size) return;
   for (const W of [...H.fw.values()]) { W.t -= dt; W.dib -= dt; if (W.t <= 0) { H.fw.delete(W.id); emitAll({ t: 'fw', k: 'del', w: W.id }); } }
-  const now = performance.now(); for (const [id, R] of H.fwReq) if (now - R.at > 6000) H.fwReq.delete(id);
+  for (const [id, R] of H.fwReq) if (!H.fw.has(R.w) || !H.pl.has(id)) H.fwReq.delete(id); // one hold a pilot at most; a slow page may take a while to finish it
 }
 // why this pilot may not rip this wreck now, or ''
 function frankNo(W, p) {
@@ -7339,7 +7339,7 @@ function frankClient(m) {
     const arms = m.a.slice(0, 2).filter(a => Array.isArray(a) && (a[0] === 'la' || a[0] === 'ra') && hasOwn(PARTS.arm, a[1])).map(a => ({ side: a[0], part: a[1], up: !isSup(a[1]) && (a[2] > 0 || (Array.isArray(a[3]) && a[3].length)) ? upsOf({ [a[0]]: { t: a[2] | 0, m: Array.isArray(a[3]) ? a[3] : [] } }, { [a[0]]: a[1] })[a[0]] || null : null, ammo: isSup(a[1]) ? clamp(a[4] | 0, 0, PARTS.arm[a[1]].ammo) : 0, gone: false }));
     if (!arms.length) return; const vid = String(m.id || '').slice(0, 64), I = vid === NET.myId ? me : G.rv.get(vid) ? G.rv.get(vid).info : null;
     const W = { w, vid, name: String(m.n || '?').slice(0, 14), x, z, yaw: +m.yaw || 0, kid: String(m.kid || '').slice(0, 64), dibT: G.t + clamp(+m.dib || 0, 0, FRANK.dibs), arms, t0: G.t };
-    if (G.fwv.has(w)) frankDrop(G.fwv.get(w)); G.fwv.set(w, W); frankModel(W, I);
+    if (G.fwv.has(w)) frankDrop(G.fwv.get(w)); G.fwv.set(w, W); frankModel(W, I); if (vid === NET.myId) me.fwd = true;
   } else if (m.k === 'del') { const W = G.fwv.get(w); if (W) { frankDrop(W); smoke(W.x, 1, W.z, 8, 1.5, 0.2, 2); G.fwv.delete(w); } }
   else if (m.k === 'rip') {
     const W = G.fwv.get(w), A = W && W.arms.find(a => a.side === m.side && !a.gone);
@@ -7381,7 +7381,8 @@ function frankText(it) {
   const nm = `<b style="color:${col}">${esc(upName('arm', A.part, A.up))}</b>`;
   if (it.no) return `Rip ${nm} off <b>${esc(W.name)}</b> <small>· ${esc(it.no)}</small>`;
   const cur = me[slot], lost = !cur || !(me.hp[slot] > 0);
-  let h = `Hold ${keyGlyph('use')} · Rip ${nm} off <b>${esc(W.name)}</b> → ${SLOTNAME[slot]} <small>(${lost ? 'empty arm' : 'replaces ' + esc(upName('arm', cur, (me.up || {})[slot]))})</small> · ${keyGlyph('swap')} other arm`;
+  // on a touch screen the Use and Swap buttons sit beside the prompt: it stays short enough to keep clear of them
+  let h = `Hold ${keyGlyph('use')} · Rip ${nm} off <b>${esc(W.name)}</b> → ${SLOTNAME[slot]}` + (TOUCH.act ? '' : ` <small>(${lost ? 'empty arm' : 'replaces ' + esc(upName('arm', cur, (me.up || {})[slot]))})</small> · ${keyGlyph('swap')} other arm`);
   const ms = A.up && A.up.m.length ? ' · ' + A.up.m.map(k => MODS[k].name).join(' · ') : '';
   h += `<span class="sub"><span class="tg">STOLEN ARM</span> · ${esc(partFx('arm', A.part))}${esc(ms)}${A.ammo ? ` · <b>${A.ammo}/${P.ammo} shots</b>` : ''}</span>`;
   return h;
@@ -7389,6 +7390,11 @@ function frankText(it) {
 function frankHold(it) { if (it.no || !it.A) { sfx('clank', 0.3); return null; } toHost({ t: 'rip0', w: it.id }); return { kind: 'rip', id: it.id, slot: it.slot2, t: 0, need: FRANK.hold }; }
 function frankDone(h) { toHost({ t: 'rip', w: h.id, slot: h.slot }); }
 function frankSwap() { const it = G.hint; if (!it || it.no) return; const side = it.slot2 === 'la' ? 'ra' : 'la'; G.fwPick = { w: it.id, side }; it.slot2 = side; if (G.hold && G.hold.kind === 'rip' && G.hold.id === it.id) G.hold.slot = side; sfx('clank', 0.5); }
+// back in after leaving a wreck: the garage loadout, as picked before the match
+function frankRespawn(me) {
+  if (!me.fwd) return; me.fwd = false; const g = partsOf(myInfo(), false);
+  for (const s of ['la', 'ra', 'legs', 'core']) me[s] = g[s]; me.up = {}; me.frm = null; me.max = maxHp(me); me.hp = Object.assign({}, me.max); buildFpArms(); sendInfo();
+}
 // the HUD's weapon label: where a stolen arm came from
 function frankLbl(s) { const me = G.me, f = me && me.frm && me.frm[s]; return f && f.part === me[s] ? ` · <span style="color:#ffb35a">from ${esc(f.n)}</span>` : ''; }
 function frankView(dt) {
@@ -7419,7 +7425,7 @@ function hackView(dt) {
 // the look: the boss bar in hack red, the hacked pilot's screen tinted and twitching
 (function hackCss() {
   const s = document.createElement('style');
-  s.textContent = '#boss.hk{color:#ff6a85}#boss.hk .bar{border-color:#7a1030;background:#1e0410}#boss.hk .bar i{background:linear-gradient(90deg,#ff1a4a,#ff7ab0)}'
+  s.textContent = '#boss.hk{color:#ff6a85;top:106px}#boss.hk .bar{border-color:#7a1030;background:#1e0410}#boss.hk .bar i{background:linear-gradient(90deg,#ff1a4a,#ff7ab0)}'
     + '#hkfx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;box-shadow:inset 0 0 160px 46px #ff0a3acc;background:repeating-linear-gradient(0deg,#ff10400f 0 2px,#0000 2px 5px)}'
     + 'body.hacked #hkfx{opacity:1;animation:hkg 2.6s steps(1) infinite}@keyframes hkg{0%{transform:none}90%{transform:translateX(4px)}92%{transform:translateX(-5px)}94%{transform:none}97%{transform:translateY(2px)}}'
     + '@media (prefers-reduced-motion:reduce){body.hacked #hkfx{animation:none}}';
