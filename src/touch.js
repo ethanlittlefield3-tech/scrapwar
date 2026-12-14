@@ -189,7 +189,7 @@ function touchUi() {
   const armNm = s => !me[s] ? 'empty' : me.hp[s] > 0 ? PARTS.arm[me[s]].name : 'LOST';
   const fl = spec ? ['NEXT', ''] : me.held ? ['THROW', ''] : ['L FIRE', armNm('la')], fr = spec ? ['NEXT', ''] : me.held ? ['DROP', ''] : ['R FIRE', armNm('ra')];
   const use = it && !me.down && !spec ? [USEWORD[it.kind] || 'USE', it.kind === 'scav' || it.kind === 'rev' || it.kind === 'open' || it.kind === 'hz' ? 'hold' : ''] : null;
-  const swap = !!(it && it.kind === 'scav' && !it.no && (SLOTKIND[it.slot] || it.slot) === 'arm' && !spec);
+  const swap = !!(it && ((it.kind === 'scav' && !it.no && (SLOTKIND[it.slot] || it.slot) === 'arm') || (it.kind === 'rip' && !it.no)) && !spec);
   const odR = me.ult >= 100, ventOk = !(me.ventT > G.t) && me.heat >= 5;
   const vis = { use: !!use, swap, cam: fcAllowed() && !use, bash: !spec, vent: !spec, jump: !spec || fc, boost: !spec || fc, od: !spec || fc, full: fsOk() };
   const dr = rdTouch(vis, fl, fr); // flying a repair drone: beam, mark, up and down (drone.js)
