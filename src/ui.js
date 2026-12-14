@@ -45,7 +45,7 @@ function hudUpdate(dt) {
   // wave readout
   if (G.vs) vsHud(); // the clock, the live scoreboard, the core and the spawn shield (versus.js)
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
-  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
+  $('ws').textContent = dftWs() || (G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''); } // dftWs: the salvage draft holds the break (draft.js)
   if (!G.vs) $('vsb').classList.add('hide'); $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
   radar();
 }
@@ -401,6 +401,7 @@ function cleanupMatch() {
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
   G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null; vsCleanup();
+  rdCleanup(); dftCleanup(); // repair drones, the salvage draft (drone.js, draft.js)
 }
 function startMatch(m, already) {
   cleanupMatch();
@@ -747,12 +748,12 @@ function wireInput() {
   cv.addEventListener('mousedown', e => {
     if (G.mode !== 'game') return; audioInit();
     if (!G.locked) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } }
-    if (G.me && G.me.dead) { if (FC.on) fcExit(); else specNext(); return; }
+    if (G.me && G.me.dead && !rdFlying()) { if (FC.on) fcExit(); else specNext(); return; } // flying a repair drone, the buttons fire its beam and mark (drone.js)
     if (e.button === 0) G.mouse.l = true; if (e.button === 2) G.mouse.r = true;
   });
   addEventListener('mouseup', e => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
   addEventListener('contextmenu', e => { if (G.mode === 'game') e.preventDefault(); });
-  document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; $('pause').classList.toggle('hide', G.locked || G.mode !== 'game' || !G.wasLocked); if (G.locked) G.wasLocked = true; });
+  document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; $('pause').classList.toggle('hide', G.locked || G.mode !== 'game' || !G.wasLocked || dftFree()); if (G.locked) G.wasLocked = true; });
   $('sens').value = CFG.sens || 1; $('sens2').value = CFG.sens || 1;
   // the mixer: master, effects, music (subtle by default) and interface
   for (const [a, b, k, d] of [['vol', 'vol2', 'vol', 1], ['sfxv', 'sfxv2', 'sfxv', 1], ['mus', 'mus2', 'music', 0.5], ['uiv', 'uiv2', 'uiv', 1]]) { $(a).value = $(b).value = CFG[k] ?? d; for (const id of [a, b]) $(id).addEventListener('input', e => { CFG[k] = +e.target.value; $(a).value = $(b).value = CFG[k]; saveCfg(); if (k === 'uiv') { mixTick(0); uiSnd('click'); } }); }

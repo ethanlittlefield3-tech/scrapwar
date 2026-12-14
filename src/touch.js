@@ -112,12 +112,12 @@ function aimBy(dx, dy) {
   const me = G.me; if (!me || (!dx && !dy)) return;
   const s = 2.6 / Math.max(320, Math.min(innerWidth, innerHeight)) * (CFG.tsens || 1) * (G.aimE && !FC.on ? 0.5 : 1), inv = CFG.inv ? -1 : 1;
   if (FC.on) { FC.yaw -= dx * s; FC.pitch = clamp(FC.pitch - dy * s, -1.45, 1.45); return; }
-  if (me.dead) return;
+  if (me.dead && !rdFlying()) return;
   me.yaw -= dx * s; me.pitch = clamp(me.pitch - dy * s * inv, -1.1, 1.1);
 }
 function btnDown(el, t) {
   const id = el.dataset.tb, me = G.me; el.classList.add('dn'); TOUCH.btn.set(t.identifier, { id, el, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY });
-  if (id === 'fl' || id === 'fr') { if (me.dead && !G.vs) { if (FC.on) fcExit(); else specNext(); return; } const s = id === 'fl' ? 'l' : 'r'; G.mouse[s] = true; TOUCH.fire[s] = true; return; }
+  if (id === 'fl' || id === 'fr') { if (me.dead && !G.vs && !rdFlying()) { if (FC.on) fcExit(); else specNext(); return; } const s = id === 'fl' ? 'l' : 'r'; G.mouse[s] = true; TOUCH.fire[s] = true; return; }
   if (id === 'menu') return touchPause(true);
   if (id === 'full') return touchFull();
   if (id === 'boost') { TOUCH.boostB = true; return shiftSync(); }
@@ -185,20 +185,21 @@ function touchFrame(dt) {
 }
 // which buttons show and what they say, ten times a second
 function touchUi() {
-  const me = G.me, it = G.hint, spec = me.dead && !G.vs, fc = FC.on && fcAllowed();
+  const me = G.me, it = G.hint, spec = me.dead && !G.vs && !rdFlying(), fc = FC.on && fcAllowed();
   const armNm = s => !me[s] ? 'empty' : me.hp[s] > 0 ? PARTS.arm[me[s]].name : 'LOST';
   const fl = spec ? ['NEXT', ''] : me.held ? ['THROW', ''] : ['L FIRE', armNm('la')], fr = spec ? ['NEXT', ''] : me.held ? ['DROP', ''] : ['R FIRE', armNm('ra')];
   const use = it && !me.down && !spec ? [USEWORD[it.kind] || 'USE', it.kind === 'scav' || it.kind === 'rev' || it.kind === 'open' || it.kind === 'hz' ? 'hold' : ''] : null;
   const swap = !!(it && it.kind === 'scav' && !it.no && (SLOTKIND[it.slot] || it.slot) === 'arm' && !spec);
   const odR = me.ult >= 100, ventOk = !(me.ventT > G.t) && me.heat >= 5;
   const vis = { use: !!use, swap, cam: fcAllowed() && !use, bash: !spec, vent: !spec, jump: !spec || fc, boost: !spec || fc, od: !spec || fc, full: fsOk() };
+  const dr = rdTouch(vis, fl, fr); // flying a repair drone: beam, mark, up and down (drone.js)
   const sig = JSON.stringify([fl, fr, use, vis, odR, ventOk, me.ult | 0]); if (sig === TOUCH.sig) return; TOUCH.sig = sig;
   const set = (id, b, s) => { const e = $('tb_' + id); if (!e) return; if (e.firstChild.textContent !== b) e.firstChild.textContent = b; if (e.lastChild.textContent !== s) e.lastChild.textContent = s; };
   set('fl', fl[0], fl[1]); set('fr', fr[0], fr[1]); if (use) set('use', use[0], use[1]);
-  set('od', 'OD', odR ? 'ready' : Math.floor(me.ult) + '%');
+  set('od', 'OD', odR ? 'ready' : Math.floor(me.ult) + '%'); set('jump', dr ? 'UP' : 'JUMP', ''); set('bash', dr ? 'DOWN' : 'BASH', '');
   for (const [id, v] of Object.entries(vis)) { const e = $('tb_' + id); if (e && e.classList.contains('hide') === v) { e.classList.toggle('hide', !v); if (!v) { for (const [tid, B] of TOUCH.btn) if (B.id === id) { TOUCH.btn.delete(tid); btnUp(B); } } } }
   $('tb_od').classList.toggle('rdy', odR && !spec); $('tb_od').classList.toggle('off', !odR); $('tb_vent').classList.toggle('off', !ventOk);
-  $('tb_fl').classList.toggle('off', !spec && !me.held && !(me.la && me.hp.la > 0)); $('tb_fr').classList.toggle('off', !spec && !me.held && !(me.ra && me.hp.ra > 0));
+  $('tb_fl').classList.toggle('off', !dr && !spec && !me.held && !(me.la && me.hp.la > 0)); $('tb_fr').classList.toggle('off', !dr && !spec && !me.held && !(me.ra && me.hp.ra > 0));
 }
 // ---- wiring ----
 function touchResize() {

@@ -81,11 +81,11 @@ function padGame(gp, b, dn, dt) {
   G.aimE = me.dead ? null : padOnTarget(); const slow = G.aimE && PAD.accT < 0.15 ? 0.5 : 1;
   const ys = 3.4 * (CFG.psens || 1) * acc * slow * dt, ps = 2.3 * (CFG.psens || 1) * Math.min(acc, 1.25) * slow * dt, inv = CFG.inv ? -1 : 1;
   if (FC.on) { FC.yaw -= rx * ys; FC.pitch = clamp(FC.pitch - ry * ps * inv, -1.45, 1.45); }
-  else if (!me.dead) { me.yaw -= rx * ys; me.pitch = clamp(me.pitch - ry * ps * inv, -1.1, 1.1); }
+  else if (!me.dead || rdFlying()) { me.yaw -= rx * ys; me.pitch = clamp(me.pitch - ry * ps * inv, -1.1, 1.1); }
   // triggers fire the arms (with a little hysteresis); scrapped, RT steps to the next pilot or leaves the free camera
   const lt = gp.buttons[PB.LT] ? gp.buttons[PB.LT].value : 0, rt = gp.buttons[PB.RT] ? gp.buttons[PB.RT].value : 0;
   const tl = PAD.trig.l ? lt > TRIG_OFF : lt > TRIG_ON, tr = PAD.trig.r ? rt > TRIG_OFF : rt > TRIG_ON;
-  if (me.dead && !G.vs) { if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
+  if (me.dead && !G.vs && !rdFlying()) { if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
   else { if (tl !== PAD.trig.l) G.mouse.l = tl; if (tr !== PAD.trig.r) G.mouse.r = tr; }
   PAD.trig.l = tl; PAD.trig.r = tr;
   // the quick-chat wheel (hold the d-pad right) takes the face buttons while it is open

@@ -4277,7 +4277,7 @@ function updateMe(dt) {
     me.bleed -= dt; const d = $('downed').firstChild, t = `SYSTEMS DOWN<small>A crewmate can reboot you once: they stand close and hold E. ${Math.max(0, Math.ceil(me.bleed))}s left</small>`; if (d._h !== t) { d.innerHTML = t; d._h = t; }
     if (me.bleed <= 0) die();
   }
-  if (me.dead && !G.vs) { G.sendT -= dt; if (G.sendT <= 0) { G.sendT = 0.25; toHost({ t: 'st', s: [me.x, me.y, me.z, me.yaw, me.pitch, 2, 0, 0, 0, 0, 0] }); } if (specView(dt)) return; }
+  if (me.dead && !G.vs) { G.sendT -= dt; if (G.sendT <= 0) { G.sendT = 0.25; toHost({ t: 'st', s: [me.x, me.y, me.z, me.yaw, me.pitch, 2, 0, 0, 0, 0, 0] }); } if (rdStep(dt) || specView(dt)) return; } // fly the repair drone (drone.js), else watch or the free camera
   // look (keyboard fallback): eases in over a few frames, so a tap nudges and a hold turns. The mouse turns the view directly (wireInput)
   const tr = (K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0), tp = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0);
   G.kTr = lerp(G.kTr || 0, tr, Math.min(1, dt * 10)); G.kTp = lerp(G.kTp || 0, tp, Math.min(1, dt * 10));
@@ -4639,6 +4639,8 @@ function onClient(m) {
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': vsScore(m); break;
     case 'kd': case 'sd': case 'zone': vsMsg(m); break; // the scrapped-by card, sudden death, the core moving (versus.js)
+    case 'dfx': case 'dmk': rdClient(m); break; // a repair beam on you, a drone's mark (drone.js)
+    case 'dfs': case 'dfn': case 'dff': dftClient(m); break; // the salvage draft (draft.js)
     default: worldMsg(m); break;
     case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); supTitan(); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
   }
@@ -4746,6 +4748,7 @@ function applySnap(m) {
   }
   if (m.ti !== undefined && !NET.host && m.ti !== G.titan && m.ti) onClient({ t: 'titan', id: m.ti });
   if (!NET.host) vsZoneSnap(m.vz);
+  rdApply(m); // the repair drones (drone.js)
   if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; G.wev = m.w[4] || null; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }
@@ -4826,6 +4829,7 @@ function viewsUpdate(dt) {
   for (const K of G.kv.values()) { K.m.userData.inner.rotation.y += dt * 1.5; K.m.userData.inner.position.y = 1.4 + Math.sin(G.t * 2 + K.id) * 0.25; }
   supUpdate(dt); warnsUpdate(dt); blackoutView();
   vsView(dt); // the core's ring and beam, spawn shields (versus.js)
+  rdView(dt); dftView(dt); // repair drones and their beams, the salvage draft overlay (drone.js, draft.js)
   worldUpdate(dt);
 }
 // ---------- elites, drones and mortar walkers: what the crew sees and hears ----------
@@ -5162,7 +5166,7 @@ function freeCam(dt) {
 }
 // one line under the SCRAPPED banner; the red overlay steps aside while flying
 function fcHint() {
-  const ok = fcAllowed(), k = keyGlyph, p = PAD.act || TOUCH.act, t = !ok ? '' : FC.on ? (G.vs ? `${k('cam')} back to your mech` : `${k('cam')} or ${k('next')} follow a pilot`) + (p ? ` · ${k('move')} ${k('aim')} fly · ${k('jump')} / ${k('boost')} up, down · hold ${k('od')} fast` : ' · <kbd>WASD</kbd> fly · <kbd>Space</kbd> / <kbd>Shift</kbd> up, down · hold <kbd>Q</kbd> fast') : G.vs ? `${k('cam')} free camera` : `${k('cam')} free camera · ${k('next')} next pilot`;
+  const ok = fcAllowed(), k = keyGlyph, p = PAD.act || TOUCH.act, t = !ok ? '' : FC.on ? (G.vs ? `${k('cam')} back to your mech` : rdHas() ? `${k('cam')} back to your drone` : `${k('cam')} or ${k('next')} follow a pilot`) + (p ? ` · ${k('move')} ${k('aim')} fly · ${k('jump')} / ${k('boost')} up, down · hold ${k('od')} fast` : ' · <kbd>WASD</kbd> fly · <kbd>Space</kbd> / <kbd>Shift</kbd> up, down · hold <kbd>Q</kbd> fast') : G.vs ? `${k('cam')} free camera` : `${k('cam')} free camera · ${k('next')} next pilot`;
   if (t === FC.hint) return; FC.hint = t;
   const h = $('fchint'); if (h) { h.innerHTML = t; h.classList.toggle('hide', !t); }
   $('downed').classList.toggle('fc', FC.on && ok); $('glass').style.visibility = FC.on && ok ? 'hidden' : ''; // no cockpit glass outside the cockpit
@@ -5259,11 +5263,11 @@ function padGame(gp, b, dn, dt) {
   G.aimE = me.dead ? null : padOnTarget(); const slow = G.aimE && PAD.accT < 0.15 ? 0.5 : 1;
   const ys = 3.4 * (CFG.psens || 1) * acc * slow * dt, ps = 2.3 * (CFG.psens || 1) * Math.min(acc, 1.25) * slow * dt, inv = CFG.inv ? -1 : 1;
   if (FC.on) { FC.yaw -= rx * ys; FC.pitch = clamp(FC.pitch - ry * ps * inv, -1.45, 1.45); }
-  else if (!me.dead) { me.yaw -= rx * ys; me.pitch = clamp(me.pitch - ry * ps * inv, -1.1, 1.1); }
+  else if (!me.dead || rdFlying()) { me.yaw -= rx * ys; me.pitch = clamp(me.pitch - ry * ps * inv, -1.1, 1.1); }
   // triggers fire the arms (with a little hysteresis); scrapped, RT steps to the next pilot or leaves the free camera
   const lt = gp.buttons[PB.LT] ? gp.buttons[PB.LT].value : 0, rt = gp.buttons[PB.RT] ? gp.buttons[PB.RT].value : 0;
   const tl = PAD.trig.l ? lt > TRIG_OFF : lt > TRIG_ON, tr = PAD.trig.r ? rt > TRIG_OFF : rt > TRIG_ON;
-  if (me.dead && !G.vs) { if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
+  if (me.dead && !G.vs && !rdFlying()) { if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
   else { if (tl !== PAD.trig.l) G.mouse.l = tl; if (tr !== PAD.trig.r) G.mouse.r = tr; }
   PAD.trig.l = tl; PAD.trig.r = tr;
   // the quick-chat wheel (hold the d-pad right) takes the face buttons while it is open
@@ -5514,12 +5518,12 @@ function aimBy(dx, dy) {
   const me = G.me; if (!me || (!dx && !dy)) return;
   const s = 2.6 / Math.max(320, Math.min(innerWidth, innerHeight)) * (CFG.tsens || 1) * (G.aimE && !FC.on ? 0.5 : 1), inv = CFG.inv ? -1 : 1;
   if (FC.on) { FC.yaw -= dx * s; FC.pitch = clamp(FC.pitch - dy * s, -1.45, 1.45); return; }
-  if (me.dead) return;
+  if (me.dead && !rdFlying()) return;
   me.yaw -= dx * s; me.pitch = clamp(me.pitch - dy * s * inv, -1.1, 1.1);
 }
 function btnDown(el, t) {
   const id = el.dataset.tb, me = G.me; el.classList.add('dn'); TOUCH.btn.set(t.identifier, { id, el, x: t.clientX, y: t.clientY, x0: t.clientX, y0: t.clientY });
-  if (id === 'fl' || id === 'fr') { if (me.dead && !G.vs) { if (FC.on) fcExit(); else specNext(); return; } const s = id === 'fl' ? 'l' : 'r'; G.mouse[s] = true; TOUCH.fire[s] = true; return; }
+  if (id === 'fl' || id === 'fr') { if (me.dead && !G.vs && !rdFlying()) { if (FC.on) fcExit(); else specNext(); return; } const s = id === 'fl' ? 'l' : 'r'; G.mouse[s] = true; TOUCH.fire[s] = true; return; }
   if (id === 'menu') return touchPause(true);
   if (id === 'full') return touchFull();
   if (id === 'boost') { TOUCH.boostB = true; return shiftSync(); }
@@ -5587,20 +5591,21 @@ function touchFrame(dt) {
 }
 // which buttons show and what they say, ten times a second
 function touchUi() {
-  const me = G.me, it = G.hint, spec = me.dead && !G.vs, fc = FC.on && fcAllowed();
+  const me = G.me, it = G.hint, spec = me.dead && !G.vs && !rdFlying(), fc = FC.on && fcAllowed();
   const armNm = s => !me[s] ? 'empty' : me.hp[s] > 0 ? PARTS.arm[me[s]].name : 'LOST';
   const fl = spec ? ['NEXT', ''] : me.held ? ['THROW', ''] : ['L FIRE', armNm('la')], fr = spec ? ['NEXT', ''] : me.held ? ['DROP', ''] : ['R FIRE', armNm('ra')];
   const use = it && !me.down && !spec ? [USEWORD[it.kind] || 'USE', it.kind === 'scav' || it.kind === 'rev' || it.kind === 'open' || it.kind === 'hz' ? 'hold' : ''] : null;
   const swap = !!(it && it.kind === 'scav' && !it.no && (SLOTKIND[it.slot] || it.slot) === 'arm' && !spec);
   const odR = me.ult >= 100, ventOk = !(me.ventT > G.t) && me.heat >= 5;
   const vis = { use: !!use, swap, cam: fcAllowed() && !use, bash: !spec, vent: !spec, jump: !spec || fc, boost: !spec || fc, od: !spec || fc, full: fsOk() };
+  const dr = rdTouch(vis, fl, fr); // flying a repair drone: beam, mark, up and down (drone.js)
   const sig = JSON.stringify([fl, fr, use, vis, odR, ventOk, me.ult | 0]); if (sig === TOUCH.sig) return; TOUCH.sig = sig;
   const set = (id, b, s) => { const e = $('tb_' + id); if (!e) return; if (e.firstChild.textContent !== b) e.firstChild.textContent = b; if (e.lastChild.textContent !== s) e.lastChild.textContent = s; };
   set('fl', fl[0], fl[1]); set('fr', fr[0], fr[1]); if (use) set('use', use[0], use[1]);
-  set('od', 'OD', odR ? 'ready' : Math.floor(me.ult) + '%');
+  set('od', 'OD', odR ? 'ready' : Math.floor(me.ult) + '%'); set('jump', dr ? 'UP' : 'JUMP', ''); set('bash', dr ? 'DOWN' : 'BASH', '');
   for (const [id, v] of Object.entries(vis)) { const e = $('tb_' + id); if (e && e.classList.contains('hide') === v) { e.classList.toggle('hide', !v); if (!v) { for (const [tid, B] of TOUCH.btn) if (B.id === id) { TOUCH.btn.delete(tid); btnUp(B); } } } }
   $('tb_od').classList.toggle('rdy', odR && !spec); $('tb_od').classList.toggle('off', !odR); $('tb_vent').classList.toggle('off', !ventOk);
-  $('tb_fl').classList.toggle('off', !spec && !me.held && !(me.la && me.hp.la > 0)); $('tb_fr').classList.toggle('off', !spec && !me.held && !(me.ra && me.hp.ra > 0));
+  $('tb_fl').classList.toggle('off', !dr && !spec && !me.held && !(me.la && me.hp.la > 0)); $('tb_fr').classList.toggle('off', !dr && !spec && !me.held && !(me.ra && me.hp.ra > 0));
 }
 // ---- wiring ----
 function touchResize() {
@@ -5698,6 +5703,8 @@ function hostMsg(from, m) {
     case 'sdrop': { const p = H.pl.get(from); if (p && G.titanMode && G.titan === from) dropSup(p, m.sup); break; }
     case 'open': { const P = H.pr.get(m.id), p = H.pl.get(from); if (P && P.type === 'drop' && P.rest && p && !p.down && Math.hypot(p.x - P.x, p.z - P.z) < 7) openDrop(P, from, false); break; }
     case 'hzuse': hzUse(from, m); break;
+    case 'ds': case 'dmk': rdMsg(from, m); break; // a repair drone flying, beaming or marking (drone.js)
+    case 'dfp': dftMsg(from, m); break; // a salvage draft pick (draft.js)
     case 'jpad': toAll(Object.assign({}, m, { from }), from); if (from !== NET.myId) onClient(Object.assign({}, m, { from })); break;
     case 'dead': { const p = H.pl.get(from); if (p) { p.down = 2; feed2(`<b>${esc(p.name)}</b> is scrapped for good`); dropSup(p, m.sup); } break; }
     case 'rev': { const p = H.pl.get(m.id); if (p && p.down === 1) { stat(from).revives++; p.down = 0; emitAll({ t: 'rev', to: m.id }); const r = H.pl.get(from); feed2(`<b>${esc(r ? r.name : '?')}</b> rebooted <b>${esc(p.name)}</b>`); } break; }
@@ -5792,6 +5799,7 @@ function explodeAt(x, y, z, rad, dmg, by, size = 1, wn = 'Explosion') {
   for (const E of [...H.en.values()]) { const d = Math.hypot(E.x - x, E.y + 2 * E.s - y, E.z - z); if (d < rad + 1.5 * E.s) { const f = 1 - d / (rad + 1.5 * E.s) * 0.6; if (shieldUp(E) && d > 1.5 * E.s && frontal(E, x, z)) { damageEnemy(E, 'shield', dmg * f * 0.75 * ef, by, wn); damageEnemy(E, 'core', dmg * f * 0.25 * ef, by, wn); } else damageEnemy(E, 'core', dmg * f * ef, by, wn); if (H.pl.has(by)) stat(by).dmg += dmg * f; const a = Math.atan2(E.x - x, E.z - z); E.kx += Math.sin(a) * 14 * f / E.s; E.kz += Math.cos(a) * 14 * f / E.s; } }
   for (const P of [...H.pr.values()]) { if (P.held) continue; const d = Math.hypot(P.x - x, P.z - z); if (d < rad * 1.4 && d > 0.01) { damageProp(P.id, dmg * 0.6 * (1 - d / (rad * 1.4)), by); if (P.type !== 'pillar' && H.pr.has(P.id)) { const f = (1 - d / (rad * 1.4)) * 14 / PROPS[P.type].mass; P.vx += (P.x - x) / d * f; P.vz += (P.z - z) / d * f; P.vy += f * 0.8; P.wx = rnd(-4, 4); P.wz = rnd(-4, 4); P.rest = false; } } }
   for (const p of H.pl.values()) { if (p.down || ally(by, p.id)) continue; const d = Math.hypot(p.x - x, p.y + 2.5 - y, p.z - z); if (d < rad + 1) { const own = by && by !== 'e'; const vsHit = G.vs && own && by !== p.id; if (vsHit) { p.lastBy = by; p.lastW = wn; } if (own && !vsHit) continue; hurtPlayer(p, dmg * (1 - d / (rad + 1)) * (vsHit ? 0.35 : 0.7), 'core', x, z); } }
+  rdBlast(x, y, z, rad, dmg, by); // repair drones in the blast (drone.js)
 }
 function hurtPlayer(p, a, zone, sx, sz, kb) { if (vsShielded(p.id)) return; if (G.titanMode && G.titan === p.id) a *= clamp(3 / Math.max(1, H.pl.size - 1), 0.6, 1); if (!G.vs) a *= DIFF; if (a < 0.5) return; const m = { t: 'dmg', to: p.id, a: +a.toFixed(1), z: zone, x: sx, zz: sz }; if (kb) m.kb = [+kb[0].toFixed(1), +kb[1].toFixed(1)]; if (p.id === NET.myId) onClient(m); else toOne(p.id, m); }
 function propsStep(dt) {
@@ -6064,6 +6072,7 @@ function spawnEnemy(type, at) {
 }
 function damageEnemy(E, zone, dmg, by, wpn) {
   if (!H.en.has(E.id)) return false;
+  dmg = rdDmg(E, dmg, by); // marked by a repair drone: +15% from the crew (drone.js)
   E.last = { by, wpn };
   // a Shielded elite's energy shield soaks every hit that lands on it, until it breaks
   if (zone === 'shield') { if (shieldUp(E)) { E.shp -= dmg; if (E.shp <= 0) { E.shp = 0; E.shT = ELITES.shield.reT; emitAll({ t: 'shbrk', id: E.id }); } return false; } zone = 'core'; }
@@ -6172,6 +6181,7 @@ function projStep(dt) {
       if (done) break;
       if (pointSolid(J.x, J.y, J.z) || J.y < groundAt(J.x, J.z, J.y)) { projEnd(J, J.splash > 0); done = true; break; }
       if (J.owner === 'e') {
+        if (rdProj(J)) { projEnd(J, J.splash > 0); done = true; break; } // a repair drone in the way (drone.js)
         for (const p of H.pl.values()) {
           if (p.down) continue; const dx = J.x - p.x, dz = J.z - p.z, h = J.y - p.y, ts = G.titan === p.id ? TITAN_S : 1;
           if (dx * dx + dz * dz < (1.7 * ts) ** 2 && h > 0 && h < 5.2 * ts) {
@@ -6509,7 +6519,7 @@ function wavesStep(dt) {
     if (!H.q.length && !H.en.size) {
       G.wstate = 'clear'; G.wtimer = 14; emitAll({ t: 'wave', n: G.wave, st: 'clear' });
       // fresh scrap between waves near the crew: Mk kits, mod kits for what they carry, salvage. And new cars rain in
-      for (let i = 0; i < Math.min(3, H.np + 1); i++) { const ks = pick(['arm', 'arm', 'legs', 'core']), r = Math.random(), [x, z] = lootSpot(); if (r < 0.45) spawnPickup(ks, null, x, z, 0, { kit: 'mk' }); else if (r < 0.8) modDrop(x, z); else spawnPickup(ks, null, x, z, 0, { kit: 'fix' }); }
+      if (!dftClear()) for (let i = 0; i < Math.min(3, H.np + 1); i++) { const ks = pick(['arm', 'arm', 'legs', 'core']), r = Math.random(), [x, z] = lootSpot(); if (r < 0.45) spawnPickup(ks, null, x, z, 0, { kit: 'mk' }); else if (r < 0.8) modDrop(x, z); else spawnPickup(ks, null, x, z, 0, { kit: 'fix' }); }
       for (let i = 0; i < 3 && H.pr.size < 85; i++) { const id = H.nextProp++; const type = pick(['car', 'car', 'barrel', 'van', 'crate']); const P = { id, type, x: rnd(-MAP.rain, MAP.rain), y: 30 + i * 4, z: rnd(-MAP.rain, MAP.rain), rx: 0, ry: rnd(6), rz: 0, vx: 0, vy: -5, vz: 0, wx: rnd(-1, 1), wz: 0, hp: PROPS[type].hp, held: 0, rest: false, dirty: true }; [P.x, P.z] = pushOut(P.x, P.z, 3, 0, 5); if (hazardZone(P.x, P.z, 3)) [P.x, P.z] = pushOut(MAP.spawn[0] + rnd(-12, 12), MAP.spawn[1] + rnd(-8, 8), 3, 0, 5); H.pr.set(id, P); emitAll({ t: 'ps', p: [id, type, P.x, P.y, P.z, P.ry] }); }
     }
   }
@@ -6529,6 +6539,7 @@ function finish(win, winner, ex) {
   add('Most Parts Swapped', 'swaps', v => v + ' parts bolted on');
   add('Field Medic', 'revives', v => v + ' crew rebooted');
   add('Never Died', 'downs', v => v === 0 ? 'Not downed once' : 'Fewest downs: ' + v, true);
+  rdAward(aw, ids, name); // Guardian Angel: the most patched from a repair drone (drone.js)
   const rows = ids.map(id => [name(id), S(id).kills, Math.round(S(id).dmg), S(id).throws, S(id).swaps, S(id).downs, S(id).score, teamOf(id)]);
   emitAll(Object.assign({ t: 'over', win, wave: G.wave, aw, rows, ids, vs: G.vs, winner: winner ? name(winner) : null }, ex || {}));
 }
@@ -6538,11 +6549,12 @@ function buildSnap(full) {
   const e = [...H.en.values()].map(E => { const a = [E.id, E.type, +E.x.toFixed(2), +E.y.toFixed(2), +E.z.toFixed(2), +E.yaw.toFixed(2), (E.arms.la ? 1 : 0) | (E.arms.ra ? 2 : 0) | (E.hp.legs > 0 ? 4 : 0), +(E.hp.core / E.max.core).toFixed(2), E.s], b = elBits(E); if (b) a.push(b); return a; });
   const p = []; for (const P of H.pr.values()) if (full || P.dirty || P.held) p.push([P.id, +P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2), +P.rx.toFixed(2), +P.ry.toFixed(2), +P.rz.toFixed(2), P.held || 0]);
   const pl = [...H.pl.values()].map(q => [q.id, q.x, q.y, q.z, q.yaw, q.pitch, q.down, q.held, q.od, vsFl(q), q.spd, q.hpf]);
-  return vsSnap({ t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length, G.wev || 0], full, ti: G.titan });
+  return rdSnap(vsSnap({ t: 's', e, p, pl, w: [G.wave, G.wstate, +G.wtimer.toFixed(1), H.en.size + H.q.length, G.wev || 0], full, ti: G.titan })); // rdSnap: the repair drones (drone.js)
 }
 function hostStep(dt) {
   if (H.over) return;
   wavesStep(dt); enemiesStep(dt); projStep(dt); propsStep(dt); hazardsStep(dt); wreckStep(dt);
+  rdHostStep(dt); dftStep(dt); // repair drones, the salvage draft (drone.js, draft.js)
   for (const K of [...H.pk.values()]) { K.t -= dt; if (K.t <= 0) { H.pk.delete(K.id); emitAll({ t: 'pk-', id: K.id }); } }
   H.snapT -= dt; H.fullT -= dt;
   const full = H.fullT <= 0;
@@ -6931,9 +6943,531 @@ function vsWireLobby(fill) {
   $('lteams').addEventListener('click', e => { const b = e.target.closest('button[data-team]'); if (b && !b.disabled && G.mode === 'lobby') toHost({ t: 'team', v: +b.dataset.team }); });
 }
 
-// ---------- drone.js ----------
+// ---------- drone.js: the repair drone ----------
+// Co-op waves: a pilot scrapped for good while the crew still stands flies a small repair drone instead of only watching.
+// Move and aim fly it, jump or boost lifts, bash sinks; fire 1 holds a repair beam on a crewmate (or slowly reboots a downed one who still has their reboot),
+// fire 2 marks the enemy under the crosshair for everyone (+15% damage from the crew). The camera key still gives the free camera.
+// The host owns each drone's hull, charge and beam (H.dr); the pilot's client owns where it flies (the 'ds' message), like a mech.
+// Everyone sees the drones through the snapshot's dr field: [id, x, y, z, yaw, hull %, beam target, charge %, seconds to rebuild].
+const RD = { HP: 50, SPD: 15, VSP: 9, R: 0.7, RANGE: 14, HEAL: 0.04, CEIL: 30, SPAWN: 3, REBUILD: 12, MARK: 6, MARKCD: 5, MARKK: 1.15, REV: 5, DRAIN: 1 / 7, FILL: 1 / 5, MCOL: '#ff4fd8' };
+// this client: its own drone (L), every drone as the last snapshot had it (S), their views (V), and the HUD bits
+const RDL = { on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, beam: 0, sendT: 0, mkT: -99, mkL: false, rev: 0, revId: 0, hull: -1, roll: 0 };
+const RDS = new Map(), RDV = new Map();
+let RDG = null; // shared geometry for every drone: [body, frame, glow]
 
-// ---------- draft.js ----------
+// ===== host =====
+function rdMap() { return H.dr || (H.dr = new Map()); }
+const rdLive = d => d && d.hp > 0;
+function rdHostStep(dt) {
+  if (G.vs || H.over) return; const D = rdMap(); H.rdT = (H.rdT || 0) + dt;
+  // a new drone: scrapped for good, in a crew of two or more, with someone still standing. It launches a few seconds later above the wreck
+  if (H.pl.size > 1 && [...H.pl.values()].some(q => !q.down)) for (const p of H.pl.values()) if (p.down === 2 && !D.has(p.id)) D.set(p.id, { id: p.id, x: p.x, y: p.y + 5, z: p.z, yaw: p.yaw || 0, pitch: 0, hp: 0, rb: RD.SPAWN, beam: 0, on: 0, chg: 1, idle: 9, empty: false, fixT: 0, revId: 0, rev: 0, mkT: 0 });
+  for (const d of [...D.values()]) {
+    const p = H.pl.get(d.id); if (!p || p.down !== 2) { D.delete(d.id); continue; }
+    if (!rdLive(d)) { d.rb -= dt; d.on = 0; if (d.rb <= 0) rdLaunch(d, p); continue; }
+    let T = d.beam ? H.pl.get(d.beam) : null;
+    if (T && (T.down === 2 || T.id === d.id || Math.hypot(T.x - d.x, T.y + 2.5 - d.y, T.z - d.z) > RD.RANGE + 2)) T = null;
+    if (T && !d.empty) {
+      if (d.on !== T.id) { d.fixT = 0; } d.on = T.id; d.idle = 0; d.chg -= dt * RD.DRAIN; if (d.chg <= 0) { d.chg = 0; d.empty = true; }
+      if (T.down === 1) { if (d.revId !== T.id) { d.revId = T.id; d.rev = 0; } d.rev += dt; if (d.rev >= RD.REV) { d.rev = 0; d.revId = 0; hostMsg(d.id, { t: 'rev', id: T.id }); stat(d.id).drev = (stat(d.id).drev || 0) + 1; } }
+      else { d.revId = 0; d.fixT += dt; while (d.fixT >= 0.25) { d.fixT -= 0.25; toOne(T.id, { t: 'dfx', to: T.id, f: RD.HEAL * 0.25, by: d.id }); if (!(T.hpf >= 0.995)) stat(d.id).dfix = (stat(d.id).dfix || 0) + RD.HEAL * 25; } }
+    } else { d.on = 0; d.revId = 0; d.idle += dt; if (d.idle > 0.8) d.chg = Math.min(1, d.chg + dt * RD.FILL); if (d.chg >= 0.3) d.empty = false; }
+  }
+  // enemy flyers now and then take a shot at a drone near them; everything else leaves drones alone
+  if (D.size) for (const E of H.en.values()) {
+    if (!E.def.fly || !E.landed || E.stun > 0) continue; E.rdZ = (E.rdZ === undefined ? rnd(2, 5) : E.rdZ) - dt; if (E.rdZ > 0) continue; E.rdZ = rnd(4, 7);
+    let best = null, bd = 24; for (const d of D.values()) { if (!rdLive(d)) continue; const dd = Math.hypot(d.x - E.x, d.y - E.y, d.z - E.z); if (dd < bd) { bd = dd; best = d; } }
+    if (!best || Math.random() > 0.5 || !losClear(E.x, E.y + 0.6, E.z, best.x, best.y, best.z)) continue;
+    const ox = E.x, oy = E.y + 0.6, oz = E.z, tx = best.x + rnd(-0.8, 0.8) - ox, ty = best.y - oy, tz = best.z + rnd(-0.8, 0.8) - oz, L = Math.hypot(tx, ty, tz) || 1, sp = ESPEED.autocannon;
+    spawnProj('autocannon', ox, oy, oz, tx / L * sp, ty / L * sp, tz / L * sp, 'e', EDMG.autocannon * 0.7 * waveDmg(G.wave));
+  }
+}
+// launch (or rebuild): above the pilot's wreck, clear of anything solid
+function rdLaunch(d, p) {
+  const x = clamp(p.x, -ARENA + 2, ARENA - 2), z = clamp(p.z, -ARENA + 2, ARENA - 2); let y = Math.min(RD.CEIL - 1, groundAt(x, z, (p.y || 0) + 2) + 5);
+  for (let i = 0; i < 20 && pointSolid(x, y, z); i++) y = Math.min(RD.CEIL - 0.5, y + 1.5);
+  Object.assign(d, { x, y, z, hp: RD.HP, rb: 0, beam: 0, on: 0, chg: 1, empty: false, idle: 9, revId: 0 });
+}
+function rdHurt(d, a) {
+  if (!rdLive(d) || !(a > 0)) return; d.hp -= a * DIFF;
+  if (d.hp <= 0) { d.hp = 0; d.rb = RD.REBUILD; d.beam = d.on = 0; emitAll({ t: 'boom', x: +d.x.toFixed(1), y: +d.y.toFixed(1), z: +d.z.toFixed(1), s: 0.45 }); const p = H.pl.get(d.id); feed2(`<b>${esc(p ? p.name : '?')}</b>'s repair drone was shot down. Rebuilding`); }
+}
+// area damage from the enemy side (mortars, rockets, a volatile going off) reaches drones too
+function rdBlast(x, y, z, rad, dmg, by) { if (by !== 'e' || !H.dr) return; for (const d of H.dr.values()) { if (!rdLive(d)) continue; const r = rad + RD.R + 0.3, dd = Math.hypot(d.x - x, d.y - y, d.z - z); if (dd < r) rdHurt(d, dmg * (1 - dd / r) * 0.7); } }
+// an enemy shot that passes through a drone hits it (true: the shot is spent)
+function rdProj(J) {
+  if (!H.dr || !H.dr.size) return false; const ax = J.x - J.vx * 0.05, ay = J.y - J.vy * 0.05, az = J.z - J.vz * 0.05, bx = J.x - ax, by = J.y - ay, bz = J.z - az, L2 = bx * bx + by * by + bz * bz || 1;
+  for (const d of H.dr.values()) { if (!rdLive(d)) continue; const t = clamp(((d.x - ax) * bx + (d.y - ay) * by + (d.z - az) * bz) / L2, 0, 1), dx = ax + bx * t - d.x, dy = ay + by * t - d.y, dz = az + bz * t - d.z; if (dx * dx + dy * dy + dz * dz < (RD.R + 0.25) ** 2) { rdHurt(d, J.dmg); return true; } }
+  return false;
+}
+// a marked enemy takes 15% more from the crew
+function rdDmg(E, dmg, by) { return E.rdMk > (H.rdT || 0) && H.pl.has(by) ? dmg * RD.MARKK : dmg; }
+// from a drone's client: where it is and what its beam is on ('ds'), or a mark ('dmk'). Checked like everything a peer sends
+function rdMsg(from, m) {
+  const d = H.dr && H.dr.get(from), p = H.pl.get(from); if (!rdLive(d) || !p || p.down !== 2 || G.vs) return;
+  if (m.t === 'ds') {
+    const s = m.s; if (!Array.isArray(s) || s.length < 5 || !s.slice(0, 5).every(Number.isFinite)) return;
+    let x = clamp(s[0], -ARENA + 1, ARENA - 1), y = clamp(s[1], 0.3, RD.CEIL), z = clamp(s[2], -ARENA + 1, ARENA - 1); const dd = Math.hypot(x - d.x, y - d.y, z - d.z);
+    if (dd > 12) { const k = 12 / dd; x = d.x + (x - d.x) * k; y = d.y + (y - d.y) * k; z = d.z + (z - d.z) * k; } // no teleporting
+    if (!pointSolid(x, y, z)) { d.x = x; d.y = y; d.z = z; }
+    d.yaw = s[3] % 7; d.pitch = clamp(s[4], -1.5, 1.5);
+    d.beam = typeof m.b === 'string' && m.b !== from && H.pl.has(m.b) ? m.b : 0;
+  } else if (m.t === 'dmk') {
+    const E = H.en.get(m.e), now = H.rdT || 0; if (!E || now < d.mkT || Math.hypot(E.x - d.x, E.z - d.z) > 170) return;
+    d.mkT = now + RD.MARKCD; E.rdMk = now + RD.MARK; emitAll({ t: 'dmk', e: E.id, by: from, d: RD.MARK });
+  }
+}
+function rdSnap(m) { if (H.dr && H.dr.size) m.dr = [...H.dr.values()].map(d => [d.id, +d.x.toFixed(1), +d.y.toFixed(1), +d.z.toFixed(1), +d.yaw.toFixed(2), Math.ceil(Math.max(0, d.hp) / RD.HP * 100), d.on || 0, Math.round(d.chg * 100), rdLive(d) ? 0 : Math.ceil(d.rb)]); return m; }
+// the end screen: the pilot who patched the most from a drone
+function rdAward(aw, ids, name) {
+  let b = null, bv = 0; for (const id of ids) { const S = H.stats[id] || {}, v = (S.dfix || 0) + (S.drev || 0) * 40; if (v > bv) { bv = v; b = id; } }
+  if (b) { const S = H.stats[b]; aw.push({ title: 'Guardian Angel', who: name(b), what: `${Math.round(S.dfix || 0)}% armor patched from the drone` + (S.drev ? ` · ${S.drev} rebooted` : '') }); }
+}
+
+// ===== every client =====
+function rdApply(m) {
+  const seen = new Set();
+  for (const e of m.dr || []) { if (!Array.isArray(e) || typeof e[0] !== 'string') continue; const [id, x, y, z, yaw, hp, on, chg, rb] = e; seen.add(id); const S = RDS.get(id) || {}; Object.assign(S, { x: +x || 0, y: +y || 0, z: +z || 0, yaw: +yaw || 0, hp: hp | 0, on: typeof on === 'string' ? on : 0, chg: chg | 0, rb: rb | 0 }); RDS.set(id, S); }
+  for (const id of [...RDS.keys()]) if (!seen.has(id)) RDS.delete(id);
+}
+// flying your own drone (not the free camera, not waiting for a rebuild)
+function rdFlying() { const me = G.me; return !!me && me.dead && !G.vs && RDL.on && !FC.on && G.mode === 'game'; }
+function rdHas() { const S = RDS.get(NET.myId); return !!S && S.hp > 0; }
+// messages: a beam patching you, a mark going up
+function rdClient(m) {
+  const me = G.me; if (!me) return;
+  if (m.t === 'dfx') {
+    if (m.to !== NET.myId || me.down || me.dead) return; let k = null, lo = 0.999;
+    for (const s of ['la', 'ra', 'legs', 'core']) { if (!me.max[s] || !(me.hp[s] > 0)) continue; const f = me.hp[s] / me.max[s]; if (f < lo) { lo = f; k = s; } }
+    if (!k) return; me.hp[k] = Math.min(me.max[k], me.hp[k] + me.max[k] * clamp(+m.f || 0, 0, 0.02)); G.rdHeal = { t: G.t, k, by: m.by };
+  } else if (m.t === 'dmk') {
+    const E = G.ev.get(m.e); if (!E) return; const v = m.by === NET.myId ? me : G.rv.get(m.by), id = 'dm' + m.e;
+    markAdd({ id, k: 'foe', e: m.e, x: E.x, y: E.y, z: E.z, n: v ? v.name : 'Drone', c: v ? v.color : 0, life: clamp(+m.d || RD.MARK, 1, 10), quiet: 1 });
+    const M = COM.mk.get(id); if (M) { M.col = RD.MCOL; M.el.style.setProperty('--mc', RD.MCOL); M.el.querySelector('b i').textContent = '◎'; const sp = M.el.querySelector('span'); sp.childNodes.forEach(n => { if (n.nodeType === 3) n.textContent = n.textContent.replace('ENEMY HERE', 'MARKED +15%'); }); for (const mt of M.beam.userData.mats) mt.color.set(RD.MCOL); }
+    uiSnd('ping', 0.7); if (m.by === NET.myId) RDL.mkT = G.t + RD.MARKCD;
+    else feed(`<b style="color:${paintCss(v ? v.color : 0)}">${esc(v ? v.name : 'A drone')}</b> marked a ${esc((ENEMIES[E.type] || {}).name || 'target')}: +15% damage`);
+  }
+}
+// from updateMe while scrapped in co-op: fly the drone. True when it has the camera (false: rebuilding, or the free camera is on)
+function rdStep(dt) {
+  const me = G.me, S = RDS.get(NET.myId);
+  if (!S || S.hp <= 0) { if (RDL.on) rdLost(); rdBody(false); rdHud(S, dt); return false; }
+  if (!RDL.on) rdBoard(S);
+  rdHull(S);
+  if (FC.on) { if (RDL.beam) { RDL.beam = 0; rdSend(true); } rdBody(false); rdHud(S, dt); rdSend(false, dt); return false; }
+  rdBody(true);
+  const K = G.keys, tr = (K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0), tp = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0);
+  me.yaw += tr * 2.3 * dt; me.pitch = clamp(me.pitch + tp * 1.6 * dt, -1.1, 1.1);
+  let f = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) + (G.padF || 0), s = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + (G.padS || 0); const n = Math.max(1, Math.hypot(f, s)); f /= n; s /= n;
+  const u = (K.Space || K.ShiftLeft || K.ShiftRight ? 1 : 0) - (K.KeyV || K.ControlLeft ? 1 : 0), sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
+  const tx = (-sy * f + cy * s) * RD.SPD, tz = (-cy * f - sy * s) * RD.SPD, k = Math.min(1, dt * 4);
+  RDL.vx += (tx - RDL.vx) * k; RDL.vz += (tz - RDL.vz) * k; RDL.vy += (u * RD.VSP - RDL.vy) * Math.min(1, dt * 5);
+  rdMove(dt);
+  // the camera: a light roll into strafes and a gentle hover bob
+  RDL.roll = lerp(RDL.roll, clamp(-(RDL.vx * cy - RDL.vz * sy) / RD.SPD, -1, 1) * 0.12, Math.min(1, dt * 6));
+  const fov = clamp(CFG.fov || 78, 60, 100); if (R.cam.fov !== fov) { R.cam.fov = fov; R.cam.updateProjectionMatrix(); }
+  const sh = CFG.shake === 0 ? 0 : FX.shake; FX.shake = Math.max(0, FX.shake - dt * 2.2);
+  R.cam.rotation.order = 'YXZ'; R.cam.rotation.set(me.pitch + rnd(-1, 1) * sh * 0.03, me.yaw + rnd(-1, 1) * sh * 0.03, RDL.roll); R.cam.position.set(RDL.x, RDL.y + Math.sin(G.t * 2.4) * 0.05, RDL.z);
+  for (const s2 of ['la', 'ra']) if (G.fpArms[s2]) G.fpArms[s2].visible = false;
+  for (const v of G.rv.values()) v.M.root.visible = true;
+  // fire 1: the beam on the crewmate under the crosshair (it holds on while they stay roughly in view); fire 2: mark
+  const b0 = RDL.beam; RDL.beam = G.mouse.l || K.KeyJ ? rdAimMate(b0) : 0;
+  const mk = !!(G.mouse.r || K.KeyK); if (mk && !RDL.mkL) rdMark(); RDL.mkL = mk;
+  G.aimE = rdAimFoe(1.8);
+  rdSend(RDL.beam !== b0, dt); rdHud(S, dt);
+  return true;
+}
+// move with the world: boxes and walls push it out, floors and roofs hold it up, the yard's edge and the ceiling hold it in
+function rdMove(dt) {
+  const L = RDL, ox = L.x, oy = L.y, oz = L.z; let x = L.x + L.vx * dt, y = L.y + L.vy * dt, z = L.z + L.vz * dt;
+  y = Math.min(y, RD.CEIL); if (y >= RD.CEIL) L.vy = Math.min(L.vy, 0);
+  [x, z] = pushOut(x, z, RD.R, y - 0.5, 1.0);
+  for (const P of G.pv.values()) { if (P.held || P.type === 'pillar') continue; const r = PROPS[P.type].r + RD.R, dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz); if (d < r && d > 0.01 && y - 0.4 < P.y + PROPS[P.type].h) { x = P.x + dx / d * r; z = P.z + dz / d * r; } }
+  const gy = groundAt(x, z, y - 0.5); if (y < gy + 0.8) { y = gy + 0.8; L.vy = Math.max(L.vy, 0); }
+  const solid = (a, b, c) => pointSolid(a, b, c) || pointSolid(a, b + 0.35, c);
+  if (solid(x, y, z)) { if (!solid(x, oy, z)) { y = oy; L.vy = 0; } else if (!solid(ox, y, oz)) { x = ox; z = oz; L.vx = L.vz = 0; } else { x = ox; y = oy; z = oz; L.vx = L.vy = L.vz = 0; } }
+  const A = ARENA - 1 - RD.R; L.x = clamp(x, -A, A); L.y = clamp(y, 0.8, RD.CEIL); L.z = clamp(z, -A, A);
+}
+function rdBoard(S) {
+  Object.assign(RDL, { on: true, x: S.x, y: S.y, z: S.z, vx: 0, vy: 0, vz: 0, beam: 0, sendT: 0, hull: S.hp, rev: 0, revId: 0 });
+  G.me.pitch = -0.25; sfx('boot', 0.7); banner('REPAIR DRONE', 'Fly to your crew and hold fire to patch them up', 2.2);
+}
+function rdLost() { RDL.on = false; RDL.beam = 0; rdBody(false); sfx('smash', 0.8); FX.shake = 0.5; banner('DRONE DOWN', `Rebuilding in ${RD.REBUILD} seconds`, 1.8); }
+function rdHull(S) { if (RDL.hull >= 0 && S.hp < RDL.hull) { FX.shake = Math.max(FX.shake, 0.35); sfx('hurt', 0.5); G.rdHit = G.t; } RDL.hull = S.hp; }
+function rdSend(now, dt) {
+  RDL.sendT -= dt || 0; if (!now && RDL.sendT > 0) return; RDL.sendT = 0.1;
+  toHost({ t: 'ds', s: [+RDL.x.toFixed(2), +RDL.y.toFixed(2), +RDL.z.toFixed(2), +G.me.yaw.toFixed(3), +G.me.pitch.toFixed(3)], b: RDL.beam || 0 });
+}
+// the crewmate the beam goes to: within reach and near the crosshair (a held beam keeps its mate while they stay in a wide cone)
+function rdAimMate(cur) {
+  const o = R.cam.position, f = camFwd(new THREE.Vector3()), v = new THREE.Vector3(); let best = 0, ba = 9;
+  for (const q of G.rv.values()) {
+    if (q.dead) continue; v.set(q.x - o.x, q.y + (q.down ? 1.4 : 2.5) - o.y, q.z - o.z); const d = v.length(); if (d > RD.RANGE) continue;
+    const a = v.normalize().angleTo(f), tol = Math.atan(2.6 / Math.max(d, 1)) + 0.15 + (q.id === cur ? 0.35 : 0); if (a < tol && a < ba) { ba = a; best = q.id; }
+  }
+  return best;
+}
+// the enemy under the crosshair, if any
+function rdAimFoe(w) {
+  const o = R.cam.position, f = camFwd(new THREE.Vector3()), v = new THREE.Vector3(); let best = null, ba = 9;
+  for (const E of G.ev.values()) { v.set(E.x - o.x, E.y + 2.6 * E.s - o.y, E.z - o.z); const d = v.length(); if (d > 160 || d < 1) continue; const a = v.normalize().angleTo(f); if (a < Math.atan(w * E.s / d) + 0.02 && a < ba) { ba = a; best = E.id; } }
+  return best;
+}
+function rdMark() {
+  if (G.t < RDL.mkT) { sfx('click', 0.4); return; } const e = rdAimFoe(2.4);
+  if (e == null) { sfx('click', 0.4); return; } toHost({ t: 'dmk', e }); RDL.mkT = G.t + 0.6; sfx('ping', 0.5);
+}
+// the drone view: no cockpit, no mech dashboard; a light panel instead (body.rdon)
+function rdBody(on) { if (document.body.classList.contains('rdon') !== on) document.body.classList.toggle('rdon', on); }
+function rdEls() {
+  if ($('rdhud')) return;
+  const st = document.createElement('style'); st.textContent = RD_CSS; document.head.appendChild(st);
+  const h = document.createElement('div'); h.id = 'rdhud'; h.className = 'hide';
+  h.innerHTML = '<div class="t">REPAIR DRONE<span id="rdtg"></span></div><div class="r"><span>HULL</span><i class="b" id="rdhp"><b></b></i></div><div class="r"><span>BEAM</span><i class="b c" id="rdch"><b></b></i></div><div class="r"><span>MARK</span><em id="rdmk"></em></div><div class="k" id="rdkeys"></div>';
+  $('hud').insertBefore(h, $('downed'));
+  const n = document.createElement('div'); n.id = 'rdmsg'; n.className = 'hide'; $('hud').insertBefore(n, $('downed'));
+  const x = document.createElement('div'); x.id = 'rdheal'; x.className = 'hide'; $('hud').insertBefore(x, $('downed'));
+}
+const RD_CSS = `
+body.rdon #dash,body.rdon #frame,body.rdon #glass,body.rdon #downed,body.rdon #steam,body.rdon #vign,body.rdon #od,body.rdon #hdir,body.rdon #prompt,body.rdon #ammo,body.rdon #supfx,body.rdon #help{display:none!important}
+#rdhud{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(340px,60vw);background:#06120fcc;border:1px solid #6ff6ff66;border-radius:8px;padding:7px 12px 8px;font-size:13px;color:var(--ink);zoom:var(--hs);box-shadow:0 0 18px #6ff6ff22}
+#rdhud .t{font-family:"Russo One";font-size:14px;letter-spacing:.08em;color:var(--cy);display:flex;justify-content:space-between;gap:8px}
+#rdhud .t span{font-family:"Chakra Petch";font-size:12.5px;letter-spacing:0;color:#dff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rdhud .r{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:8px;margin-top:4px;font-size:11.5px;letter-spacing:.08em;color:#9fd}
+#rdhud .b{display:block;height:8px;background:#0008;border:1px solid #ffffff30;border-radius:4px;overflow:hidden}#rdhud .b b{display:block;height:100%;width:100%;background:var(--ok);transition:width .15s}
+#rdhud .b.c b{background:var(--cy)}#rdhud .b.lo b{background:var(--red)}#rdhud.hit{border-color:var(--red)}
+#rdhud em{font-style:normal;font-weight:700;color:#ff9be9;letter-spacing:.04em}
+#rdhud .k{margin-top:6px;font-size:12px;line-height:1.5;color:#cfe}#rdhud .k kbd{font:inherit;color:var(--hz);font-weight:700}#rdhud .k kbd.gp{color:#fff}#rdhud .k kbd.gp.gy{color:#1a1306}
+#rdmsg{position:absolute;left:50%;top:38%;transform:translateX(-50%);background:#000b;border:1px solid var(--cy);color:var(--cy);padding:6px 14px;border-radius:6px;font-family:"Russo One";font-size:16px;letter-spacing:.06em;white-space:nowrap;zoom:var(--hs);z-index:1}
+#rdmsg small{display:block;font-family:"Chakra Petch";font-size:13px;color:#dff;letter-spacing:0;text-align:center}
+#rdheal{position:absolute;left:50%;top:64%;transform:translateX(-50%);color:var(--ok);font-weight:700;font-size:14px;text-shadow:0 1px 3px #000;white-space:nowrap;zoom:var(--hs)}
+body.touchon #rdhud{left:calc(14px + 200px*var(--tk,1));right:auto;transform:none;bottom:auto;top:calc(76px*var(--tk,1));width:min(300px,36vw)}
+body.touchon #rdhud .k{display:none}
+@media (max-height:500px){#rdhud{padding:5px 10px 6px}#rdmsg{top:30%}}
+`;
+function rdHud(S, dt) {
+  rdEls(); const h = $('rdhud'), msg = $('rdmsg'), fly = rdFlying();
+  h.classList.toggle('hide', !fly);
+  // rebuilding (or launching) while the crew fights on: a line over the spectator view
+  const wait = S && S.hp <= 0 && S.rb > 0 && !FC.on, mt = wait ? `${RDL.hull < 0 ? 'DRONE LAUNCHING' : 'DRONE REBUILDING'} ${S.rb}s<small>Watching the crew meanwhile</small>` : '';
+  if (msg._h !== mt) { msg.innerHTML = mt; msg._h = mt; msg.classList.toggle('hide', !mt); }
+  if (!fly) return;
+  const set = (id, f, lo) => { const e = $(id); e.firstChild.style.width = Math.round(clamp(f, 0, 1) * 100) + '%'; e.classList.toggle('lo', !!lo); };
+  set('rdhp', S.hp / 100, S.hp < 35); set('rdch', S.chg / 100, S.chg < 25);
+  h.classList.toggle('hit', G.t - (G.rdHit || -9) < 0.3);
+  const mk = Math.max(0, RDL.mkT - G.t); $('rdmk').textContent = mk > 0.65 ? Math.ceil(mk) + 's' : 'READY';
+  // what the beam is doing
+  const T = RDL.beam ? G.rv.get(RDL.beam) : null; let tg = '';
+  if (T && S.on === T.id) { if (T.down) { if (RDL.revId !== T.id) { RDL.revId = T.id; RDL.rev = 0; } RDL.rev += dt; tg = `Rebooting ${esc(T.name)} ${Math.min(99, Math.round(RDL.rev / RD.REV * 100))}%`; } else { RDL.revId = 0; tg = `Patching ${esc(T.name)}`; } }
+  else { RDL.revId = 0; if (RDL.beam && S.chg < 5) tg = 'Beam recharging'; else { const q = rdAimMate(0); const Q = q && G.rv.get(q); if (Q) tg = `${Q.down ? 'Reboot' : 'Patch'} ${esc(Q.name)}: hold ${keyGlyph('rdbeam')}`; } }
+  if ($('rdtg')._h !== tg) { $('rdtg').innerHTML = tg; $('rdtg')._h = tg; }
+  const k = keyGlyph, kt = `${k('rdbeam')} repair beam · ${k('rdmark')} mark · ${k('move')} ${k('aim')} fly · ${k('rdup')} up · ${k('rddn')} down · ${k('cam')} free camera`;
+  if ($('rdkeys')._h !== kt) { $('rdkeys').innerHTML = kt; $('rdkeys')._h = kt; }
+}
+// the drone model: one merged mesh each for the painted shell, the dark frame and the glow (three draw calls)
+function rdGeo() {
+  if (RDG) return RDG; const body = [], frame = [], gl = [], add = (L, m, x, y, z, rx = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.updateMatrix(); L.push(m); };
+  const M = new THREE.MeshBasicMaterial(), B = (w, h, d) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M), C = (r1, r2, h, s) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, s), M);
+  add(body, B(0.9, 0.34, 1.0), 0, 0, 0); add(body, B(0.6, 0.2, 0.5), 0, 0.24, 0.1);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { add(frame, B(0.75, 0.08, 0.1), sx * 0.55, 0.05, sz * 0.45, 0, 0); add(frame, C(0.07, 0.07, 0.22, 6), sx * 0.9, 0.12, sz * 0.45); add(gl, new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.035, 4, 14), M), sx * 0.9, 0.22, sz * 0.45, Math.PI / 2); }
+  add(frame, B(0.5, 0.16, 0.16), 0, -0.24, -0.25); add(frame, C(0.05, 0.08, 0.3, 6), 0, -0.36, -0.12);
+  add(gl, C(0.13, 0.13, 0.06, 10), 0, 0.02, -0.53, Math.PI / 2); add(gl, B(0.62, 0.05, 0.05), 0, -0.08, -0.51);
+  RDG = [mergeGeo(body), mergeGeo(frame), mergeGeo(gl)]; return RDG;
+}
+function rdModel(col) {
+  const g = new THREE.Group(), [a, b, c] = rdGeo(), m1 = new THREE.Mesh(a, mat(col, { metalness: 0.5, roughness: 0.45 })), m2 = new THREE.Mesh(b, mat(0x24272c, { metalness: 0.7, roughness: 0.4 })), m3 = new THREE.Mesh(c, glow(0x6ff6ff));
+  for (const m of [m1, m2, m3]) { m.castShadow = m !== m3; g.add(m); } g.scale.setScalar(1.15); return g;
+}
+const RDBG = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true); RDBG.translate(0, 0.5, 0); RDBG.rotateX(Math.PI / 2);
+function rdBeamMesh() { const m = new THREE.Mesh(RDBG, new THREE.MeshBasicMaterial({ color: lin(0x7dffd0).multiplyScalar(2.2), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.visible = false; m.raycast = () => { }; R.scene.add(m); return m; }
+function rdBeamAt(m, ax, ay, az, bx, by, bz, w) {
+  const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 0.01; m.visible = true; m.position.set(ax, ay, az); m.lookAt(bx, by, bz);
+  m.scale.set(w, w, L); m.material.opacity = 0.45 + 0.3 * Math.sin(G.t * 30);
+  if (Math.random() < 0.5) emit(0, bx + rnd(-0.6, 0.6), by + rnd(-0.6, 0.6), bz + rnd(-0.6, 0.6), rnd(-2, 2), rnd(1, 3), rnd(-2, 2), 0.4, 1, 0.8, 0.35, 4);
+}
+// every drone in the world: the model, its name tag and its beam (your own drone shows only its beam while you fly it)
+function rdView(dt) {
+  const me = G.me; if (!me) return; const k = Math.min(1, dt * 10), v3 = RDBV;
+  for (const [id, S] of RDS) {
+    let V = RDV.get(id); const mine = id === NET.myId, live = S.hp > 0;
+    if (!live) { if (V) rdDrop(id); continue; }
+    if (!V) { const who = mine ? me : G.rv.get(id), col = paintOf(who ? who.color : 0), tag = document.createElement('div'); tag.className = 'rdtag'; $('tags').appendChild(tag); V = { g: rdModel(col), tag, beam: rdBeamMesh(), x: S.x, y: S.y, z: S.z, yaw: S.yaw, hum: 0 }; R.scene.add(V.g); RDV.set(id, V); }
+    if (mine && RDL.on) { V.x = RDL.x; V.y = RDL.y; V.z = RDL.z; V.yaw = me.yaw; } else { V.x = lerp(V.x, S.x, k); V.y = lerp(V.y, S.y, k); V.z = lerp(V.z, S.z, k); V.yaw += angDiff(V.yaw, S.yaw) * k; }
+    const fly = mine && rdFlying(); V.g.visible = !fly; V.g.position.set(V.x, V.y + Math.sin(G.t * 3 + V.x) * 0.08, V.z); V.g.rotation.set(0, V.yaw, Math.sin(G.t * 1.7 + V.z) * 0.06);
+    // the beam: from under the drone (under your view when it is yours) to the crewmate's chest
+    const T = S.on ? (S.on === NET.myId ? me : G.rv.get(S.on)) : null;
+    if (T && !(S.on === NET.myId && me.dead)) { const ty = T.y + (T.down ? 1.4 : 2.5), ox = fly ? V.x - Math.sin(V.yaw) * 0.8 : V.x, oz = fly ? V.z - Math.cos(V.yaw) * 0.8 : V.z; rdBeamAt(V.beam, ox, V.y - (fly ? 0.7 : 0.3), oz, T.x, ty, T.z, fly ? 0.06 : 0.09); if ((V.hum -= dt) <= 0) { V.hum = 0.45; sfxAt('supchg', V.x, V.z, 0.25); } }
+    else V.beam.visible = false;
+    // the tag: name and DRONE, with its hull
+    v3.set(V.x, V.y + 1.1, V.z).project(R.cam); const show = !fly && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1; V.tag.style.display = show ? '' : 'none';
+    if (show) { V.tag.style.left = ((v3.x + 1) / 2 * innerWidth) + 'px'; V.tag.style.top = ((1 - v3.y) / 2 * innerHeight) + 'px'; const who = mine ? me : G.rv.get(id), t = `<span style="color:${paintCss(who ? who.color : 0)}">${esc(who ? who.name : '?')}</span><em>DRONE ${S.hp}%</em>`; if (V.tag._h !== t) { V.tag.innerHTML = t; V.tag._h = t; } }
+  }
+  for (const id of [...RDV.keys()]) if (!RDS.has(id)) rdDrop(id);
+  // a beam patching you: a line saying so
+  const hl = $('rdheal'); if (hl) { const on = G.rdHeal && G.t - G.rdHeal.t < 0.6 && !me.dead, t = on ? `+ Repair drone patching your ${SLOTNAME[G.rdHeal.k].toLowerCase()}` : ''; if (hl._h !== t) { hl.textContent = t; hl._h = t; hl.classList.toggle('hide', !on); } }
+}
+const RDBV = new THREE.Vector3();
+function rdDrop(id) { const V = RDV.get(id); if (!V) return; R.scene.remove(V.g); R.scene.remove(V.beam); V.beam.material.dispose(); V.tag.remove(); RDV.delete(id); }
+function rdCleanup() {
+  for (const id of [...RDV.keys()]) rdDrop(id); RDS.clear(); H.dr = new Map(); H.rdT = 0;
+  Object.assign(RDL, { on: false, beam: 0, mkT: -99, mkL: false, hull: -1, rev: 0, revId: 0 }); rdBody(false); G.rdHeal = null;
+  for (const id of ['rdhud', 'rdmsg', 'rdheal']) { const e = $(id); if (e) { e.classList.add('hide'); e._h = ''; } }
+}
+// the drone's controls, for the on-screen hints on every device (keyGlyph)
+Object.assign(GLYPH, { rdbeam: ['L-click', 'LT'], rdmark: ['R-click', 'RT'], rdup: ['Space', 'A'], rddn: ['V', 'B'] });
+Object.assign(TGLYPH, { rdbeam: 'BEAM', rdmark: 'MARK', rdup: 'UP', rddn: 'DOWN' });
+// touch while flying: the fire buttons are the beam and the mark, jump and bash go up and down, no vent or overdrive
+function rdTouch(vis, fl, fr) { if (!rdFlying()) return false; fl[0] = 'BEAM'; fl[1] = 'repair'; fr[0] = 'MARK'; fr[1] = RDL.mkT > G.t ? Math.ceil(RDL.mkT - G.t) + 's' : 'ready'; vis.vent = vis.od = false; vis.jump = vis.bash = vis.boost = true; return true; }
+
+// ---------- draft.js: the salvage draft ----------
+// Co-op: after every third wave (3, 6, 9 ...) the wave's scrap is a draft instead of loot on the ground. The host lays out one card more than there are
+// pilots in mechs (3 to 7), from the same pools as the drops: a Mk kit, a mod, a special weapon with its shots, an elite part from wave 6, a full repair.
+// Fewest scraps pick first, 10 s each, then the best fit is taken for them. A pick goes on the mech the way a pickup does (the same 'pk-' message);
+// arm cards go on the arm the picker chooses. What nobody took drops in the yard. Scrapped pilots (drones) watch. The next wave waits for the draft.
+const DF = { INTRO: 2.6, TURN: 10, AFTER: 8, DONE: 3.4 };
+// this client's copy of the draft (from the host's 'dfs'), and what this pilot has picked out so far
+const DFT = { st: '', n: 0, cards: [], k: [], sd: [], o: [], nm: [], i: 0, end: 0, left: [], sel: -1, side: {}, sig: '', freed: false, no: '', noT: 0, mine: false };
+
+// ===== host =====
+// from wavesStep on a wave clear: true when this clear's scrap goes to a draft
+function dftClear() {
+  if (G.vs || G.wave < 3 || G.wave % 3) return false;
+  const ids = [...H.pl.values()].filter(p => p.down !== 2).map(p => p.id); if (!ids.length) return false;
+  for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+  ids.sort((a, b) => stat(a).kills - stat(b).kills); // fewest scraps first, ties in a random order
+  const n = clamp(ids.length + 1, 3, 7);
+  H.df = { n: H.dfN = (H.dfN || 0) + 1, cards: dftDeal(n), k: Array(n).fill(0), sd: Array(n).fill(0), o: ids, nm: ids.map(id => String((H.pl.get(id) || {}).name || '?').slice(0, 14)), i: 0, st: 'intro', t: DF.INTRO, def: [], left: [] };
+  feed2('<b>SALVAGE DRAFT</b>: one card each, fewest scraps pick first'); dftSend(); return true;
+}
+// the cards: the drop pools, scaled to the wave (elite parts from wave 6, Mk III elites from 15). At most one repair and one special weapon
+function dftDeal(n) {
+  const w = G.wave, out = [], have = crewParts(), fits = k => have.some(([kind, id]) => modFits(k, kind, id)), key = C => [C.k, C.s, C.mod, C.part].join();
+  let fix = 0, fld = 0;
+  for (let tries = 0; out.length < n && tries < 80; tries++) {
+    const r = Math.random(), eli = w >= 6 ? Math.min(0.22, 0.06 + 0.012 * w) : 0; let C;
+    if (r < 0.13) { if (fix) continue; C = { k: 'fix', s: 'core' }; }
+    else if (r < 0.25) { if (fld) continue; const id = pick(FIELDW); C = { k: 'fld', s: 'arm', part: id, ammo: PARTS.arm[id].ammo }; }
+    else if (r < 0.25 + eli) { const kind = pick(['arm', 'arm', 'legs', 'core']), id = pick(Object.keys(PARTS[kind]).filter(i => !isSup(i))), ms = Object.keys(MODS).filter(k => modFits(k, kind, id)); C = { k: 'eli', s: kind, part: id, mk: w >= 15 ? 2 : 1, mods: ms.length ? [pick(ms)] : [] }; }
+    else if (r < 0.64) C = { k: 'mk', s: pick(['arm', 'arm', 'legs', 'core']) };
+    else { const ok = Object.keys(MODS).filter(fits); if (!ok.length) continue; const mod = pick(ok), M = MODS[mod]; C = { k: 'mod', s: M.on || M.kind === 'arm' ? 'arm' : M.kind === '*' ? pick(['arm', 'legs', 'core']) : M.kind, mod }; }
+    if (tries < 50 && out.some(o => key(o) === key(C))) continue;
+    if (C.k === 'fix') fix++; if (C.k === 'fld') fld++; out.push(C);
+  }
+  while (out.length < n) out.push({ k: 'mk', s: pick(['arm', 'legs', 'core']) });
+  return out;
+}
+function dftSend() { const D = H.df; if (D) emitAll({ t: 'dfs', n: D.n, st: D.st, c: D.cards, k: D.k, sd: D.sd, o: D.o, nm: D.nm, i: D.i, d: +Math.max(0, D.t).toFixed(1), left: D.left }); }
+// once a host step (after wavesStep): hold the break, run the turns, take the best fit when time runs out
+function dftStep(dt) {
+  const D = H.df; if (!D || G.vs || H.over) return;
+  if (D.st === 'done') { if ((D.t -= dt) <= 0) H.df = null; return; }
+  G.wtimer = Math.max(G.wtimer, DF.AFTER); D.t -= dt;
+  if (D.st === 'intro') { if (D.t <= 0) dftTurn(D, 0); return; }
+  const id = D.o[D.i], p = H.pl.get(id);
+  if (!p || p.down === 2) return dftTurn(D, D.i + 1); // left the match, or scrapped: no pick
+  if (p.down === 1) { if (!D.def.includes(id)) { D.def.push(id); D.o.push(id); D.nm.push(D.nm[D.i]); } return dftTurn(D, D.i + 1); } // downed: once to the back of the line
+  if (D.t <= 0) { const b = dftBest(D, id); if (!b || dftApply(D, b[0], id, b[1], true)) dftTurn(D, D.i + 1); }
+}
+function dftTurn(D, i) { D.i = i; D.st = 'pick'; D.t = DF.TURN; if (i >= D.o.length || D.k.every(Boolean)) return dftEnd(D); dftSend(); }
+// the cards nobody took drop in the yard, as the pickups they are
+function dftEnd(D) {
+  D.st = 'done'; D.t = DF.DONE; D.left = []; G.wtimer = DF.AFTER; // the next wave drops 8 s after the draft
+  D.cards.forEach((C, i) => { if (D.k[i]) return; const [x, z] = lootSpot(); dftDrop(C, x, z); D.left.push(i); });
+  if (D.left.length) feed2(`The leftover salvage dropped in the yard`);
+  dftSend();
+}
+function dftDrop(C, x, z) {
+  if (C.k === 'fix') return spawnPickup('arm', null, x, z, 0, { kit: 'fix' });
+  if (C.k === 'mk') return spawnPickup(C.s, null, x, z, 0, { kit: 'mk' });
+  if (C.k === 'mod') return spawnPickup(C.s, null, x, z, 0, { kit: 'mod', mod: C.mod });
+  if (C.k === 'fld') return spawnPickup('arm', C.part, x, z, C.ammo);
+  return spawnPickup(C.s, C.part, x, z, 0, { mk: C.mk, mods: C.mods });
+}
+// a pick from a client: only the pilot whose turn it is, a card still on the table, an arm for arm cards, and a kit that fits that part
+function dftMsg(from, m) {
+  const D = H.df; if (!D || G.vs || !m) return; const no = why => toOne(from, { t: 'dfn', why });
+  if (D.st !== 'pick' || D.o[D.i] !== from) return no('Not your pick');
+  const c = m.c; if (!Number.isInteger(c) || c < 0 || c >= D.cards.length || D.k[c]) return no('That card is gone');
+  const why = dftApply(D, c, from, m.s, false); if (why) no(why);
+}
+// '' when the card went on, else why not. The kit check and the upgrade bookkeeping are the pickup's (hostMsg 'scav')
+function dftApply(D, c, id, side, auto) {
+  const C = D.cards[c], p = H.pl.get(id); if (!C || !p) return 'No such pilot';
+  const arm = C.s === 'arm' && C.k !== 'fix'; if (arm && side !== 'la' && side !== 'ra') return 'Pick an arm';
+  const slot = arm ? side : C.s, out = { t: 'pk-', id: 'df' + D.n + '.' + c, by: id, slot, part: null };
+  if (C.k === 'mk' || C.k === 'mod') {
+    const K = { kit: C.k, mod: C.mod }, bit = { la: 1, ra: 2, legs: 4 }[slot], u = (p.up = p.up || {})[slot];
+    const bad = kitNo(K, slot, p[slot], u, !bit || !!((p.fl === undefined ? 7 : p.fl) & bit)); if (bad) return bad;
+    const nu = { t: u ? u.t | 0 : 0, m: u && u.m ? u.m.slice() : [] }; if (C.k === 'mk') nu.t++; else nu.m.push(C.mod); p.up[slot] = nu;
+    out.kit = C.k; if (C.k === 'mod') out.mod = C.mod;
+  } else if (C.k === 'fld') { out.part = C.part; out.ammo = C.ammo; }
+  else if (C.k === 'eli') { out.part = C.part; out.mk = C.mk; out.mods = C.mods; }
+  D.k[c] = id; D.sd[c] = arm ? slot : 0; stat(id).swaps++;
+  if (C.k === 'fix') toOne(id, { t: 'dff', to: id }); else emitAll(out);
+  feed2(`<b>${esc(p.name)}</b> ${auto ? 'ran out of time and got' : 'drafted'} ${esc(dftName(C))}${arm ? ` (${slot === 'la' ? 'left' : 'right'} arm)` : ''}`);
+  dftTurn(D, D.i + 1); return '';
+}
+// the best fit for a pilot, as the host knows their mech: a repair when hurt, else an upgrade that fits (on the less upgraded arm), else a part for a lost limb
+function dftBest(D, id) {
+  const p = H.pl.get(id); if (!p) return null; const fl = p.fl === undefined ? 7 : p.fl, up = p.up || {}, alive = s => s === 'core' || !!(fl & { la: 1, ra: 2, legs: 4 }[s]);
+  const tier = s => up[s] ? up[s].t | 0 : 0, hurt = 1 - clamp(p.hpf === undefined ? 1 : p.hpf, 0, 1), lost = ['la', 'ra', 'legs'].filter(s => p[s] && !alive(s)).length;
+  const weak = () => ['la', 'ra'].find(s => !p[s] || !alive(s)) || ['la', 'ra'].sort((a, b) => tier(a) - tier(b))[0];
+  let best = null, bv = -1;
+  D.cards.forEach((C, i) => {
+    if (D.k[i]) return; let v = 0, side = null;
+    if (C.k === 'fix') v = 0.8 + hurt * 4 + lost * 1.5;
+    else if (C.k === 'mk' || C.k === 'mod') { const ok = (C.s === 'arm' ? ['la', 'ra'] : [C.s]).filter(s => !kitNo({ kit: C.k, mod: C.mod }, s, p[s], up[s], alive(s))).sort((a, b) => tier(a) - tier(b)); if (!ok.length) return; side = ok[0]; v = C.k === 'mk' ? 3 : 2.6; }
+    else if (C.s === 'arm') { side = weak(); v = (C.k === 'fld' ? 2 : 2.4) + (!p[side] || !alive(side) ? 1.5 : 0) - tier(side) * 0.8; }
+    else v = 2.2 + (!alive(C.s) ? 1.5 : 0) - tier(C.s) * 0.8;
+    if (v > bv) { bv = v; best = [i, side]; }
+  });
+  return best;
+}
+// a card's name in a sentence: 'a Mk upgrade kit (legs)', 'the Coolant mod', 'the Harpoon Gun'
+function dftName(C) {
+  const kn = { arm: 'arm', legs: 'legs', core: 'core' }[C.s] || '';
+  if (C.k === 'fix') return 'a full repair'; if (C.k === 'mk') return `a Mk upgrade kit (${kn})`;
+  if (C.k === 'mod') return `the ${(MODS[C.mod] || {}).name || '?'} mod`; if (C.k === 'fld') return 'the ' + partName('arm', C.part);
+  return 'an elite ' + upName(C.s, C.part, { t: C.mk | 0, m: [] });
+}
+
+// ===== every client =====
+const dftOk = C => C && typeof C === 'object' && (C.k === 'fix' || ((C.s === 'arm' || C.s === 'legs' || C.s === 'core') && (C.k === 'mk' || (C.k === 'mod' && hasOwn(MODS, C.mod)) || ((C.k === 'fld' || C.k === 'eli') && PARTS[C.s] && PARTS[C.s][C.part]))));
+function dftClient(m) {
+  const me = G.me;
+  if (m.t === 'dff') { if (me && m.to === NET.myId && !me.dead && !me.down) { repair(1); sfx('pickup'); sfx('supon', 0.35); banner('FULL REPAIR', 'Every limb patched to full', 1.6); } return; }
+  if (m.t === 'dfn') { DFT.no = String(m.why || '').slice(0, 60); DFT.noT = G.t + 2.2; DFT.sig = ''; sfx('click', 0.5); return; }
+  if (!Array.isArray(m.c) || m.c.length > 8 || !m.c.every(dftOk) || !Array.isArray(m.o) || !Array.isArray(m.k)) return;
+  const was = DFT.mine, fresh = DFT.n !== m.n || DFT.i !== m.i || DFT.st !== m.st;
+  Object.assign(DFT, { n: m.n, st: m.st, cards: m.c, k: m.k, sd: Array.isArray(m.sd) ? m.sd : [], o: m.o, nm: Array.isArray(m.nm) ? m.nm : [], i: m.i | 0, end: G.t + clamp(+m.d || 0, 0, 30), left: Array.isArray(m.left) ? m.left : [], sig: '' });
+  DFT.mine = DFT.st === 'pick' && DFT.o[DFT.i] === NET.myId && !!me && !me.dead;
+  if (fresh) { DFT.side = {}; DFT.sel = -1; DFT.no = ''; }
+  if (DFT.mine && !was) {
+    const best = DFT.cards.findIndex((C, i) => !DFT.k[i] && !dftWhy(C, i)); DFT.sel = best >= 0 ? best : DFT.cards.findIndex((C, i) => !DFT.k[i]);
+    sfx('ready'); padRumble(0.3, 0.3, 120);
+    // the mouse needs its pointer back to click a card (the pause screen stays away, see dftFree)
+    if (G.locked && !PAD.act && !TOUCH.act && document.exitPointerLock) { DFT.freed = true; try { document.exitPointerLock(); } catch (e) { } }
+  }
+  if (!DFT.mine) DFT.freed = false;
+  if (DFT.st === 'intro' && fresh) { sfx('wave', 0.6); }
+}
+function dftFree() { return DFT.freed && DFT.mine && G.mode === 'game'; }
+// the wave readout while a draft is on
+function dftWs() { if (!DFT.st || G.vs) return ''; const who = DFT.nm[DFT.i]; return DFT.st === 'intro' ? 'Salvage draft' : DFT.st === 'pick' ? (DFT.mine ? 'Salvage draft: your pick' : `Salvage draft: ${who || '?'} picks`) : 'Salvage draft done'; }
+// for the picker: the arm a card goes on unless they choose (the one it fits, the less upgraded; a part goes where a part is missing or weakest)
+function dftSide(C, i) {
+  if (DFT.side[i]) return DFT.side[i]; const me = G.me; if (C.k === 'mk' || C.k === 'mod') { const ok = ['la', 'ra'].filter(s => !dftNo(C, s)).sort((a, b) => (((me.up || {})[a] || {}).t | 0) - (((me.up || {})[b] || {}).t | 0)); return ok[0] || 'la'; }
+  return armForPart();
+}
+function dftNo(C, slot) { const me = G.me; if (C.k !== 'mk' && C.k !== 'mod') return ''; return kitNo({ kit: C.k, mod: C.mod }, slot, me[slot], (me.up || {})[slot], me.max[slot] > 0 && me.hp[slot] > 0); }
+// why this card is no use to me ('' when it is)
+function dftWhy(C, i) { if (C.k !== 'mk' && C.k !== 'mod') return ''; if (C.s === 'arm') return ['la', 'ra'].every(s => dftNo(C, s)) ? dftNo(C, dftSide(C, i)) : ''; return dftNo(C, C.s); }
+// a card: its tag, name, color and one-line effect (the same words as the pickup prompts)
+function dftCard(C) {
+  const me = G.me, kind = C.s, u = me && (me.up || {});
+  if (C.k === 'fix') return ['REPAIR', 'FULL REPAIR', hexCss(MODCOL), 'every limb repaired to full, lost limbs too'];
+  if (C.k === 'mk') { const sl = kind === 'arm' ? null : kind, t = sl && u[sl] ? u[sl].t | 0 : 0; return ['UPGRADE', `MK KIT · ${kind.toUpperCase()}`, hexCss(TIERS[Math.min(MAXTIER, t + 1)].col), sl && me[sl] ? `${upName(kind, me[sl], u[sl])} → ${TIERS[Math.min(MAXTIER, t + 1)].n}: ${tierFx(kind, me[sl])}` : 'raises an arm one Mk (Mk II, then Mk III), fully repaired']; }
+  if (C.k === 'mod') { const M = MODS[C.mod]; return ['MOD', M.name.toUpperCase(), hexCss(MODCOL), `${M.fx} · ${M.on ? 'fits the ' + M.on.map(i => PARTS.arm[i].name).join(', ') : M.kind === 'arm' ? 'fits any weapon that heats up' : M.kind === '*' ? 'fits any ' + kind : 'fits any ' + kind}`]; }
+  const P = PARTS[kind][C.part];
+  if (C.k === 'fld') return ['SPECIAL WEAPON', P.name.toUpperCase(), supCss(C.part), `${partFx('arm', C.part)} · ${C.ammo || P.ammo} shots`];
+  const nu = { t: clamp(C.mk | 0, 1, MAXTIER), m: Array.isArray(C.mods) ? C.mods.filter(k => hasOwn(MODS, k)) : [] };
+  return ['ELITE PART', ('ELITE ' + upName(kind, C.part, nu)).toUpperCase(), hexCss(TIERS[nu.t].col), partFx(kind, C.part) + nu.m.map(k => ` · ${MODS[k].name}: ${MODS[k].fx}`).join('')];
+}
+// for the picker: where it goes, and what it replaces or why it can't
+function dftWhere(C, i) {
+  const me = G.me; if (C.k === 'fix') return ['→ every limb', ''];
+  const slot = C.s === 'arm' ? dftSide(C, i) : C.s, no = dftNo(C, slot), nm = SLOTNAME[slot];
+  if (no) return [`→ ${nm}: ${no}`, 'bad'];
+  if (C.k === 'mk' || C.k === 'mod') return [`→ ${nm}: ${upName(SLOTKIND[slot], me[slot], (me.up || {})[slot])}`, ''];
+  const cur = me[slot], lost = !cur || !(me.hp[slot] > 0); return [`→ ${nm}: ${!cur ? 'empty' : (lost ? 'replaces lost ' : 'replaces ') + partName(slot, cur)}`, ''];
+}
+function dftEls() {
+  if ($('dft')) return;
+  const st = document.createElement('style'); st.textContent = DFT_CSS; document.head.appendChild(st);
+  const d = document.createElement('div'); d.id = 'dft'; d.className = 'hide'; $('hud').insertBefore(d, $('pause'));
+  d.addEventListener('click', e => { const cd = e.target.closest && e.target.closest('.cd'); if (!cd || !DFT.mine) return; const i = +cd.dataset.i, b = e.target.closest('button[data-s]'); if (b) { if (b.dataset.s) DFT.side[i] = b.dataset.s; DFT.sel = i; dftTake(); } else dftSelect(i); });
+}
+const DFT_CSS = `
+#dft{position:absolute;left:50%;top:clamp(96px,20vh,150px);transform:translateX(-50%);width:min(980px,94vw);background:#0b0d0fe8;border:1px solid #ffc21a80;border-radius:10px;padding:8px 10px 9px;zoom:var(--hs);z-index:3;box-shadow:0 8px 30px #000a;font-size:13px;color:var(--ink)}
+#dft .hd{display:flex;align-items:baseline;gap:10px}#dft .hd b{font-family:"Russo One";color:var(--hz);letter-spacing:.08em;font-size:17px;white-space:nowrap}
+#dft .hd span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;font-size:14px}#dft .hd span.me{color:var(--hz);font-weight:700}
+#dft .hd tt{font-family:"Russo One";font-size:18px;color:#fff;min-width:2.4em;text-align:right}
+#dft .bar{height:4px;background:#ffffff1a;border-radius:2px;margin:5px 0 7px;overflow:hidden}#dft .bar i{display:block;height:100%;width:100%;background:var(--hz);transform-origin:left}
+#dft .cds{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
+#dft .cd{position:relative;background:#16191d;border:1.5px solid #ffffff22;border-top:3px solid var(--cc);border-radius:7px;padding:5px 7px 7px;display:flex;flex-direction:column;gap:2px;min-height:122px;cursor:pointer;min-width:0}
+#dft .cd u{position:absolute;top:3px;right:6px;text-decoration:none;font-weight:700;font-size:12px;color:#fff9}
+#dft .cd em{font-style:normal;font-size:10px;letter-spacing:.08em;color:var(--cc);font-weight:700;padding-right:14px}
+#dft .cd b{font-size:13.5px;line-height:1.15;color:#fff;overflow-wrap:anywhere}
+#dft .cd>span{font-size:11.5px;line-height:1.3;color:#cfe;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#dft .cd small{font-size:11px;line-height:1.25;color:var(--ok);margin-top:auto;padding-top:3px}#dft .cd.bad small{color:#ff7a6a}#dft .cd.bad{opacity:.7}
+#dft .cd.sel{border-color:var(--hz);border-top-color:var(--cc);box-shadow:0 0 0 2px var(--hz),0 0 18px #ffc21a55;background:#221d10;opacity:1}
+#dft .cd.tk{opacity:.42}#dft .cd.tk b,#dft .cd.tk>span{text-decoration:line-through #fff6}
+#dft .cd i{font-style:normal;font-size:12px;font-weight:700;color:var(--hz);margin-top:auto;padding-top:3px}
+#dft .go{display:flex;gap:5px;margin-top:5px}#dft .go button{flex:1;min-width:0;min-height:32px;padding:2px 4px;border-radius:6px;border:1.5px solid var(--hz);background:#3a2805;color:#fff;font:700 12px "Chakra Petch",system-ui,sans-serif;letter-spacing:.04em;cursor:pointer}
+#dft .go button.def{background:var(--hz);color:#1a1306}
+#dft .ft{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-top:7px;font-size:12.5px;color:#cfe}
+#dft .ft .ord{display:flex;flex-wrap:wrap;gap:2px 10px}#dft .ft .cur{color:var(--hz);font-weight:700}#dft .ft .dn{color:#8a9}#dft .ft .sk{color:#776;text-decoration:line-through}
+#dft .ft .hint{margin-left:auto;color:#fff}#dft .ft kbd{font:inherit;color:var(--hz);font-weight:700}#dft .ft kbd.gp{color:#fff}#dft .ft kbd.gp.gy{color:#1a1306}
+#dft .no{color:#ff7a6a;font-weight:700}
+body.dfton #prompt,body.dfton #wtip{display:none!important}
+body.touchon #dft{left:8px;right:calc(128px*var(--tk,1));top:calc(72px*var(--tk,1));width:auto;transform:none;padding:6px 8px 7px}
+body.touchon #dft .go button{min-height:42px;font-size:12.5px}body.touchon #dft .cd{min-height:0}
+body.touchon.dftme #tb_use,body.touchon.dftme #tb_swap,body.touchon.dftme #tb_cam{display:none!important}
+@media (max-height:500px){#dft .hd b{font-size:15px}#dft .cd{min-height:104px;padding:4px 6px 6px}#dft .cd>span{-webkit-line-clamp:2}#dft .bar{margin:4px 0 5px}#dft .ft{margin-top:5px}}
+`;
+// every frame: the overlay, drawn again only when something in it changed; the countdown bar moves on its own
+function dftView(dt) {
+  dftEls(); const el = $('dft'), me = G.me;
+  let on = G.mode === 'game' && !G.vs && !!DFT.st && !!me; if (on && DFT.st === 'done' && G.t > DFT.end + 0.3) { DFT.st = ''; on = false; }
+  document.body.classList.toggle('dfton', on); document.body.classList.toggle('dftme', on && DFT.mine);
+  if (!on) { if (!el.classList.contains('hide')) { el.classList.add('hide'); el.innerHTML = ''; DFT.sig = ''; } return; }
+  el.classList.remove('hide');
+  if (DFT.mine && (me.dead || DFT.st !== 'pick')) DFT.mine = false;
+  const left = Math.max(0, DFT.end - G.t), dev = PAD.act ? 'p' : TOUCH.act ? 't' : 'k', no = G.t < DFT.noT ? DFT.no : '';
+  const sig = JSON.stringify([DFT.n, DFT.st, DFT.i, DFT.k, DFT.sel, DFT.side, DFT.mine, dev, no, DFT.mine ? [me.la, me.ra, me.legs, me.core, me.up, me.hp.la > 0, me.hp.ra > 0, me.hp.legs > 0] : 0]);
+  if (sig !== DFT.sig) { DFT.sig = sig; el.innerHTML = dftHtml(no); }
+  const tt = el.querySelector('tt'); if (tt) { const s = DFT.st === 'done' ? '' : Math.ceil(left) + 's'; if (tt.textContent !== s) tt.textContent = s; }
+  const bar = el.querySelector('.bar i'); if (bar) bar.style.transform = `scaleX(${DFT.st === 'pick' ? clamp(left / DF.TURN, 0, 1) : DFT.st === 'intro' ? clamp(left / DF.INTRO, 0, 1) : 0})`;
+}
+function dftHtml(no) {
+  const me = G.me, k = keyGlyph, isPick = DFT.st === 'pick', who = DFT.nm[DFT.i] || '?';
+  const head = DFT.st === 'intro' ? 'Pick one card each. Fewest scraps first' : DFT.st === 'done' ? (DFT.left.length ? 'Done. The leftovers dropped in the yard' : 'Done') : DFT.mine ? 'YOUR PICK' : `${esc(who)} picks`;
+  const cards = DFT.cards.map((C, i) => {
+    const [tag, name, col, fx] = dftCard(C), tk = DFT.k[i], live = DFT.mine && !tk, why = live ? dftWhy(C, i) : '', arm = C.s === 'arm' && C.k !== 'fix', sel = live && i === DFT.sel;
+    let foot = '';
+    if (tk) { const j = DFT.o.indexOf(tk); foot = `<i>${esc(j >= 0 ? DFT.nm[j] || '?' : '?')}${DFT.sd[i] ? ` · ${DFT.sd[i] === 'la' ? 'left' : 'right'} arm` : ''}</i>`; }
+    else if (DFT.st === 'done') foot = '<i>IN THE YARD</i>';
+    else if (live) { const [w, bad] = dftWhere(C, i); foot = `<small>${esc(w)}</small>`; if (sel && !why) { const s = dftSide(C, i); foot += arm ? `<div class="go"><button data-s="la" class="${s === 'la' ? 'def' : ''}">LEFT ARM</button><button data-s="ra" class="${s === 'ra' ? 'def' : ''}">RIGHT ARM</button></div>` : '<div class="go"><button data-s="" class="def">TAKE</button></div>'; } }
+    return `<div class="cd${sel ? ' sel' : ''}${tk ? ' tk' : ''}${why ? ' bad' : ''}" data-i="${i}" style="--cc:${col}"><u>${i + 1}</u><em>${tag}</em><b>${esc(name)}</b><span>${esc(fx)}</span>${foot}</div>`;
+  }).join('');
+  const ord = DFT.o.map((id, j) => { const done = DFT.k.indexOf(id) >= 0 && j < DFT.i, later = j < DFT.i && DFT.o.indexOf(id, j + 1) > j; return `<span class="${j === DFT.i && isPick ? 'cur' : done ? 'dn' : j < DFT.i && !later ? 'sk' : ''}">${j + 1}. ${esc(DFT.nm[j] || '?')}${id === NET.myId ? ' (you)' : ''}${later ? ' (down: later)' : ''}</span>`; }).join('');
+  const mePos = DFT.o.indexOf(NET.myId, DFT.i);
+  const hint = no ? `<span class="no">${esc(no)}</span>` : DFT.mine ? (TOUCH.act ? `Tap a card, then ${k('dtake')}` : `${k('dsel')} choose · ${k('dside')} other arm · ${k('dtake')} take`) : me.dead ? 'Drones watch the draft' : isPick && mePos > DFT.i ? `You pick ${mePos - DFT.i === 1 ? 'next' : 'in ' + (mePos - DFT.i) + ' turns'}` : '';
+  return `<div class="hd"><b>SALVAGE DRAFT</b><span class="${DFT.mine ? 'me' : ''}">${head}</span><tt></tt></div><div class="bar"><i></i></div><div class="cds">${cards}</div><div class="ft"><span class="ord">${ord}</span><span class="hint">${hint}</span></div>`;
+}
+// picking: keys while it is your turn (number keys, the arrows, G and E or Enter; on the pad the d-pad, Y and A), a click or a tap on the card
+function dftSelect(i) { if (!DFT.mine || !DFT.cards[i] || DFT.k[i]) return; if (DFT.sel !== i) sfx('click', 0.6); DFT.sel = i; DFT.sig = ''; }
+function dftMove(d) { const n = DFT.cards.length; for (let j = 1; j <= n; j++) { const i = ((DFT.sel < 0 ? (d > 0 ? -1 : 0) : DFT.sel) + d * j + n * 9) % n; if (!DFT.k[i]) return dftSelect(i); } }
+function dftFlip() { const i = DFT.sel, C = DFT.cards[i]; if (!DFT.mine || !C || C.s !== 'arm' || C.k === 'fix') return; DFT.side[i] = dftSide(C, i) === 'la' ? 'ra' : 'la'; DFT.sig = ''; sfx('clank', 0.5); }
+function dftTake() {
+  const i = DFT.sel, C = DFT.cards[i]; if (!DFT.mine || !C || DFT.k[i]) return;
+  const why = dftWhy(C, i); if (why) { DFT.no = why; DFT.noT = G.t + 2; DFT.sig = ''; sfx('click', 0.5); return; }
+  const arm = C.s === 'arm' && C.k !== 'fix', s = arm ? dftSide(C, i) : undefined; if (arm && dftNo(C, s)) { DFT.no = dftNo(C, s); DFT.noT = G.t + 2; DFT.sig = ''; return; }
+  toHost({ t: 'dfp', c: i, s });
+  if (DFT.freed) { DFT.freed = false; try { const p = $('cv').requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
+}
+addEventListener('keydown', e => {
+  if (!DFT.mine || G.mode !== 'game' || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) || pauseShown()) return;
+  const pad = !e.isTrusted && PAD.act; if (!e.isTrusted && !pad) return; // the touch buttons stay what they are
+  const dg = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); let used = true;
+  if (dg && !pad) { const i = +dg[1] - 1; if (i === DFT.sel) dftTake(); else dftSelect(i); }
+  else if (pad) { if (e.code === 'KeyG') dftMove(-1); else if (e.code === 'KeyZ') dftMove(1); else if (e.code === 'Space' || e.code === 'KeyE') dftTake(); else if (e.code === 'KeyQ') dftFlip(); else used = false; }
+  else if (e.code === 'ArrowLeft') dftMove(-1); else if (e.code === 'ArrowRight') dftMove(1); else if (e.code === 'KeyG') dftFlip(); else if (e.code === 'Enter' || e.code === 'KeyE') dftTake(); else used = false;
+  if (used) { e.stopImmediatePropagation(); e.preventDefault(); }
+}, true);
+function dftCleanup() { H.df = null; Object.assign(DFT, { st: '', n: 0, cards: [], k: [], o: [], nm: [], i: 0, sel: -1, side: {}, sig: '', freed: false, no: '', mine: false }); document.body.classList.remove('dfton', 'dftme'); const el = $('dft'); if (el) { el.classList.add('hide'); el.innerHTML = ''; } }
+Object.assign(GLYPH, { dsel: ['1-7', '◀ ▶'], dside: ['G', 'Y'], dtake: ['E', 'A'] });
+Object.assign(TGLYPH, { dsel: 'TAP', dside: 'ARM', dtake: 'TAKE' });
 
 // ---------- king.js ----------
 
@@ -6986,7 +7520,7 @@ function hudUpdate(dt) {
   // wave readout
   if (G.vs) vsHud(); // the clock, the live scoreboard, the core and the spawn shield (versus.js)
   else { $('wv').textContent = G.wave ? `WAVE ${G.wave}` : 'GET READY';
-  $('ws').textContent = G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''; }
+  $('ws').textContent = dftWs() || (G.wstate === 'fight' ? `${G.alive} hostiles left` : G.wstate === 'clear' || G.wstate === 'break' || G.wstate === 'pre' ? `Next drop in ${Math.max(0, Math.ceil(G.wtimer))}s` : ''); } // dftWs: the salvage draft holds the break (draft.js)
   if (!G.vs) $('vsb').classList.add('hide'); $('wtip').textContent = !G.vs && G.wstate !== 'fight' ? 'Tip: ' + TIPS[Math.floor(G.t / 6) % TIPS.length] : '';
   radar();
 }
@@ -7342,6 +7876,7 @@ function cleanupMatch() {
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
   G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null; vsCleanup();
+  rdCleanup(); dftCleanup(); // repair drones, the salvage draft (drone.js, draft.js)
 }
 function startMatch(m, already) {
   cleanupMatch();
@@ -7688,12 +8223,12 @@ function wireInput() {
   cv.addEventListener('mousedown', e => {
     if (G.mode !== 'game') return; audioInit();
     if (!G.locked) { try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (er) { } }
-    if (G.me && G.me.dead) { if (FC.on) fcExit(); else specNext(); return; }
+    if (G.me && G.me.dead && !rdFlying()) { if (FC.on) fcExit(); else specNext(); return; } // flying a repair drone, the buttons fire its beam and mark (drone.js)
     if (e.button === 0) G.mouse.l = true; if (e.button === 2) G.mouse.r = true;
   });
   addEventListener('mouseup', e => { if (e.button === 0) G.mouse.l = false; if (e.button === 2) G.mouse.r = false; });
   addEventListener('contextmenu', e => { if (G.mode === 'game') e.preventDefault(); });
-  document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; $('pause').classList.toggle('hide', G.locked || G.mode !== 'game' || !G.wasLocked); if (G.locked) G.wasLocked = true; });
+  document.addEventListener('pointerlockchange', () => { G.locked = document.pointerLockElement === cv; if (!G.locked) G.mouse.l = G.mouse.r = false; $('pause').classList.toggle('hide', G.locked || G.mode !== 'game' || !G.wasLocked || dftFree()); if (G.locked) G.wasLocked = true; });
   $('sens').value = CFG.sens || 1; $('sens2').value = CFG.sens || 1;
   // the mixer: master, effects, music (subtle by default) and interface
   for (const [a, b, k, d] of [['vol', 'vol2', 'vol', 1], ['sfxv', 'sfxv2', 'sfxv', 1], ['mus', 'mus2', 'music', 0.5], ['uiv', 'uiv2', 'uiv', 1]]) { $(a).value = $(b).value = CFG[k] ?? d; for (const id of [a, b]) $(id).addEventListener('input', e => { CFG[k] = +e.target.value; $(a).value = $(b).value = CFG[k]; saveCfg(); if (k === 'uiv') { mixTick(0); uiSnd('click'); } }); }

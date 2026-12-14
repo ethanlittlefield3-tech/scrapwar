@@ -56,7 +56,7 @@ function updateMe(dt) {
     me.bleed -= dt; const d = $('downed').firstChild, t = `SYSTEMS DOWN<small>A crewmate can reboot you once: they stand close and hold E. ${Math.max(0, Math.ceil(me.bleed))}s left</small>`; if (d._h !== t) { d.innerHTML = t; d._h = t; }
     if (me.bleed <= 0) die();
   }
-  if (me.dead && !G.vs) { G.sendT -= dt; if (G.sendT <= 0) { G.sendT = 0.25; toHost({ t: 'st', s: [me.x, me.y, me.z, me.yaw, me.pitch, 2, 0, 0, 0, 0, 0] }); } if (specView(dt)) return; }
+  if (me.dead && !G.vs) { G.sendT -= dt; if (G.sendT <= 0) { G.sendT = 0.25; toHost({ t: 'st', s: [me.x, me.y, me.z, me.yaw, me.pitch, 2, 0, 0, 0, 0, 0] }); } if (rdStep(dt) || specView(dt)) return; } // fly the repair drone (drone.js), else watch or the free camera
   // look (keyboard fallback): eases in over a few frames, so a tap nudges and a hold turns. The mouse turns the view directly (wireInput)
   const tr = (K.ArrowLeft ? 1 : 0) - (K.ArrowRight ? 1 : 0), tp = (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0);
   G.kTr = lerp(G.kTr || 0, tr, Math.min(1, dt * 10)); G.kTp = lerp(G.kTp || 0, tp, Math.min(1, dt * 10));
@@ -418,6 +418,8 @@ function onClient(m) {
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': vsScore(m); break;
     case 'kd': case 'sd': case 'zone': vsMsg(m); break; // the scrapped-by card, sudden death, the core moving (versus.js)
+    case 'dfx': case 'dmk': rdClient(m); break; // a repair beam on you, a drone's mark (drone.js)
+    case 'dfs': case 'dfn': case 'dff': dftClient(m); break; // the salvage draft (draft.js)
     default: worldMsg(m); break;
     case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); supTitan(); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
   }
@@ -525,6 +527,7 @@ function applySnap(m) {
   }
   if (m.ti !== undefined && !NET.host && m.ti !== G.titan && m.ti) onClient({ t: 'titan', id: m.ti });
   if (!NET.host) vsZoneSnap(m.vz);
+  rdApply(m); // the repair drones (drone.js)
   if (m.w && !NET.host) { G.wave = m.w[0]; G.wstate = m.w[1]; G.wtimer = m.w[2]; G.alive = m.w[3]; G.wev = m.w[4] || null; }
   if (G.me && m.ult) G.me.ult = Math.min(100, G.me.ult + (m.ult[NET.myId] || 0) * PARTS.core[G.me.core].ult);
 }
@@ -605,6 +608,7 @@ function viewsUpdate(dt) {
   for (const K of G.kv.values()) { K.m.userData.inner.rotation.y += dt * 1.5; K.m.userData.inner.position.y = 1.4 + Math.sin(G.t * 2 + K.id) * 0.25; }
   supUpdate(dt); warnsUpdate(dt); blackoutView();
   vsView(dt); // the core's ring and beam, spawn shields (versus.js)
+  rdView(dt); dftView(dt); // repair drones and their beams, the salvage draft overlay (drone.js, draft.js)
   worldUpdate(dt);
 }
 // ---------- elites, drones and mortar walkers: what the crew sees and hears ----------
