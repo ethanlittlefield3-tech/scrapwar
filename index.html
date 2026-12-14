@@ -4642,8 +4642,8 @@ function onClient(m) {
     case 'tolobby': if (!NET.host) backToLobby(); break;
     case 'full': toMenu(); msg(m.msg || 'That room is mid-match. Try again when it ends.'); break;
     case 'score': vsScore(m); break;
-    case 'kd': case 'sd': case 'zone': vsMsg(m); break;
-    case 'hk': case 'mg': case 'mgf': case 'fw': hackClient(m); break; // the hack, the magnet storm, wrecks to rip (hack.js) // the scrapped-by card, sudden death, the core moving (versus.js)
+    case 'kd': case 'sd': case 'zone': vsMsg(m); break; // the scrapped-by card, sudden death, the core moving (versus.js)
+    case 'hk': case 'mg': case 'mgf': case 'fw': hackClient(m); break; // the hack, the magnet storm, wrecks to rip (hack.js)
     default: worldMsg(m); break;
     case 'titan': { const was = me && me.max.core > maxHp0(me).core + 1; G.titan = m.id; if (me && m.id === NET.myId) { me.max = maxHp(me); me.hp = Object.assign({}, me.max); banner('YOU ARE THE TITAN', 'Everyone is coming for you', 2.4); sfx('ult'); supTitan(); } else if (me && was) { me.max = maxHp(me); for (const k in me.hp) me.hp[k] = Math.min(me.hp[k], me.max[k]); } else { const v = G.rv.get(m.id); if (v) banner('NEW TITAN', v.name + ' is the Titan', 1.6); } break; }
   }
