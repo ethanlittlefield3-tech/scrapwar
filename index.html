@@ -6966,6 +6966,9 @@ const MAG = { warn: 5, pull: 5, fly: 9, reach: 25, pullV: 7, push: 20, ballC: 11
 const FRANK = { ttl: 20, dibs: 4, hold: 1.2, reach: 5, hostReach: 7, max: 8 };
 WEVENTS.magnet = ['MAGNET STORM', 'Every loose car in the yard is about to fly. Watch for the beam'];
 WEVENTS.hack = ['SIGNAL BREACH', 'Something is reaching into one of your mechs'];
+// the lobby's mode lines: a scrap leaves a wreck to rip the arms off (Frankenmech)
+MODES.vs[1] = 'Versus: free-for-all for 20 minutes. Most scraps wins. A scrapped mech\'s wreck stays 20 s: rip its arms off and use them.';
+MODES.team[1] = 'Team Scrap: EMBER against VOLT for 20 minutes. No friendly fire. The team with the most points wins. Rip the arms off enemy wrecks.';
 const HKV = { mk: null, fx: null, cls: false, arcT: 0, humT: 0, dustT: 0, pull: null, save: null };
 
 // ===== everyone: who is hacked, who may hurt whom =====
