@@ -28,6 +28,7 @@ function hudUpdate(dt) {
   let boss = null; for (const E of G.ev.values()) if (E.type === 'boss') boss = E;
   let tf = null; if (G.titanMode && G.titan) tf = G.titan === NET.myId ? (me.hp.core / me.max.core) : (G.rv.get(G.titan) || {}).hpf;
   $('boss').classList.toggle('hide', !boss && tf == null); $('boss').firstChild.textContent = boss ? 'JUGGERNAUT' : 'TITAN: ' + (G.titan === NET.myId ? 'YOU' : ((G.rv.get(G.titan) || {}).name || '')).toUpperCase(); if (boss || tf != null) $('bossbar').style.width = (boss ? boss.hpf : tf || 0) * 100 + '%';
+  hackBarHud(boss); // a hacked crewmate's shield takes the boss bar (hack.js)
   const col = (k) => { if (!me.max[k] || me.hp[k] <= 0) return '#3a1010'; const v = me.hp[k] / me.max[k]; return v > 0.6 ? '#3fd6c8' : v > 0.3 ? '#ffc21a' : '#ff3b2f'; };
   $('lC').setAttribute('fill', col('core')); $('lLA').setAttribute('fill', col('la')); $('lRA').setAttribute('fill', col('ra')); $('lLG').setAttribute('fill', col('legs'));
   const pc = k => me.max[k] ? Math.max(0, Math.round(me.hp[k] / me.max[k] * 100)) + '%' : '--';
@@ -50,7 +51,7 @@ function hudUpdate(dt) {
   radar();
 }
 // an arm's HUD name: the weapon, its Mk in the tier color and a green dot per mod (or a super's shots)
-function armLbl(s) { const me = G.me, u = (me.up || {})[s], t = u ? u.t | 0 : 0, n = u && u.m ? u.m.length : 0; return esc(PARTS.arm[me[s]].name) + (t ? ` <b style="color:${hexCss(TIERS[t].col)}">${TIERS[t].n}</b>` : '') + (n ? ` <b style="color:${hexCss(MODCOL)}" title="${esc(u.m.map(k => MODS[k].name).join(', '))}">${'●'.repeat(n)}</b>` : '') + supCount(s); }
+function armLbl(s) { const me = G.me, u = (me.up || {})[s], t = u ? u.t | 0 : 0, n = u && u.m ? u.m.length : 0; return esc(PARTS.arm[me[s]].name) + (t ? ` <b style="color:${hexCss(TIERS[t].col)}">${TIERS[t].n}</b>` : '') + (n ? ` <b style="color:${hexCss(MODCOL)}" title="${esc(u.m.map(k => MODS[k].name).join(', '))}">${'●'.repeat(n)}</b>` : '') + supCount(s) + frankLbl(s); }
 // legs and core in the limb readout: 'Strider Legs Mk II ●'
 function upHud(s) { const me = G.me, u = (me.up || {})[s], t = u ? u.t | 0 : 0, n = u && u.m ? u.m.length : 0; return esc(PARTS[s][me[s]].name) + (t ? ` <b style="color:${hexCss(TIERS[t].col)}">${TIERS[t].n}</b>` : '') + (n ? ` <b style="color:${hexCss(MODCOL)}">${'●'.repeat(n)}</b>` : ''); }
 function radar() {
@@ -63,7 +64,7 @@ function radar() {
   for (const P of G.pv.values()) if (PROPS[P.type].grab && P.type !== 'barrel') dot(P.x, P.z, '#5a6a6a', 2.5);
   for (const K of G.kv.values()) dot(K.x, K.z, '#ffc21a', 4);
   const ec = ecss(); for (const E of G.ev.values()) dot(E.x, E.z, ec, 3 + E.s * 1.5);
-  for (const v of G.rv.values()) dot(v.x, v.z, vsCol(v), 4);
+  for (const v of G.rv.values()) dot(v.x, v.z, hackCol(v), 4);
   worldRadar(x, me, sc, W);
   vsRadar(x, me, sc, W); // the core and any bounty (versus.js)
   for (const M of COM.mk.values()) { const dx = clamp((M.x - me.x) * sc, -W / 2 + 6, W / 2 - 6), dz = clamp((M.z - me.z) * sc, -W / 2 + 6, W / 2 - 6); x.save(); x.translate(dx, dz); x.rotate(-me.yaw + Math.PI / 4); x.fillStyle = M.col; x.fillRect(-4, -4, 8, 8); x.strokeStyle = '#000'; x.lineWidth = 1.5; x.strokeRect(-4, -4, 8, 8); x.restore(); x.strokeStyle = M.col; x.globalAlpha = 1 - (G.t * 1.2 % 1); x.beginPath(); x.arc(dx, dz, 6 + (G.t * 1.2 % 1) * 10, 0, 7); x.stroke(); x.globalAlpha = 1; }
@@ -77,7 +78,7 @@ function tagsUpdate() {
     const show = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
     v.tag.style.display = show ? '' : 'none'; if (!show) continue;
     v.tag.style.left = ((v3.x + 1) / 2 * w) + 'px'; v.tag.style.top = ((1 - v3.y) / 2 * h) + 'px';
-    const t = esc(v.name) + upTag(v.info) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : vsTag(v)); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
+    const t = esc(v.name) + upTag(v.info) + (v.dead ? '<em>SCRAPPED</em>' : v.down ? (G.vs ? '' : '<em>DOWN: hold E near them</em>') : vsTag(v) + hackTag(v)); if (v.tag._h !== t) { v.tag.innerHTML = t; v.tag._h = t; }
   }
 }
 const EBARS = [];
@@ -124,8 +125,9 @@ function compass() {
   const mark = (wx, wz, col, r, shape) => { const b = Math.atan2(wx - me.x, -(wz - me.z)), a = angDiff(hd, b); if (Math.abs(a) > half) return; const X = px(a); x.globalAlpha = 1 - Math.pow(Math.abs(a) / half, 3) * 0.7; x.fillStyle = col; x.beginPath(); if (shape === 2) { x.moveTo(X, 17); x.lineTo(X + r, 17 + r); x.lineTo(X, 17 + r * 2); x.lineTo(X - r, 17 + r); } else if (shape) { x.moveTo(X, 23); x.lineTo(X - r, 23 + r * 1.6); x.lineTo(X + r, 23 + r * 1.6); } else x.arc(X, 27, r, 0, 7); x.fill(); };
   for (const K of G.kv.values()) if (Math.hypot(K.x - me.x, K.z - me.z) < 90) mark(K.x, K.z, '#ffc21a', 2.5);
   const ec = ecss(); for (const E of G.ev.values()) if (Math.hypot(E.x - me.x, E.z - me.z) < 120) mark(E.x, E.z, ec, E.s > 2 ? 6 : 3.5, 1);
-  for (const v of G.rv.values()) if (!v.dead) mark(v.x, v.z, vsCol(v), 4);
+  for (const v of G.rv.values()) if (!v.dead) mark(v.x, v.z, hackCol(v), 4);
   vsCompass(mark); // the core and any bounty (versus.js)
+  hackCompass(mark); // a magnet storm's point (hack.js)
   for (const M of COM.mk.values()) mark(M.x, M.z, M.col, 6, 2);
   x.globalAlpha = 1;
 }
@@ -390,7 +392,7 @@ function hostStart() {
   H.en.clear(); H.pr.clear(); H.pk.clear(); H.pj.clear(); H.q = []; H.stats = {}; H.over = false; H.np = roster.length; H.allDownT = 0;
   // the host's match options ride along: the map (training is always in the yard), the weather (or the seed's pick), the difficulty as one number, the versus length and the Titan's armor
   const o = myOpts(), D = DIFFS.find(d => d[0] === o.diff), map = mapPick(TUT.want && !NET.online ? MAPS[0].id : o.map, seed); for (const p of H.pl.values()) p.rdy = 0; LOB.end = LOB.cd = 0;
-  buildArena(seed, map); hostSpawnProps(seed);
+  buildArena(seed, map); hostSpawnProps(seed); hackHostStart();
   const m = { t: 'start', seed, roster, props: propList(), mode: H.mode || 'coop', tod: TOD[o.wx] ? o.wx : todPick(seed), wx: o.wx, map, diff: D ? D[2] : 1, vt: o.vt, th: o.th };
   Object.assign(m, vsHostStart(o)); // versus extras at the end: obj, lim and, in Team Scrap, tms (versus.js)
   toAll(m); startMatch(m, true);
@@ -400,7 +402,7 @@ function cleanupMatch() {
   for (const b of EBARS) b.style.display = 'none'; dnClear(); markClear(); if (TUT.on) { TUT.on = false; $('tut').classList.add('hide'); $('bSkipTut').classList.add('hide'); } if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; } KC.t = -9; $('kc').classList.remove('on'); G.pings = {};
   $('downed').firstChild.innerHTML = 'SYSTEMS DOWN<small>Hold on. A crewmate can reboot you: they stand close and hold E.</small>';
   for (const E of G.ev.values()) disposeMech(E.M); for (const v of G.rv.values()) { disposeMech(v.M); v.tag.remove(); }
-  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null; vsCleanup();
+  G.ev.clear(); G.pv.clear(); G.kv.clear(); G.rv.clear(); G.jv.clear(); G.me = null; G.hold = null; vsCleanup(); hackCleanup();
 }
 function startMatch(m, already) {
   cleanupMatch();
