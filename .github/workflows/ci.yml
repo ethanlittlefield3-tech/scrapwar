@@ -1,5 +1,6 @@
 # Tests every push and pull request; publishes to GitHub Pages only when a push to main passes.
-# The test is tests/smoke.mjs: a host and 2 friends on a local broker, join, start, move, first wave, solo.
+# The tests are tests/smoke.mjs (a host and 2 friends on a local broker, join, start, move, first wave, solo)
+# and tests/zoom.mjs (a phone that ignores the page's zoom settings: no zoom by accident, and a way back).
 # Needs Settings > Pages > Build and deployment > Source: "GitHub Actions" (not "Deploy from a branch"),
 # otherwise Pages keeps publishing every push to main whether or not the tests pass.
 name: Test and deploy
@@ -25,6 +26,9 @@ jobs:
         run: bash tools/build.sh
       - name: Smoke test
         run: node tests/smoke.mjs
+        env: { TEST_SLOW: 2 }
+      - name: Phone test (no zoom by accident)
+        run: node tests/zoom.mjs
         env: { TEST_SLOW: 2 }
       - if: always()
         uses: actions/upload-artifact@v4

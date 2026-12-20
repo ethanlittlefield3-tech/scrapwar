@@ -225,6 +225,8 @@ SCRAPWAR runs in the phone's browser (Chrome on Android, Safari on iPhone and iP
 
 Moving, aiming and firing work together with three fingers. On touch the aim assist is a little stronger than with a mouse: a near miss counts as a hit a bit more often, and while you fire the aim eases onto a co-op enemy right next to the crosshair (never onto a rival in Versus). Settings has a touch look speed; invert look Y covers touch too. Buttons are at least 56 px, the garage's arrows, swatches and chips grow for a thumb, and the HUD shrinks on short screens. Auto graphics starts on Low on a phone (one pixel per screen point, no bloom, no shadows, fewer particles); pick Medium or High in Settings to override it. Touching a key, the mouse or a controller hands the hints back to that device.
 
+The page never zooms by accident. To a phone's browser a button tapped twice is a double tap and two fingers moving apart are a pinch, and an iPhone ignores what a page says about zooming, so the game refuses those gestures itself (`src/nozoom.js`, the studio kit's): the match's controls outright, and in the menus a second finger and the second of two quick taps, whose tap it passes on as a click, so tapping an arrow fast still counts every tap. If the page is zoomed all the same, a bar across the top says so and a pinch zooms it back out, in a match too.
+
 ## Tips
 
 - Shoot the glowing orange chest vent for triple damage.
@@ -246,3 +248,10 @@ npm run build
 ```
 
 To test multiplayer on one machine without the public signaling server, run `node tools/peerserver.cjs` and open `index.html?peerhost=127.0.0.1&peerport=9000` in several windows, or open `index.html?net=local` in several tabs of one browser.
+
+Two headless tests run on every push and decide whether it is published (they need Playwright with Chromium; build first):
+
+```bash
+node tests/smoke.mjs   # a host and two friends: join, start, move, the first wave, solo
+node tests/zoom.mjs    # a phone that ignores the page's zoom settings, as an iPhone does: the garage, a match and the Junk King's map with real fingers
+```

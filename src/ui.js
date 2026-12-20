@@ -589,8 +589,9 @@ function wireLobby() {
   $('emos').innerHTML = EMOTES.map((t, i) => `<button data-emo="${i}">${esc(t)}</button>`).join('');
   $('emos').addEventListener('click', e => { const b = e.target.closest('button'); if (b && NET.online) toHost({ t: 'chat', e: +b.dataset.emo }); });
   $('bSay').onclick = sayChat; $('lchat').addEventListener('keydown', e => { if (e.key === 'Enter') sayChat(); });
-  // every real click on a button ticks on the interface bus (the pad's own presses already make a sound)
-  addEventListener('click', e => { if (!e.isTrusted) return; const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) uiSnd('click'); }, true);
+  // every real click on a button ticks on the interface bus (the pad's own presses already make a sound). A tap that nozoom.js passed on
+  // by hand is a real one too: it carries detail 1, where a click made by el.click(), as the pad's are, carries 0
+  addEventListener('click', e => { if (!e.isTrusted && e.detail !== 1) return; const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) uiSnd('click'); }, true);
   vsWireLobby(fill); syncOpts();
 }
 

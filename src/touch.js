@@ -62,8 +62,10 @@ function touchSetAct(on) {
   TOUCH.sig = '';
 }
 function inGame() { return G.mode === 'game' && G.me && !pauseShown() && !TOUCH.rot; }
+// The play surface refuses every touch, so the browser never scrolls, selects or zooms under the controls. Only while the page is zoomed all
+// the same (NOZ.zoomed, nozoom.js) it lets them through as well, or the pinch that zooms back out would be refused with the rest
 function tDown(e) {
-  if (e.cancelable) e.preventDefault(); TOUCH.lastT = performance.now(); touchSetAct(true);
+  if (e.cancelable && !NOZ.zoomed) e.preventDefault(); TOUCH.lastT = performance.now(); touchSetAct(true);
   if (!inGame()) return;
   for (const t of e.changedTouches) {
     const el = t.target && t.target.closest ? t.target.closest('[data-tb]') : null;
@@ -73,7 +75,7 @@ function tDown(e) {
   }
 }
 function tMove(e) {
-  if (e.cancelable) e.preventDefault(); if (!inGame()) return;
+  if (e.cancelable && !NOZ.zoomed) e.preventDefault(); if (!inGame()) return;
   for (const t of e.changedTouches) {
     const S = TOUCH.stick, A = TOUCH.aim, B = TOUCH.btn.get(t.identifier);
     if (S && S.id === t.identifier) { S.x = t.clientX; S.y = t.clientY; stickUpd(); }
@@ -82,7 +84,7 @@ function tMove(e) {
   }
 }
 function tUp(e) {
-  if (e.cancelable) e.preventDefault();
+  if (e.cancelable && !NOZ.zoomed) e.preventDefault();
   for (const t of e.changedTouches) {
     const S = TOUCH.stick, A = TOUCH.aim, B = TOUCH.btn.get(t.identifier);
     if (S && S.id === t.identifier) { TOUCH.stick = null; G.padF = G.padS = 0; shiftSync(); stickDraw(); }
@@ -216,9 +218,13 @@ addEventListener('pointerdown', e => { if (e.isTrusted && e.pointerType === 'mou
 addEventListener('keydown', e => { if (e.isTrusted && TOUCH.act && !(e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))) touchSetAct(false); }, true);
 addEventListener('blur', () => { if (TOUCH.act) touchRelease(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && TOUCH.act) touchRelease(); });
-// no long-press menu, text selection callout or pinch zoom on the game (text fields keep theirs)
+// no long-press menu or text selection callout on the game (text fields keep theirs)
 addEventListener('contextmenu', e => { if (TOUCH.act && !(e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName))) e.preventDefault(); });
-document.addEventListener('gesturestart', e => e.preventDefault());
+// No zoom by accident (nozoom.js). An iPhone ignores what the page says about zooming, so a double tap on a garage arrow zoomed the page, and
+// then nothing zoomed it back: the play surface refused every touch and Safari's own pinch was refused everywhere. Now the play surface is
+// refused as before, in the menus a second finger and the second of two quick taps are refused and passed on as a click, so each tap still
+// counts once, and a page that is zoomed anyway gets all of it lifted and a bar that says how to get back
+const NOZ = noZoom({ surface: '#tctl' });
 // on touch the pause screen's buttons close it (there is no mouse to grab), and the fullscreen buttons also turn a phone sideways
 addEventListener('click', e => {
   if (!TOUCH.act || !e.target.closest) return; const b = e.target.closest('button'); if (!b) return;
