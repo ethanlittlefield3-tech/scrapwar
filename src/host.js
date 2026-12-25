@@ -37,8 +37,8 @@ function hostMsg(from, m) {
     case 'rocket': { const p = H.pl.get(from), R = p && (m.s === 'la' || m.s === 'ra') && p[m.s] === 'rockets' ? partStat('arm', 'rockets', (p.up || {})[m.s]) : PARTS.arm.rockets; spawnProj('prock', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, R.dmg, R.splash); break; }
     case 'shock': { const S = PARTS.arm.shock, p = H.pl.get(from); if (!p || (p.la !== 'shock' && p.ra !== 'shock')) break; const J = spawnProj('pshock', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, S.dmg, S.splash, S.grav, S.name); J.stun = S.stun; break; }
     case 'grab': { const P = H.pr.get(m.id); if (P && !P.held && PROPS[P.type].grab) { P.held = from; P.rest = false; P.dirty = true; } break; }
-    case 'throw': { const P = H.pr.get(m.id); if (P && P.held === from) { const p = H.pl.get(from); P.held = 0; P.vx = m.vx; P.vy = m.vy; P.vz = m.vz; P.wx = rnd(-3, 3); P.wz = rnd(-3, 3); P.by = from; P.rest = false; P.dirty = true; if (p) { const [x, y, z] = heldPose(p.x, p.y, p.z, p.yaw, P.type); P.x = x; P.y = y; P.z = z; } if (Math.hypot(m.vx, m.vz) > 5) stat(from).throws++; } break; }
-    case 'kick': { const P = H.pr.get(m.id); if (P && P.type === 'block') damageProp(P.id, 40, from); if (P && H.pr.has(P.id) && !P.held && P.type !== 'pillar') { P.vx = m.vx / PROPS[P.type].mass; P.vy = m.vy; P.vz = m.vz / PROPS[P.type].mass; P.by = from; P.rest = false; P.wx = rnd(-4, 4); } else if (P && P.type === 'pillar') damageProp(P.id, 60, from); break; }
+    case 'throw': { const P = H.pr.get(m.id); if (P && P.held === from) { const p = H.pl.get(from); P.held = 0; P.vx = m.vx; P.vy = m.vy; P.vz = m.vz; P.wx = rnd(-3, 3); P.wz = rnd(-3, 3); P.by = from; P.hitT = null; P.hitP = null; P.rest = false; P.dirty = true; if (p) { const [x, y, z] = heldPose(p.x, p.y, p.z, p.yaw, P.type); P.x = x; P.y = y; P.z = z; } if (Math.hypot(m.vx, m.vz) > 5) stat(from).throws++; } break; }
+    case 'kick': { const P = H.pr.get(m.id); if (P && P.type === 'block') damageProp(P.id, 40, from); if (P && H.pr.has(P.id) && !P.held && P.type !== 'pillar') { P.vx = m.vx / PROPS[P.type].mass; P.vy = m.vy; P.vz = m.vz / PROPS[P.type].mass; P.by = from; P.hitT = null; P.hitP = null; P.rest = false; P.wx = rnd(-4, 4); } else if (P && P.type === 'pillar') damageProp(P.id, 60, from); break; }
     case 'stomp': {
       for (const E of H.en.values()) { const d = Math.hypot(E.x - m.x, E.z - m.z); if (d < 10 + E.s) { damageEnemy(E, 'legs', 45 * (1 - d / 14), from, 'Stomp'); const a = Math.atan2(E.x - m.x, E.z - m.z); E.kx += Math.sin(a) * 18 / E.s; E.kz += Math.cos(a) * 18 / E.s; } }
       for (const P of H.pr.values()) { const d = Math.hypot(P.x - m.x, P.z - m.z); if (d < 11 && !P.held && P.type !== 'pillar') { P.vy = 9 / PROPS[P.type].mass + 3; P.wx = rnd(-3, 3); P.rest = false; P.by = from; } }
@@ -171,7 +171,8 @@ function propsStep(dt) {
     if (P.mg) { magnetProp(P, dt); continue; } // caught in a magnet storm (hack.js)
     if (P.held === 'crane') { const K = HZ.crane; P.x = K.x + Math.cos(K.ang) * K.r; P.z = K.z + Math.sin(K.ang) * K.r; P.y = K.hy - 0.45 - D.h; P.rx *= 0.9; P.rz *= 0.9; P.dirty = true; continue; }
     if (P.held) {
-      const h = typeof P.held === 'string' && P.held[0] === 'e' ? H.en.get(+P.held.slice(1)) : H.pl.get(P.held);
+      // (a pilot first: a friend's connection id is a string of its own, and one in sixteen begins with an e, which was read as an enemy's number: that friend could never carry anything)
+      const h = H.pl.get(P.held) || (typeof P.held === 'string' && P.held[0] === 'e' ? H.en.get(+P.held.slice(1)) : undefined);
       if (!h) { P.held = 0; P.rest = false; continue; }
       if (h.def) { P.x = h.x; P.y = h.y + 5.5 * h.s; P.z = h.z; P.ry = h.yaw; }
       else { const [x, y, z] = heldPose(h.x, h.y, h.z, h.yaw, P.type); P.x = x; P.y = y - 0.3; P.z = z; P.ry = h.yaw; P.rx = P.rz = 0; }
@@ -199,14 +200,14 @@ function propsStep(dt) {
       if (P.vy < -10) { emitAll({ t: 'dust', x: P.x, z: P.z, n: 8, s: D.r, snd: 1 }); if (sp > 16) { damageProp(P.id, sp * 0.8, P.by); if (!H.pr.has(P.id)) continue; } }
       P.y = gy; P.vy = Math.abs(P.vy) > 6 ? -P.vy * 0.25 : 0; P.vx *= 0.82; P.vz *= 0.82; P.wx *= 0.8; P.wz *= 0.8;
       if (P.type === 'drop' && !P.landed) { P.landed = 1; emitAll({ t: 'dust', x: P.x, z: P.z, n: 30, s: 4, shake: 0.7, snd: 1 }); }
-      if (Math.hypot(P.vx, P.vz) < 0.6 && Math.abs(P.vy) < 0.5) { const q = P.type === 'block' ? Math.PI / 2 : Math.PI; P.rest = true; P.vx = P.vz = P.vy = 0; P.rx = Math.round(P.rx / q) * q; P.rz = Math.round(P.rz / q) * q; P.by = null; P.fall = 0; P.hitE = null; if (P.type === 'block') P.col = addCol(P.x, P.z, 2.8, 2.8, P.y, P.y + 2.8, { pid: P.id }); }
+      if (Math.hypot(P.vx, P.vz) < 0.6 && Math.abs(P.vy) < 0.5) { const q = P.type === 'block' ? Math.PI / 2 : Math.PI; P.rest = true; P.vx = P.vz = P.vy = 0; P.rx = Math.round(P.rx / q) * q; P.rz = Math.round(P.rz / q) * q; P.by = null; P.fall = 0; P.hitE = null; P.hitT = null; P.hitP = null; if (P.type === 'block') P.col = addCol(P.x, P.z, 2.8, 2.8, P.y, P.y + 2.8, { pid: P.id }); }
     }
     // thrown props smash into enemies, and enemy-thrown props smash players
     if (sp > 9) {
       if (P.by && P.by !== 'e') for (const E of [...H.en.values()]) {
-        if (E.hitBy === P.id) continue;
+        if (P.hitT && P.hitT.has(E.id)) continue; // (one hit a flight: the mark is the prop's and goes when it is thrown again or comes to rest. On the enemy it stayed for good, and the same car flew through it ever after)
         const dx = E.x - P.x, dz = E.z - P.z, dy = E.y + 2.5 * E.s - P.y; if (Math.hypot(dx, dz) < D.r + 1.5 * E.s && Math.abs(dy) < 3 * E.s) {
-          E.hitBy = P.id; const dmg = sp * D.mass * 2.6; const st = stat(P.by); st.dmg += dmg;
+          (P.hitT || (P.hitT = new Set())).add(E.id); const dmg = sp * D.mass * 2.6; const st = stat(P.by); st.dmg += dmg;
           const killed = damageEnemy(E, 'core', dmg, P.by, 'flying ' + P.type); if (killed) stat(P.by).pkills++;
           E.kx += P.vx * 0.6 / E.s; E.kz += P.vz * 0.6 / E.s; P.vx *= 0.35; P.vz *= 0.35; emitAll({ t: 'boom', x: P.x, y: P.y + 1, z: P.z, s: 0.4 });
           damageProp(P.id, 30, P.by); if (!H.pr.has(P.id)) break;

@@ -567,6 +567,7 @@ function updateRemoteInfo(p) {
   if (!v) { const tag = document.createElement('div'); $('tags').appendChild(tag); v = { id: p.id, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tag, fl: 7 }; G.rv.set(p.id, v); }
   Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = paintCss(p.color); vsRemote(v, M);
   M.root.position.set(v.x, v.y, v.z);
+  if (!(v.fl & 4) && !v.down) dropLegsM(M, true); // (a crewmate crawling without legs is built again whenever they bolt something on: the legs burst off again each time)
 }
 function viewsUpdate(dt) {
   const k = Math.min(1, dt * 12);
@@ -680,15 +681,17 @@ function warnsUpdate(dt) {
   }
 }
 // the Blackout event: lamps, light shafts and most of the light go, the fog closes in and the sky goes black, so the enemies' glowing visors are what you see
+// The fog's colour is kept twice on Medium and High: as written (__hex) and as the post chain needs it (post.js, postFog).
+// The blackout darkens and puts back the written one: it used to darken the other, which was then never put back, and the fog stayed near black all match.
 function blackoutView() {
   const on = G.mode === 'game' && !G.vs && G.wev === 'blackout' && G.wstate === 'fight';
   if (on === !!FX.bo) return;
   // put back only what nothing else has changed since (a new match builds its own lights, fog and sky)
-  if (!on) { for (const [o, k, v, n] of FX.bo.reverse()) { if (k === 'hex') { if (o.getHex() === n) o.setHex(v); } else if (o[k] === n) o[k] = v; } FX.bo = null; return; }
-  const L = FX.bo = [], set = (o, k, v) => { L.push([o, k, o[k], v]); o[k] = v; }, S = R.scene, lamp = p => Math.abs(Math.abs(p.x) - 36) < 0.01 && Math.abs(Math.abs(p.z) - 36) < 0.01;
+  if (!on) { for (const [o, k, v, n] of FX.bo.reverse()) { if (k === 'hex') { if (o.getHex() === n) o.setHex(v); } else if (k === 'fog') { const cur = o.__set === o.color.getHex() ? o.__hex : o.color.getHex(); if (cur === n) { o.color.setHex(v); o.__hex = v; o.__set = -1; } } else if (o[k] === n) o[k] = v; } FX.bo = null; return; }
+  const L = FX.bo = [], set = (o, k, v) => { L.push([o, k, o[k], v]); o[k] = v; }, S = R.scene, lamp = p => LAMPS.some(e => Math.abs(p.x - e.x) < 0.01 && Math.abs(p.z - e.z) < 0.01); // (the map's own list of posts: by the yard's coordinates the two newer maps kept every lamp lit)
   S.traverse(o => { if (o.isHemisphereLight) set(o, 'intensity', o.intensity * 0.28); else if (o.isDirectionalLight) set(o, 'intensity', o.intensity * 0.2); else if (lamp(o.position) && (o.isPointLight || o.isSprite || (o.isMesh && o.geometry && o.geometry.type === 'CircleGeometry') || (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry'))) set(o, 'visible', false); });
   if (FX.shaft) set(FX.shaft, 'visible', false);
-  if (S.fog) { set(S.fog, 'near', S.fog.near * 0.4); set(S.fog, 'far', S.fog.far * 0.55); const h0 = S.fog.color.getHex(); S.fog.color.multiplyScalar(0.25); L.push([S.fog.color, 'hex', h0, S.fog.color.getHex()]); }
+  if (S.fog) { set(S.fog, 'near', S.fog.near * 0.4); set(S.fog, 'far', S.fog.far * 0.55); const f = S.fog, h0 = f.__hex !== undefined && f.__set === f.color.getHex() ? f.__hex : f.color.getHex(), d = new THREE.Color(h0).multiplyScalar(0.25).getHex(); f.color.setHex(d); f.__hex = d; f.__set = -1; L.push([f, 'fog', h0, d]); }
   set(S, 'background', new THREE.Color(0x030407));
 }
 function foeSfx(name, x, z, v = 1, a) {

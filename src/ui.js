@@ -328,7 +328,7 @@ function msg(t) { $('msg').textContent = t; }
 function toLobby() { $('lookaway').appendChild($('lookbox')); G.mode = 'lobby'; MENU.sig = ''; $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderLobby(); }
 function toMenu() {
   $('pause').classList.add('hide'); G.wasLocked = false;
-  netLeave(); G.mode = 'menu'; LOB.seen = null; LOB.emo = {}; LOB.end = LOB.cd = 0; G.lobbyOpts = null; G.lobbyCd = 0; $('lchatlog').innerHTML = ''; $('lcd').classList.add('hide'); $('lookhome').appendChild($('lookbox')); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
+  netLeave(); G.mode = 'menu'; G.roster = []; G.lobbyMode = G.lobbyTms = G.lobbyKg = null; LOB.seen = null; LOB.emo = {}; LOB.end = LOB.cd = 0; G.lobbyOpts = null; G.lobbyCd = 0; $('lchatlog').innerHTML = ''; $('lcd').classList.add('hide'); $('lookhome').appendChild($('lookbox')); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
   if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   cleanupMatch(); renderGarage();
 }
@@ -361,19 +361,21 @@ function wireMenu() {
   const up = () => { if (MENU.drag && performance.now() - MENU.drag.t > 90) MENU.spin = 0; MENU.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm. Hold to raise a shield'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp, jets or hover boost'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Z / Middle click', 'Ping what you aim at. Hold Z for quick chat'], ['1 - 4', 'Quick chat lines'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bHow').onclick = () => { const h = $('howto'), open = h.classList.contains('hide'); if (open) h.innerHTML = howtoHtml(); h.classList.toggle('hide', !open); $('bHow').textContent = open ? 'Hide how to play' : 'How to play'; $('bHow').setAttribute('aria-expanded', open); };
-  const solo = want => { TUT.want = want; H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
+  const solo = want => { if (trying) return; TUT.want = want; H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   // the first solo run teaches the controls (once); Training does it on purpose, and the first drop waits for you
   $('bSolo').onclick = () => solo(tutSeen() ? '' : 'first'); $('bTrain').onclick = () => solo('train');
+  // (one attempt at a time: a double click on Join made two connections, and everything the host sent arrived twice all match)
+  let trying = false, tryT = 0; const busy = () => { trying = true; clearTimeout(tryT); tryT = setTimeout(() => { trying = false; }, 20000); }; // (20 s: a room service that never answers must not leave the buttons dead)
   $('bHost').onclick = () => {
-    audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
+    if (trying) return; audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
     msg('Opening a room...'); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.onPeerLeave = id => { H.pl.delete(id); if (G.mode === 'game') emitAll({ t: 'gone', id }); else lobbyBroadcast(); };
-    hostRoom((err) => { if (err) return msg('Could not open a room (' + err + '). If you are inside Claude, open ' + PUBLIC_URL + ' to play together.'); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+    busy(); hostRoom((err) => { trying = false; if (err) return msg('Could not open a room (' + err + '). If you are inside Claude, open ' + PUBLIC_URL + ' to play together.'); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
   const join = () => {
-    audioInit(); const code = $('code').value.trim().toUpperCase(); if (code.length !== 5) return msg('Room codes have 5 letters.');
+    if (trying) return; audioInit(); const code = $('code').value.trim().toUpperCase(); if (code.length !== 5) return msg('Room codes have 5 letters.');
     if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to join a room.');
     msg('Joining ' + code + '...'); NET.onClientMsg = onClient; NET.onClose = () => { if (G.mode !== 'menu') { toMenu(); msg('The host left, so the match ended.'); } };
-    joinRoom(code, err => { if (err) { netLeave(); return msg(err); } G.mode = 'lobby'; toHost({ t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+    busy(); joinRoom(code, err => { trying = false; if (err) { netLeave(); return msg(err); } G.mode = 'lobby'; toHost({ t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
@@ -414,6 +416,8 @@ function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed, mapId(m.map));
   fxInit(m);
+  // (the clock starts at 0 again, so everything stamped on the last match's clock goes too: a bash, a ping or a red hit arc from minute ten of the match before stood in the way until this match got that far)
+  G.bashT = 0; G.lastHurt = 0; G.hurtDir = undefined; G.fireT = null; G.rdHit = 0; COM.cd = 0; G.mouse.l = G.mouse.r = false; G.throwLatch = false;
   G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {};
   vsStart(m); // teams, the objective and the score limit (versus.js)
   DIFF = Number.isFinite(+m.diff) ? clamp(+m.diff, 0.5, 2) : 1; G.titanHp = Number.isFinite(+m.th) ? clamp(+m.th, 0.5, 3) : 1; G.vsMin = VTIMES.includes(+m.vt) ? +m.vt : VS_TIME / 60; if (G.vs) G.wtimer = G.vsMin * 60;
@@ -428,7 +432,7 @@ function startMatch(m, already) {
   buildFpArms();
   G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
   seedCracks(); R.fit(); warmShaders(); bootSequence();
-  if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
+  if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0, up: {}, lastBy: null, lastW: null, wkT: 0 }); } }
   kingStart(m); // Junk King: the King leaves his mech behind and looks down from above (king.js)
   if (TUT.want && !NET.online && !G.vs) tutStart(TUT.want === 'train'); TUT.want = '';
   if (MAPS.length > 1 && !TUT.on) setTimeout(() => { if (G.mode === 'game') banner(MAP.name.toUpperCase(), MAP.blurb ? 'Map: ' + MAP.blurb : '', 1.3); }, 350); // name the map first, then the mode
@@ -444,7 +448,9 @@ function warmShaders() {
   } catch (e) { }
 }
 function backToLobby() {
-  cleanupMatch(); G.mode = 'lobby'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
+  cleanupMatch(); G.mode = 'lobby';
+  // (the host's record of a pilot still held the parts and upgrades the match ended with, and the next match was built from it: everyone says again what they picked in the garage)
+  if (NET.online) toHost({ t: 'info', p: Object.assign(myInfo(), { up: {} }) }); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
   $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lookaway').appendChild($('lookbox')); $('lcode').textContent = NET.code; renderGarage(); renderLobby();
 }
 // a still of a pilot's mech for the results, drawn off screen into a picture
@@ -520,7 +526,7 @@ function lobbyExtra() { lobbyCheck(); return { opts: myOpts(), cd: LOB.cd }; }
 // everyone ready: a 5 second countdown starts. Anyone dropping their ready, or a new pilot joining, stops it
 function lobbyCheck() {
   if (G.mode !== 'lobby' || !NET.host) { LOB.end = 0; LOB.cd = 0; return; }
-  const all = H.pl.size > 0 && [...H.pl.values()].every(p => p.rdy);
+  const all = H.pl.size > 0 && (H.mode !== 'king' || H.pl.size >= 2) && [...H.pl.values()].every(p => p.rdy); // (Junk King needs two: alone, the countdown ran out, was refused and began again every 5 seconds)
   if (all && !LOB.end) { LOB.end = performance.now() + 5000; LOB.cd = 5; } else if (!all) { LOB.end = 0; LOB.cd = 0; }
 }
 function lobbyTick() {
@@ -811,14 +817,16 @@ function toggleFull() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const real = Math.max(0, Math.min(0.25, (now - last) / 1000)), dt = Math.min(0.05, real); last = now;
   padPoll(dt); touchFrame(dt);
   if (G.mode === 'game' && G.t > 3) autoQuality(dt);
   MUS.on = G.mode === 'game'; mixTick(dt); lobbyTick(); commsTick();
   if (G.mode === 'game' || G.mode === 'over') {
-    G.t += dt;
+    // The host steps what everyone shares by the time that really passed, in slices of 50 ms: one step of 50 ms at most
+    // for every picture ran the enemies, the shots and the clocks in slow motion for the whole room when the host drew under 20 a second.
+    if (!NET.host) G.t += dt;
     if (G.me && G.mode === 'game') updateMe(dt);
-    if (NET.host) { hostStep(dt); if (G.mode === 'game') pingTick(); }
+    if (NET.host) { for (let left = real; left > 0.0005; left -= 0.05) { const s = Math.min(0.05, left); G.t += s; hostStep(s); } if (G.mode === 'game') pingTick(); }
     viewsUpdate(dt); fxUpdate(dt);
     if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); marksUpdate(); tutTick(); }
     kingFrame(dt); post(R.scene, R.cam); kingAfter(); // the King's camera and screen (king.js)

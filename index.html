@@ -1959,15 +1959,17 @@ function hostRoom(cb) {
   }
   try {
     const p = new Peer('scrapwar-' + NET.code.toLowerCase(), peerOpts()); NET.peer = p;
-    p.on('open', () => cb(null, NET.code));
-    p.on('error', err => { if (err.type === 'unavailable-id') { p.destroy(); hostRoom(cb); } else cb(err.type || String(err)); });
+    // (once only: when the link to the room service dropped and came back, 'open' came again, and the room was opened again over the lobby or the match that was running)
+    let done = false;
+    p.on('open', () => { if (done) return; done = true; cb(null, NET.code); });
+    p.on('error', err => { if (done) return; if (err.type === 'unavailable-id') { p.destroy(); hostRoom(cb); } else cb(err.type || String(err)); });
     p.on('connection', c => {
       c.on('open', () => { NET.conns.set(c.peer, c); });
       c.on('data', m => NET.onMsg && NET.onMsg(c.peer, m));
       const gone = () => { if (NET.conns.get(c.peer) === c) { NET.conns.delete(c.peer); NET.onPeerLeave && NET.onPeerLeave(c.peer); } };
       c.on('close', gone); c.on('error', gone);
     });
-    p.on('disconnected', () => { try { p.reconnect(); } catch (e) { } });
+    p.on('disconnected', () => { if (NET.peer === p) try { p.reconnect(); } catch (e) { } }); // (only the peer in use: one being destroyed says 'disconnected' too, and came back as a socket nobody listened to, still holding the room's code)
   } catch (e) { cb(String(e)); }
 }
 
@@ -1998,7 +2000,7 @@ function joinRoom(code, cb) {
 function netLeave() {
   try { if (!NET.host && NET.bc) NET.bc.postMessage({ to: 'host', from: NET.myId, m: { t: 'bye' } }); } catch (e) { }
   try { NET.bc && NET.bc.close(); } catch (e) { }
-  try { NET.peer && NET.peer.destroy(); } catch (e) { }
+  { const p = NET.peer; NET.peer = null; try { p && p.destroy(); } catch (e) { } }
   NET.bc = null; NET.peer = null; NET.conns.clear(); NET.hostConn = null; NET.online = false; NET.host = true; NET.myId = 'p0';
 }
 
@@ -3064,7 +3066,7 @@ function buildDrydock(S, r) {
   for (const [x, z, l] of [[-90, A + 78, 70], [70, A + 96, 90]]) { const h = box(l, 9, 14, farT, x, 4.5, z); h.castShadow = false; sadd(h); const t = box(l * 0.2, 10, 10, farT, x - l * 0.25, 14, z); t.castShadow = false; sadd(t); lit(l * 0.18, 0.8, 0.3, teal, x - l * 0.25, 16, z - 5.1); }
   // the yard walls: clean panels with a light strip on three sides, the quay's low parapet and bollards on the south
   for (const [x, z, w, d] of [[0, -A - 1.5, A * 2 + 6, 2], [-A - 1.5, 0, 2, A * 2 + 6], [A + 1.5, 0, 2, A * 2 + 6]]) { sadd(tbox(w, 9, d, panel, x, 4.5, z, 12), 1); addCol(x, z, w, d, 0, 9); lit(w + 0.1, 0.25, d + 0.1, teal, x, 7.5, z); sadd(box(w + 0.3, 0.4, d + 0.3, trim, x, 9.2, z)); }
-  sadd(box(A * 2 + 6, 1.4, 1.6, white, 0, 0.7, A + 1.3), 1); addCol(0, A + 1.3, A * 2 + 6, 1.6, 0, 40); // (the box is taller than the parapet: nobody hops into the sea) sadd(tbox(A * 2 + 6, 0.5, 0.2, stripeM, 0, 0.9, A + 0.42, 2)); lit(A * 2 + 6, 0.1, 0.1, teal, 0, 1.45, A + 0.6);
+  sadd(box(A * 2 + 6, 1.4, 1.6, white, 0, 0.7, A + 1.3), 1); addCol(0, A + 1.3, A * 2 + 6, 1.6, 0, 40); sadd(tbox(A * 2 + 6, 0.5, 0.2, stripeM, 0, 0.9, A + 0.42, 2)); lit(A * 2 + 6, 0.1, 0.1, teal, 0, 1.45, A + 0.6); // (the box that stops you is taller than the parapet: nobody hops into the sea)
   for (let x = -A + 10; x < A; x += 16) { const b = cyl(0.55, 0.7, 1.1, trim, 10); b.position.set(x, 1.95, A + 1.3); sadd(b); }
   // ----- the hull: a deck 9 m up on keel blocks and shores, plated in some bays, open frames in the others, a hatch amidships -----
   const slab = (x0, x1, z0, z1) => { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; sadd(tbox(x1 - x0, HY - HY0 - 0.3, z1 - z0, hullM, cx, (HY0 + 0.3 + HY) / 2, cz, 12), 1); sadd(box(x1 - x0, 0.3, z1 - z0, under, cx, HY0 + 0.15, cz), 1); addCol(cx, cz, x1 - x0, z1 - z0, HY0, HY); };
@@ -3499,17 +3501,18 @@ function eliteDress(M, el) {
 }
 function enemyCol() { return ENEMYCOLS[(typeof CFG !== 'undefined' && CFG.ecol | 0) || 0] || ENEMYCOLS[0]; }
 // legs shot off: they tumble away as wreckage and the body drops onto its stumps
-function dropLegsM(M) {
+// quiet: only the crawl, for a mech built again that had lost its legs already (no legs flying off, sparks or crash a second time)
+function dropLegsM(M, quiet) {
   if (M.crawl) return; M.crawl = true;
   const L = M.legG; const p = new THREE.Vector3(); M.root.getWorldPosition(p);
   M.body.remove(L);
   // each leg tumbles away whole: its parts are put back together from the skinning's source list, in the leg's own rest space
-  for (const part of M.legs) {
+  if (!quiet) for (const part of M.legs) {
     const c = legPiece(M, part); c.scale.multiplyScalar(M.scale); const q = new THREE.Vector3(); part.getWorldPosition(q);
     c.position.set(0, 0, 0); c.rotation.set(0, M.root.rotation.y, 0);
     debris(p.x + (q.x - p.x) * 1.2, 1.2 * M.scale, p.z + (q.z - p.z) * 1.2, 0, 1, rnd(-5, 5), 6, rnd(-5, 5), c);
   }
-  sparks(p.x, 2 * M.scale, p.z, 30, 10); smoke(p.x, 1, p.z, 8, 2, 0.2, 2); sfxAt('smash', p.x, p.z, 1.2);
+  if (!quiet) { sparks(p.x, 2 * M.scale, p.z, 30, 10); smoke(p.x, 1, p.z, 8, 2, 0.2, 2); sfxAt('smash', p.x, p.z, 1.2); }
   // stumps
   const st = new THREE.Group(); for (const sx of [-0.6, 0.6]) st.add(box(0.5, 0.6, 0.5, mat(0x1a1a1a), sx, M.hipY - 0.2, 0)); M.body.add(bake(st));
 }
@@ -4788,6 +4791,7 @@ function updateRemoteInfo(p) {
   if (!v) { const tag = document.createElement('div'); $('tags').appendChild(tag); v = { id: p.id, x: 0, y: 0, z: 0, yaw: 0, tx: 0, ty: 0, tz: 0, tyaw: 0, tag, fl: 7 }; G.rv.set(p.id, v); }
   Object.assign(v, { M, name: p.name, color: p.color, info: p }); M.root.userData.rid = p.id; v.tag.style.color = paintCss(p.color); vsRemote(v, M);
   M.root.position.set(v.x, v.y, v.z);
+  if (!(v.fl & 4) && !v.down) dropLegsM(M, true); // (a crewmate crawling without legs is built again whenever they bolt something on: the legs burst off again each time)
 }
 function viewsUpdate(dt) {
   const k = Math.min(1, dt * 12);
@@ -4901,15 +4905,17 @@ function warnsUpdate(dt) {
   }
 }
 // the Blackout event: lamps, light shafts and most of the light go, the fog closes in and the sky goes black, so the enemies' glowing visors are what you see
+// The fog's colour is kept twice on Medium and High: as written (__hex) and as the post chain needs it (post.js, postFog).
+// The blackout darkens and puts back the written one: it used to darken the other, which was then never put back, and the fog stayed near black all match.
 function blackoutView() {
   const on = G.mode === 'game' && !G.vs && G.wev === 'blackout' && G.wstate === 'fight';
   if (on === !!FX.bo) return;
   // put back only what nothing else has changed since (a new match builds its own lights, fog and sky)
-  if (!on) { for (const [o, k, v, n] of FX.bo.reverse()) { if (k === 'hex') { if (o.getHex() === n) o.setHex(v); } else if (o[k] === n) o[k] = v; } FX.bo = null; return; }
-  const L = FX.bo = [], set = (o, k, v) => { L.push([o, k, o[k], v]); o[k] = v; }, S = R.scene, lamp = p => Math.abs(Math.abs(p.x) - 36) < 0.01 && Math.abs(Math.abs(p.z) - 36) < 0.01;
+  if (!on) { for (const [o, k, v, n] of FX.bo.reverse()) { if (k === 'hex') { if (o.getHex() === n) o.setHex(v); } else if (k === 'fog') { const cur = o.__set === o.color.getHex() ? o.__hex : o.color.getHex(); if (cur === n) { o.color.setHex(v); o.__hex = v; o.__set = -1; } } else if (o[k] === n) o[k] = v; } FX.bo = null; return; }
+  const L = FX.bo = [], set = (o, k, v) => { L.push([o, k, o[k], v]); o[k] = v; }, S = R.scene, lamp = p => LAMPS.some(e => Math.abs(p.x - e.x) < 0.01 && Math.abs(p.z - e.z) < 0.01); // (the map's own list of posts: by the yard's coordinates the two newer maps kept every lamp lit)
   S.traverse(o => { if (o.isHemisphereLight) set(o, 'intensity', o.intensity * 0.28); else if (o.isDirectionalLight) set(o, 'intensity', o.intensity * 0.2); else if (lamp(o.position) && (o.isPointLight || o.isSprite || (o.isMesh && o.geometry && o.geometry.type === 'CircleGeometry') || (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry'))) set(o, 'visible', false); });
   if (FX.shaft) set(FX.shaft, 'visible', false);
-  if (S.fog) { set(S.fog, 'near', S.fog.near * 0.4); set(S.fog, 'far', S.fog.far * 0.55); const h0 = S.fog.color.getHex(); S.fog.color.multiplyScalar(0.25); L.push([S.fog.color, 'hex', h0, S.fog.color.getHex()]); }
+  if (S.fog) { set(S.fog, 'near', S.fog.near * 0.4); set(S.fog, 'far', S.fog.far * 0.55); const f = S.fog, h0 = f.__hex !== undefined && f.__set === f.color.getHex() ? f.__hex : f.color.getHex(), d = new THREE.Color(h0).multiplyScalar(0.25).getHex(); f.color.setHex(d); f.__hex = d; f.__set = -1; L.push([f, 'fog', h0, d]); }
   set(S, 'background', new THREE.Color(0x030407));
 }
 function foeSfx(name, x, z, v = 1, a) {
@@ -5277,7 +5283,8 @@ function padGame(gp, b, dn, dt) {
   // triggers fire the arms (with a little hysteresis); scrapped, RT steps to the next pilot or leaves the free camera
   const lt = gp.buttons[PB.LT] ? gp.buttons[PB.LT].value : 0, rt = gp.buttons[PB.RT] ? gp.buttons[PB.RT].value : 0;
   const tl = PAD.trig.l ? lt > TRIG_OFF : lt > TRIG_ON, tr = PAD.trig.r ? rt > TRIG_OFF : rt > TRIG_ON;
-  if (me.dead && !G.vs && !rdFlying()) { if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
+  // (scrapped: a trigger let go is still let go, or the arm it held fires by itself in the next match and the drone's beam holds itself on)
+  if (me.dead && !G.vs && !rdFlying()) { if (PAD.trig.l && !tl) G.mouse.l = false; if (PAD.trig.r && !tr) G.mouse.r = false; if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
   else { if (tl !== PAD.trig.l) G.mouse.l = tl; if (tr !== PAD.trig.r) G.mouse.r = tr; }
   PAD.trig.l = tl; PAD.trig.r = tr;
   // the quick-chat wheel (hold the d-pad right) takes the face buttons while it is open
@@ -5811,8 +5818,8 @@ function hostMsg(from, m) {
     case 'rocket': { const p = H.pl.get(from), R = p && (m.s === 'la' || m.s === 'ra') && p[m.s] === 'rockets' ? partStat('arm', 'rockets', (p.up || {})[m.s]) : PARTS.arm.rockets; spawnProj('prock', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, R.dmg, R.splash); break; }
     case 'shock': { const S = PARTS.arm.shock, p = H.pl.get(from); if (!p || (p.la !== 'shock' && p.ra !== 'shock')) break; const J = spawnProj('pshock', m.x, m.y, m.z, m.vx, m.vy, m.vz, from, S.dmg, S.splash, S.grav, S.name); J.stun = S.stun; break; }
     case 'grab': { const P = H.pr.get(m.id); if (P && !P.held && PROPS[P.type].grab) { P.held = from; P.rest = false; P.dirty = true; } break; }
-    case 'throw': { const P = H.pr.get(m.id); if (P && P.held === from) { const p = H.pl.get(from); P.held = 0; P.vx = m.vx; P.vy = m.vy; P.vz = m.vz; P.wx = rnd(-3, 3); P.wz = rnd(-3, 3); P.by = from; P.rest = false; P.dirty = true; if (p) { const [x, y, z] = heldPose(p.x, p.y, p.z, p.yaw, P.type); P.x = x; P.y = y; P.z = z; } if (Math.hypot(m.vx, m.vz) > 5) stat(from).throws++; } break; }
-    case 'kick': { const P = H.pr.get(m.id); if (P && P.type === 'block') damageProp(P.id, 40, from); if (P && H.pr.has(P.id) && !P.held && P.type !== 'pillar') { P.vx = m.vx / PROPS[P.type].mass; P.vy = m.vy; P.vz = m.vz / PROPS[P.type].mass; P.by = from; P.rest = false; P.wx = rnd(-4, 4); } else if (P && P.type === 'pillar') damageProp(P.id, 60, from); break; }
+    case 'throw': { const P = H.pr.get(m.id); if (P && P.held === from) { const p = H.pl.get(from); P.held = 0; P.vx = m.vx; P.vy = m.vy; P.vz = m.vz; P.wx = rnd(-3, 3); P.wz = rnd(-3, 3); P.by = from; P.hitT = null; P.hitP = null; P.rest = false; P.dirty = true; if (p) { const [x, y, z] = heldPose(p.x, p.y, p.z, p.yaw, P.type); P.x = x; P.y = y; P.z = z; } if (Math.hypot(m.vx, m.vz) > 5) stat(from).throws++; } break; }
+    case 'kick': { const P = H.pr.get(m.id); if (P && P.type === 'block') damageProp(P.id, 40, from); if (P && H.pr.has(P.id) && !P.held && P.type !== 'pillar') { P.vx = m.vx / PROPS[P.type].mass; P.vy = m.vy; P.vz = m.vz / PROPS[P.type].mass; P.by = from; P.hitT = null; P.hitP = null; P.rest = false; P.wx = rnd(-4, 4); } else if (P && P.type === 'pillar') damageProp(P.id, 60, from); break; }
     case 'stomp': {
       for (const E of H.en.values()) { const d = Math.hypot(E.x - m.x, E.z - m.z); if (d < 10 + E.s) { damageEnemy(E, 'legs', 45 * (1 - d / 14), from, 'Stomp'); const a = Math.atan2(E.x - m.x, E.z - m.z); E.kx += Math.sin(a) * 18 / E.s; E.kz += Math.cos(a) * 18 / E.s; } }
       for (const P of H.pr.values()) { const d = Math.hypot(P.x - m.x, P.z - m.z); if (d < 11 && !P.held && P.type !== 'pillar') { P.vy = 9 / PROPS[P.type].mass + 3; P.wx = rnd(-3, 3); P.rest = false; P.by = from; } }
@@ -5945,7 +5952,8 @@ function propsStep(dt) {
     if (P.mg) { magnetProp(P, dt); continue; } // caught in a magnet storm (hack.js)
     if (P.held === 'crane') { const K = HZ.crane; P.x = K.x + Math.cos(K.ang) * K.r; P.z = K.z + Math.sin(K.ang) * K.r; P.y = K.hy - 0.45 - D.h; P.rx *= 0.9; P.rz *= 0.9; P.dirty = true; continue; }
     if (P.held) {
-      const h = typeof P.held === 'string' && P.held[0] === 'e' ? H.en.get(+P.held.slice(1)) : H.pl.get(P.held);
+      // (a pilot first: a friend's connection id is a string of its own, and one in sixteen begins with an e, which was read as an enemy's number: that friend could never carry anything)
+      const h = H.pl.get(P.held) || (typeof P.held === 'string' && P.held[0] === 'e' ? H.en.get(+P.held.slice(1)) : undefined);
       if (!h) { P.held = 0; P.rest = false; continue; }
       if (h.def) { P.x = h.x; P.y = h.y + 5.5 * h.s; P.z = h.z; P.ry = h.yaw; }
       else { const [x, y, z] = heldPose(h.x, h.y, h.z, h.yaw, P.type); P.x = x; P.y = y - 0.3; P.z = z; P.ry = h.yaw; P.rx = P.rz = 0; }
@@ -5973,14 +5981,14 @@ function propsStep(dt) {
       if (P.vy < -10) { emitAll({ t: 'dust', x: P.x, z: P.z, n: 8, s: D.r, snd: 1 }); if (sp > 16) { damageProp(P.id, sp * 0.8, P.by); if (!H.pr.has(P.id)) continue; } }
       P.y = gy; P.vy = Math.abs(P.vy) > 6 ? -P.vy * 0.25 : 0; P.vx *= 0.82; P.vz *= 0.82; P.wx *= 0.8; P.wz *= 0.8;
       if (P.type === 'drop' && !P.landed) { P.landed = 1; emitAll({ t: 'dust', x: P.x, z: P.z, n: 30, s: 4, shake: 0.7, snd: 1 }); }
-      if (Math.hypot(P.vx, P.vz) < 0.6 && Math.abs(P.vy) < 0.5) { const q = P.type === 'block' ? Math.PI / 2 : Math.PI; P.rest = true; P.vx = P.vz = P.vy = 0; P.rx = Math.round(P.rx / q) * q; P.rz = Math.round(P.rz / q) * q; P.by = null; P.fall = 0; P.hitE = null; if (P.type === 'block') P.col = addCol(P.x, P.z, 2.8, 2.8, P.y, P.y + 2.8, { pid: P.id }); }
+      if (Math.hypot(P.vx, P.vz) < 0.6 && Math.abs(P.vy) < 0.5) { const q = P.type === 'block' ? Math.PI / 2 : Math.PI; P.rest = true; P.vx = P.vz = P.vy = 0; P.rx = Math.round(P.rx / q) * q; P.rz = Math.round(P.rz / q) * q; P.by = null; P.fall = 0; P.hitE = null; P.hitT = null; P.hitP = null; if (P.type === 'block') P.col = addCol(P.x, P.z, 2.8, 2.8, P.y, P.y + 2.8, { pid: P.id }); }
     }
     // thrown props smash into enemies, and enemy-thrown props smash players
     if (sp > 9) {
       if (P.by && P.by !== 'e') for (const E of [...H.en.values()]) {
-        if (E.hitBy === P.id) continue;
+        if (P.hitT && P.hitT.has(E.id)) continue; // (one hit a flight: the mark is the prop's and goes when it is thrown again or comes to rest. On the enemy it stayed for good, and the same car flew through it ever after)
         const dx = E.x - P.x, dz = E.z - P.z, dy = E.y + 2.5 * E.s - P.y; if (Math.hypot(dx, dz) < D.r + 1.5 * E.s && Math.abs(dy) < 3 * E.s) {
-          E.hitBy = P.id; const dmg = sp * D.mass * 2.6; const st = stat(P.by); st.dmg += dmg;
+          (P.hitT || (P.hitT = new Set())).add(E.id); const dmg = sp * D.mass * 2.6; const st = stat(P.by); st.dmg += dmg;
           const killed = damageEnemy(E, 'core', dmg, P.by, 'flying ' + P.type); if (killed) stat(P.by).pkills++;
           E.kx += P.vx * 0.6 / E.s; E.kz += P.vz * 0.6 / E.s; P.vx *= 0.35; P.vz *= 0.35; emitAll({ t: 'boom', x: P.x, y: P.y + 1, z: P.z, s: 0.4 });
           damageProp(P.id, 30, P.by); if (!H.pr.has(P.id)) break;
@@ -7154,7 +7162,7 @@ function rdMsg(from, m) {
       if (dd > 12) { const k = 12 / dd, cx = d.x + (x - d.x) * k, cy = d.y + (y - d.y) * k, cz = d.z + (z - d.z) * k; if (!pointSolid(cx, cy, cz)) { x = cx; y = cy; z = cz; } }
       d.x = x; d.y = y; d.z = z;
     }
-    d.yaw = s[3] % 7; d.pitch = clamp(s[4], -1.5, 1.5);
+    d.yaw = s[3] % (Math.PI * 2); d.pitch = clamp(s[4], -1.5, 1.5);
     d.beam = typeof m.b === 'string' && m.b !== from && H.pl.has(m.b) ? m.b : 0;
   } else if (m.t === 'dmk') {
     const E = H.en.get(m.e), now = H.rdT || 0; if (!E || now < d.mkT || Math.hypot(E.x - d.x, E.z - d.z) > 170) return;
@@ -7972,7 +7980,7 @@ function kingViewOn() {
   KG.on = true; G.me = null; kgBuildUi(); document.body.classList.add('kingon'); $('kg').classList.remove('hide'); $('boot').classList.add('hide'); $('tab').classList.add('hide');
   for (const s of ['la', 'ra']) if (G.fpArms[s]) G.fpArms[s].visible = false; if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; }
   if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
-  const [cx, cz] = kgCrewMid(); KG.cam = { x: cx, z: cz, tx: cx, tz: cz, d: kgZmax() * 0.6, td: kgZmax() * 0.6 }; KG.sel = -1; KG.sig = {}; KG.hov = null;
+  const [cx, cz] = kgCrewMid(); KG.cam = { x: cx, z: cz, tx: cx, tz: cz, d: kgZmax() * 0.6, td: kgZmax() * 0.6 }; KG.sel = -1; KG.sig = {}; KG.hov = null; KG.keys = {}; KG.pad.x = KG.pad.y = KG.pad.z = 0;
   R.cam.fov = 50; R.cam.updateProjectionMatrix(); kgCam(0);
 }
 const kgZmax = () => ARENA * 1.9, kgZmin = () => 26;
@@ -9072,7 +9080,7 @@ function msg(t) { $('msg').textContent = t; }
 function toLobby() { $('lookaway').appendChild($('lookbox')); G.mode = 'lobby'; MENU.sig = ''; $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lcode').textContent = NET.code; renderLobby(); }
 function toMenu() {
   $('pause').classList.add('hide'); G.wasLocked = false;
-  netLeave(); G.mode = 'menu'; LOB.seen = null; LOB.emo = {}; LOB.end = LOB.cd = 0; G.lobbyOpts = null; G.lobbyCd = 0; $('lchatlog').innerHTML = ''; $('lcd').classList.add('hide'); $('lookhome').appendChild($('lookbox')); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
+  netLeave(); G.mode = 'menu'; G.roster = []; G.lobbyMode = G.lobbyTms = G.lobbyKg = null; LOB.seen = null; LOB.emo = {}; LOB.end = LOB.cd = 0; G.lobbyOpts = null; G.lobbyCd = 0; $('lchatlog').innerHTML = ''; $('lcd').classList.add('hide'); $('lookhome').appendChild($('lookbox')); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('garage').classList.remove('hide'); $('lobby').classList.add('hide');
   if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
   cleanupMatch(); renderGarage();
 }
@@ -9105,19 +9113,21 @@ function wireMenu() {
   const up = () => { if (MENU.drag && performance.now() - MENU.drag.t > 90) MENU.spin = 0; MENU.drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   $('keys').innerHTML = [['Mouse', 'Aim (click the screen first)'], ['Left / right click', 'Fire left / right arm. Hold to raise a shield'], ['W A S D', 'Walk'], ['Space', 'Jump'], ['Shift', 'Leg boost: sprint, dash-ram, stomp, jets or hover boost'], ['E', 'Pick up cars, barrels, crates, wrecks'], ['Click or E', 'Throw what you hold. Right-click drops it'], ['Hold E', 'Bolt on a glowing part, or reboot a crewmate'], ['V', 'Shoulder bash: lunge and smash what is in front'], ['Q', 'Overdrive when the meter is full'], ['F', 'Fullscreen'], ['R', 'Emergency heat vent'], ['H / Tab', 'Horn / crew status'], ['Z / Middle click', 'Ping what you aim at. Hold Z for quick chat'], ['1 - 4', 'Quick chat lines'], ['Arrows, J, K', 'Keyboard-only aim and fire']].map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd style="margin:0">${v}</dd>`).join('');
   $('bHow').onclick = () => { const h = $('howto'), open = h.classList.contains('hide'); if (open) h.innerHTML = howtoHtml(); h.classList.toggle('hide', !open); $('bHow').textContent = open ? 'Hide how to play' : 'How to play'; $('bHow').setAttribute('aria-expanded', open); };
-  const solo = want => { TUT.want = want; H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
+  const solo = want => { if (trying) return; TUT.want = want; H.mode = 'coop'; audioInit(); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.host = true; NET.online = false; NET.myId = 'p0'; H.pl.clear(); H.pl.set('p0', Object.assign(myInfo(), { x: 0, y: 0, z: 0, yaw: 0, down: 0, held: 0, fl: 7 })); hostStart(); };
   // the first solo run teaches the controls (once); Training does it on purpose, and the first drop waits for you
   $('bSolo').onclick = () => solo(tutSeen() ? '' : 'first'); $('bTrain').onclick = () => solo('train');
+  // (one attempt at a time: a double click on Join made two connections, and everything the host sent arrived twice all match)
+  let trying = false, tryT = 0; const busy = () => { trying = true; clearTimeout(tryT); tryT = setTimeout(() => { trying = false; }, 20000); }; // (20 s: a room service that never answers must not leave the buttons dead)
   $('bHost').onclick = () => {
-    audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
+    if (trying) return; audioInit(); if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to host a room.');
     msg('Opening a room...'); NET.onMsg = hostMsg; NET.onClientMsg = onClient; NET.onPeerLeave = id => { H.pl.delete(id); if (G.mode === 'game') emitAll({ t: 'gone', id }); else lobbyBroadcast(); };
-    hostRoom((err) => { if (err) return msg('Could not open a room (' + err + '). If you are inside Claude, open ' + PUBLIC_URL + ' to play together.'); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+    busy(); hostRoom((err) => { trying = false; if (err) return msg('Could not open a room (' + err + '). If you are inside Claude, open ' + PUBLIC_URL + ' to play together.'); H.pl.clear(); H.mode = 'coop'; G.mode = 'lobby'; hostMsg(NET.myId, { t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
   const join = () => {
-    audioInit(); const code = $('code').value.trim().toUpperCase(); if (code.length !== 5) return msg('Room codes have 5 letters.');
+    if (trying) return; audioInit(); const code = $('code').value.trim().toUpperCase(); if (code.length !== 5) return msg('Room codes have 5 letters.');
     if (!netSupported()) return msg('Multiplayer is off on this page. Open ' + PUBLIC_URL + ' to join a room.');
     msg('Joining ' + code + '...'); NET.onClientMsg = onClient; NET.onClose = () => { if (G.mode !== 'menu') { toMenu(); msg('The host left, so the match ended.'); } };
-    joinRoom(code, err => { if (err) { netLeave(); return msg(err); } G.mode = 'lobby'; toHost({ t: 'hello', p: myInfo() }); toLobby(); msg(''); });
+    busy(); joinRoom(code, err => { trying = false; if (err) { netLeave(); return msg(err); } G.mode = 'lobby'; toHost({ t: 'hello', p: myInfo() }); toLobby(); msg(''); });
   };
   $('bJoin').onclick = join; $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
   $('bStart').onclick = () => { if (NET.host) hostStart(); };
@@ -9158,6 +9168,8 @@ function startMatch(m, already) {
   cleanupMatch();
   if (!already) buildArena(m.seed, mapId(m.map));
   fxInit(m);
+  // (the clock starts at 0 again, so everything stamped on the last match's clock goes too: a bash, a ping or a red hit arc from minute ten of the match before stood in the way until this match got that far)
+  G.bashT = 0; G.lastHurt = 0; G.hurtDir = undefined; G.fireT = null; G.rdHit = 0; COM.cd = 0; G.mouse.l = G.mouse.r = false; G.throwLatch = false;
   G.seed = m.seed; G.wave = 0; G.wstate = 'pre'; G.wtimer = 7; G.t = 0; G.crack = -1; G.vs = m.mode === 'vs' || m.mode === 'titan'; G.titanMode = m.mode === 'titan'; G.titan = null; G.score = {};
   vsStart(m); // teams, the objective and the score limit (versus.js)
   DIFF = Number.isFinite(+m.diff) ? clamp(+m.diff, 0.5, 2) : 1; G.titanHp = Number.isFinite(+m.th) ? clamp(+m.th, 0.5, 3) : 1; G.vsMin = VTIMES.includes(+m.vt) ? +m.vt : VS_TIME / 60; if (G.vs) G.wtimer = G.vsMin * 60;
@@ -9172,7 +9184,7 @@ function startMatch(m, already) {
   buildFpArms();
   G.mode = 'game'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); $('over').classList.add('hide'); $('downed').classList.add('hide');
   seedCracks(); R.fit(); warmShaders(); bootSequence();
-  if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0 }); } }
+  if (NET.host) { for (const p of H.pl.values()) { const r = m.roster.findIndex(q => q.id === p.id); const sp = makeMe(p, r); Object.assign(p, { x: sp.x, z: sp.z, y: 0, down: 0, up: {}, lastBy: null, lastW: null, wkT: 0 }); } }
   kingStart(m); // Junk King: the King leaves his mech behind and looks down from above (king.js)
   if (TUT.want && !NET.online && !G.vs) tutStart(TUT.want === 'train'); TUT.want = '';
   if (MAPS.length > 1 && !TUT.on) setTimeout(() => { if (G.mode === 'game') banner(MAP.name.toUpperCase(), MAP.blurb ? 'Map: ' + MAP.blurb : '', 1.3); }, 350); // name the map first, then the mode
@@ -9188,7 +9200,9 @@ function warmShaders() {
   } catch (e) { }
 }
 function backToLobby() {
-  cleanupMatch(); G.mode = 'lobby'; $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
+  cleanupMatch(); G.mode = 'lobby';
+  // (the host's record of a pilot still held the parts and upgrades the match ended with, and the next match was built from it: everyone says again what they picked in the garage)
+  if (NET.online) toHost({ t: 'info', p: Object.assign(myInfo(), { up: {} }) }); $('hud').classList.add('hide'); $('over').classList.add('hide'); $('menu').classList.remove('hide'); $('pause').classList.add('hide');
   $('garage').classList.add('hide'); $('lobby').classList.remove('hide'); $('lookaway').appendChild($('lookbox')); $('lcode').textContent = NET.code; renderGarage(); renderLobby();
 }
 // a still of a pilot's mech for the results, drawn off screen into a picture
@@ -9264,7 +9278,7 @@ function lobbyExtra() { lobbyCheck(); return { opts: myOpts(), cd: LOB.cd }; }
 // everyone ready: a 5 second countdown starts. Anyone dropping their ready, or a new pilot joining, stops it
 function lobbyCheck() {
   if (G.mode !== 'lobby' || !NET.host) { LOB.end = 0; LOB.cd = 0; return; }
-  const all = H.pl.size > 0 && [...H.pl.values()].every(p => p.rdy);
+  const all = H.pl.size > 0 && (H.mode !== 'king' || H.pl.size >= 2) && [...H.pl.values()].every(p => p.rdy); // (Junk King needs two: alone, the countdown ran out, was refused and began again every 5 seconds)
   if (all && !LOB.end) { LOB.end = performance.now() + 5000; LOB.cd = 5; } else if (!all) { LOB.end = 0; LOB.cd = 0; }
 }
 function lobbyTick() {
@@ -9555,14 +9569,16 @@ function toggleFull() {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const real = Math.max(0, Math.min(0.25, (now - last) / 1000)), dt = Math.min(0.05, real); last = now;
   padPoll(dt); touchFrame(dt);
   if (G.mode === 'game' && G.t > 3) autoQuality(dt);
   MUS.on = G.mode === 'game'; mixTick(dt); lobbyTick(); commsTick();
   if (G.mode === 'game' || G.mode === 'over') {
-    G.t += dt;
+    // The host steps what everyone shares by the time that really passed, in slices of 50 ms: one step of 50 ms at most
+    // for every picture ran the enemies, the shots and the clocks in slow motion for the whole room when the host drew under 20 a second.
+    if (!NET.host) G.t += dt;
     if (G.me && G.mode === 'game') updateMe(dt);
-    if (NET.host) { hostStep(dt); if (G.mode === 'game') pingTick(); }
+    if (NET.host) { for (let left = real; left > 0.0005; left -= 0.05) { const s = Math.min(0.05, left); G.t += s; hostStep(s); } if (G.mode === 'game') pingTick(); }
     viewsUpdate(dt); fxUpdate(dt);
     if (G.me) { hudUpdate(dt); tagsUpdate(); enemyBars(); marksUpdate(); tutTick(); }
     kingFrame(dt); post(R.scene, R.cam); kingAfter(); // the King's camera and screen (king.js)

@@ -46,15 +46,17 @@ function hostRoom(cb) {
   }
   try {
     const p = new Peer('scrapwar-' + NET.code.toLowerCase(), peerOpts()); NET.peer = p;
-    p.on('open', () => cb(null, NET.code));
-    p.on('error', err => { if (err.type === 'unavailable-id') { p.destroy(); hostRoom(cb); } else cb(err.type || String(err)); });
+    // (once only: when the link to the room service dropped and came back, 'open' came again, and the room was opened again over the lobby or the match that was running)
+    let done = false;
+    p.on('open', () => { if (done) return; done = true; cb(null, NET.code); });
+    p.on('error', err => { if (done) return; if (err.type === 'unavailable-id') { p.destroy(); hostRoom(cb); } else cb(err.type || String(err)); });
     p.on('connection', c => {
       c.on('open', () => { NET.conns.set(c.peer, c); });
       c.on('data', m => NET.onMsg && NET.onMsg(c.peer, m));
       const gone = () => { if (NET.conns.get(c.peer) === c) { NET.conns.delete(c.peer); NET.onPeerLeave && NET.onPeerLeave(c.peer); } };
       c.on('close', gone); c.on('error', gone);
     });
-    p.on('disconnected', () => { try { p.reconnect(); } catch (e) { } });
+    p.on('disconnected', () => { if (NET.peer === p) try { p.reconnect(); } catch (e) { } }); // (only the peer in use: one being destroyed says 'disconnected' too, and came back as a socket nobody listened to, still holding the room's code)
   } catch (e) { cb(String(e)); }
 }
 
@@ -85,6 +87,6 @@ function joinRoom(code, cb) {
 function netLeave() {
   try { if (!NET.host && NET.bc) NET.bc.postMessage({ to: 'host', from: NET.myId, m: { t: 'bye' } }); } catch (e) { }
   try { NET.bc && NET.bc.close(); } catch (e) { }
-  try { NET.peer && NET.peer.destroy(); } catch (e) { }
+  { const p = NET.peer; NET.peer = null; try { p && p.destroy(); } catch (e) { } }
   NET.bc = null; NET.peer = null; NET.conns.clear(); NET.hostConn = null; NET.online = false; NET.host = true; NET.myId = 'p0';
 }
