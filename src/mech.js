@@ -359,17 +359,18 @@ function eliteDress(M, el) {
 }
 function enemyCol() { return ENEMYCOLS[(typeof CFG !== 'undefined' && CFG.ecol | 0) || 0] || ENEMYCOLS[0]; }
 // legs shot off: they tumble away as wreckage and the body drops onto its stumps
-function dropLegsM(M) {
+// quiet: only the crawl, for a mech built again that had lost its legs already (no legs flying off, sparks or crash a second time)
+function dropLegsM(M, quiet) {
   if (M.crawl) return; M.crawl = true;
   const L = M.legG; const p = new THREE.Vector3(); M.root.getWorldPosition(p);
   M.body.remove(L);
   // each leg tumbles away whole: its parts are put back together from the skinning's source list, in the leg's own rest space
-  for (const part of M.legs) {
+  if (!quiet) for (const part of M.legs) {
     const c = legPiece(M, part); c.scale.multiplyScalar(M.scale); const q = new THREE.Vector3(); part.getWorldPosition(q);
     c.position.set(0, 0, 0); c.rotation.set(0, M.root.rotation.y, 0);
     debris(p.x + (q.x - p.x) * 1.2, 1.2 * M.scale, p.z + (q.z - p.z) * 1.2, 0, 1, rnd(-5, 5), 6, rnd(-5, 5), c);
   }
-  sparks(p.x, 2 * M.scale, p.z, 30, 10); smoke(p.x, 1, p.z, 8, 2, 0.2, 2); sfxAt('smash', p.x, p.z, 1.2);
+  if (!quiet) { sparks(p.x, 2 * M.scale, p.z, 30, 10); smoke(p.x, 1, p.z, 8, 2, 0.2, 2); sfxAt('smash', p.x, p.z, 1.2); }
   // stumps
   const st = new THREE.Group(); for (const sx of [-0.6, 0.6]) st.add(box(0.5, 0.6, 0.5, mat(0x1a1a1a), sx, M.hipY - 0.2, 0)); M.body.add(bake(st));
 }

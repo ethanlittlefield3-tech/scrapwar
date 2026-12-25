@@ -1,6 +1,8 @@
 #!/bin/bash
 # Inline three.js, PeerJS and the game into one self-contained index.html
 cd "$(dirname "$0")/.."
+# a "//" typed into the middle of a line turns the statements after it into words: stop when one is found (tools/remarks.mjs)
+node tools/remarks.mjs src tests tools || exit 1
 python3 - <<'PY'
 s=open('src/shell.html').read()
 three=open('node_modules/three/build/three.min.js').read()

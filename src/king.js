@@ -354,7 +354,7 @@ function kingViewOn() {
   KG.on = true; G.me = null; kgBuildUi(); document.body.classList.add('kingon'); $('kg').classList.remove('hide'); $('boot').classList.add('hide'); $('tab').classList.add('hide');
   for (const s of ['la', 'ra']) if (G.fpArms[s]) G.fpArms[s].visible = false; if (TRK.m) { R.cam.remove(TRK.m); TRK.m = null; }
   if (document.exitPointerLock) try { document.exitPointerLock(); } catch (e) { }
-  const [cx, cz] = kgCrewMid(); KG.cam = { x: cx, z: cz, tx: cx, tz: cz, d: kgZmax() * 0.6, td: kgZmax() * 0.6 }; KG.sel = -1; KG.sig = {}; KG.hov = null;
+  const [cx, cz] = kgCrewMid(); KG.cam = { x: cx, z: cz, tx: cx, tz: cz, d: kgZmax() * 0.6, td: kgZmax() * 0.6 }; KG.sel = -1; KG.sig = {}; KG.hov = null; KG.keys = {}; KG.pad.x = KG.pad.y = KG.pad.z = 0;
   R.cam.fov = 50; R.cam.updateProjectionMatrix(); kgCam(0);
 }
 const kgZmax = () => ARENA * 1.9, kgZmin = () => 26;

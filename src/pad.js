@@ -85,7 +85,8 @@ function padGame(gp, b, dn, dt) {
   // triggers fire the arms (with a little hysteresis); scrapped, RT steps to the next pilot or leaves the free camera
   const lt = gp.buttons[PB.LT] ? gp.buttons[PB.LT].value : 0, rt = gp.buttons[PB.RT] ? gp.buttons[PB.RT].value : 0;
   const tl = PAD.trig.l ? lt > TRIG_OFF : lt > TRIG_ON, tr = PAD.trig.r ? rt > TRIG_OFF : rt > TRIG_ON;
-  if (me.dead && !G.vs && !rdFlying()) { if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
+  // (scrapped: a trigger let go is still let go, or the arm it held fires by itself in the next match and the drone's beam holds itself on)
+  if (me.dead && !G.vs && !rdFlying()) { if (PAD.trig.l && !tl) G.mouse.l = false; if (PAD.trig.r && !tr) G.mouse.r = false; if (tr && !PAD.trig.r) { if (FC.on) fcExit(); else specNext(); } }
   else { if (tl !== PAD.trig.l) G.mouse.l = tl; if (tr !== PAD.trig.r) G.mouse.r = tr; }
   PAD.trig.l = tl; PAD.trig.r = tr;
   // the quick-chat wheel (hold the d-pad right) takes the face buttons while it is open

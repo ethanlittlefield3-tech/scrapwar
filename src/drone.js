@@ -68,7 +68,7 @@ function rdMsg(from, m) {
       if (dd > 12) { const k = 12 / dd, cx = d.x + (x - d.x) * k, cy = d.y + (y - d.y) * k, cz = d.z + (z - d.z) * k; if (!pointSolid(cx, cy, cz)) { x = cx; y = cy; z = cz; } }
       d.x = x; d.y = y; d.z = z;
     }
-    d.yaw = s[3] % 7; d.pitch = clamp(s[4], -1.5, 1.5);
+    d.yaw = s[3] % (Math.PI * 2); d.pitch = clamp(s[4], -1.5, 1.5);
     d.beam = typeof m.b === 'string' && m.b !== from && H.pl.has(m.b) ? m.b : 0;
   } else if (m.t === 'dmk') {
     const E = H.en.get(m.e), now = H.rdT || 0; if (!E || now < d.mkT || Math.hypot(E.x - d.x, E.z - d.z) > 170) return;
